@@ -1,0 +1,34 @@
+#include <windows.h>
+
+101 ICON "../assets/art/vow.ico"
+
+#define VERSION_STRING_INNER(major, minor, patch) #major "." #minor "." #patch
+#define VERSION_STRING(major, minor, patch) VERSION_STRING_INNER(major, minor, patch)
+#define ASHEN_VERSION VERSION_STRING(ASHEN_MAJOR, ASHEN_MINOR, ASHEN_PATCH)
+
+VS_VERSION_INFO VERSIONINFO
+    FILEVERSION ASHEN_MAJOR,ASHEN_MINOR,ASHEN_PATCH,0
+    PRODUCTVERSION ASHEN_MAJOR,ASHEN_MINOR,ASHEN_PATCH,0
+    FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+    FILEFLAGS 0
+    FILEOS VOS_NT_WINDOWS32
+    FILETYPE VFT_APP
+    FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "FileDescription", "Ashen Vow"
+            VALUE "FileVersion", ASHEN_VERSION
+            VALUE "InternalName", "AshenVow"
+            VALUE "OriginalFilename", "AshenVow.exe"
+            VALUE "ProductName", "Ashen Vow"
+            VALUE "ProductVersion", ASHEN_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END

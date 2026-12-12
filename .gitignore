@@ -1,0 +1,13 @@
+/build/
+/bin/
+/screenshots/
+/logs/
+/release/
+# The uncompressed captures are local exports. The README uses WebP.
+/docs/arena.png
+/docs/guardian.png
+/docs/title.png
+/.vs/
+*.pdb
+*.dmp
+__pycache__/

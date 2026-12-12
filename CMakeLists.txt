@@ -1,0 +1,52 @@
+cmake_minimum_required(VERSION 3.20)
+project(AshenVow VERSION 0.1.0 LANGUAGES CXX)
+option(ASHEN_TESTS_ONLY "Build the combat suite without the renderer or SDK" OFF)
+
+# CMake 3.20 can misread the two nonbreaking spaces in French cl.exe output.
+if(MSVC AND CMAKE_CXX_CL_SHOWINCLUDES_PREFIX MATCHES "^Remarque.*inclusion du fichier")
+    set(CMAKE_CL_SHOWINCLUDES_PREFIX "Remarque : inclusion du fichier : ")
+endif()
+
+enable_testing()
+add_executable(CombatTests tests/combat_tests.cpp src/combat.cpp)
+target_compile_features(CombatTests PRIVATE cxx_std_17)
+if(MSVC)
+    target_compile_options(CombatTests PRIVATE /utf-8 /EHsc)
+endif()
+add_test(NAME battle COMMAND CombatTests)
+if(ASHEN_TESTS_ONLY)
+    return()
+endif()
+
+if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "The game requires Windows x64 and MSVC. Use -DASHEN_TESTS_ONLY=ON for combat tests.")
+endif()
+enable_language(RC)
+string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
+file(TO_CMAKE_PATH "$ENV{WICKED_HOME}/source" ENGINE)
+set(LIB "${ENGINE}/build/WickedEngine")
+set(OUT "${CMAKE_CURRENT_SOURCE_DIR}/bin")
+if(NOT EXISTS "${LIB}/WickedEngine.lib")
+    message(FATAL_ERROR "WICKED_HOME must contain the local prebuilt release. Use Build.bat.")
+endif()
+file(GLOB GAME_SRC CONFIGURE_DEPENDS src/*.cpp src/*.rc)
+add_executable(AshenVow WIN32 ${GAME_SRC})
+set_target_properties(AshenVow PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${OUT}")
+target_include_directories(AshenVow SYSTEM PRIVATE "${ENGINE}/WickedEngine")
+target_compile_features(AshenVow PRIVATE cxx_std_17)
+target_compile_definitions(AshenVow PRIVATE JPH_DEBUG_RENDERER UNICODE WICKED_CMAKE_BUILD WIN32=1
+    _HAS_EXCEPTIONS=0 _UNICODE _WINDOWS _XM_AVX_INTRINSICS_ _XM_F16C_INTRINSICS_
+    _XM_FMA3_INTRINSICS_ _XM_SSE4_INTRINSICS_ NOMINMAX WIN32_LEAN_AND_MEAN
+    ASHEN_MAJOR=${PROJECT_VERSION_MAJOR} ASHEN_MINOR=${PROJECT_VERSION_MINOR} ASHEN_PATCH=${PROJECT_VERSION_PATCH}
+    WE_SHADER_DIR="${ENGINE}/WickedEngine/shaders/")
+target_compile_options(AshenVow PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/utf-8;/W3;/EHsc-;/GR-;/permissive->")
+target_precompile_headers(AshenVow PRIVATE <WickedEngine.h>)
+target_link_libraries(AshenVow PRIVATE "${LIB}/WickedEngine.lib" "${LIB}/Jolt.lib"
+    "${LIB}/LUA/LUA.lib" "${LIB}/Utility/Utility.lib" Xinput9_1_0)
+file(MAKE_DIRECTORY "${OUT}/shaders")
+set(TEMPLATE_SHADERS "${ENGINE}/build/Samples/Template_Windows/shaders")
+if(IS_DIRECTORY "${TEMPLATE_SHADERS}")
+    file(COPY "${TEMPLATE_SHADERS}/" DESTINATION "${OUT}/shaders" FILES_MATCHING PATTERN "*.cso")
+endif()
+configure_file("${LIB}/dxcompiler.dll" "${OUT}/dxcompiler.dll" COPYONLY)
+configure_file("assets/art/oath.png" "${OUT}/splash_screen.png" COPYONLY)

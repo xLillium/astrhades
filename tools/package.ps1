@@ -1,0 +1,56 @@
+# Run from any directory after Build.bat and one launch, which warms the shader cache.
+[CmdletBinding()]
+param([string]$WickedHome = $env:WICKED_HOME)
+$ErrorActionPreference = 'Stop'
+if (-not $WickedHome) { $WickedHome = Join-Path $env:USERPROFILE 'tools\WickedEngine' }
+$root = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
+$destination = Join-Path $root 'release'
+[void][System.IO.Directory]::CreateDirectory($destination)
+$zipPath = Join-Path $destination 'AshenVow-Windows-x64.zip'
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+$files = [ordered]@{}
+foreach ($relative in @('Play.bat','How to play.txt','bin/AshenVow.exe','bin/AshenVow.exe.manifest',
+                         'bin/dxcompiler.dll','bin/splash_screen.png')) {
+    $files[$relative] = (Get-Item -LiteralPath (Join-Path $root $relative)).FullName
+}
+foreach ($subdir in @('assets/art','assets/audio','assets/surface','bin/shaders/hlsl6')) {
+    $folder = Join-Path $root $subdir
+    $items = @(Get-ChildItem -LiteralPath $folder -File -Recurse | Where-Object {
+        @('.ogg','.wav','.png','.cso') -contains $_.Extension
+    } | Sort-Object FullName)
+    if (-not $items.Count) { throw "No game data in $folder" }
+    if ($subdir -eq 'bin/shaders/hlsl6' -and $items.Count -lt 394) {
+        throw 'Launch Ashen Vow once to finish compiling the DX12 shader cache.'
+    }
+    foreach ($item in $items) {
+        $key = $item.FullName.Substring($root.Length+1).Replace('\','/')
+        $files[$key] = $item.FullName
+    }
+}
+$files['licenses/WickedEngine.txt'] = (Get-Item -LiteralPath (Join-Path $WickedHome 'source/LICENSE.txt')).FullName
+$files['licenses/third_party_software.txt'] = (Get-Item -LiteralPath (Join-Path $WickedHome 'source/third_party_software.txt')).FullName
+
+$stream = [System.IO.File]::Open($zipPath,[System.IO.FileMode]::Create)
+try {
+    $archive = [System.IO.Compression.ZipArchive]::new($stream,[System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        foreach ($file in $files.GetEnumerator()) {
+            $entry = 'Ashen Vow/' + $file.Key
+            [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $archive, $file.Value, $entry, [System.IO.Compression.CompressionLevel]::Optimal)
+        }
+    } finally { $archive.Dispose() }
+} finally { $stream.Dispose() }
+Write-Output ("Packed {0} files in {1}" -f $files.Count, $zipPath)
+$checksums = foreach ($name in @('AshenVow-Windows-x64.zip','AshenVow-gameplay.mp4')) {
+    $asset = Join-Path $destination $name
+    if (Test-Path -LiteralPath $asset -PathType Leaf) {
+        $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$hash  $name"
+    }
+}
+$sumPath = Join-Path $destination 'SHA256SUMS.txt'
+[System.IO.File]::WriteAllText($sumPath, ($checksums -join "`n") + "`n", [System.Text.Encoding]::ASCII)
+Get-Content -LiteralPath $sumPath

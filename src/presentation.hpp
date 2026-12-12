@@ -1,0 +1,52 @@
+#pragma once
+#include <WickedEngine.h>
+#include <string>
+#include "temple.hpp"
+#include "actors.hpp"
+#include "interface.hpp"
+#include "audio.hpp"
+#include "../tests/pilot.hpp"
+
+namespace vow {
+struct Presentation final : wi::RenderPath3D {
+    Temple temple;
+    Actors actors;
+    Battle battle;
+    View view;
+    Device device;
+    Input pending;
+    GameUI ui;
+    Effects effects;
+    Audio audio;
+    float accumulator=0;
+    bool tour=false,menus=false,idle=false,onTitle=false,inputs=false,soak=false,film=false;
+    static constexpr int firstVideoFrame=19;
+    int runs=0,passed=0;
+    float pauseTime=0;
+    std::string report;
+    bool blockHeld=false;
+    qa::Pilot pilot;
+    bool roster=false;
+    float clock=0;
+    bool test=false, windowless=false, done=false, failed=false, hideCursor=false;
+    int frames=140, frame=0;
+    int warming=0,maxPending=0,settled=0;
+    float warmTime=0;
+    float elapsed=0;
+    std::string snap;
+    HWND window=nullptr;
+    void Load() override;
+    void Update(float dt) override;
+    void Compose(wi::graphics::CommandList cmd) const override;
+    void lostFocus();
+    void choose(Choice choice);
+    void begin();
+    void injectInput(XINPUT_STATE& state);
+    void checkInput();
+    void check(bool result,const char* name);
+    void repeatEncounter();
+    void captureVideo(const wi::graphics::Texture& frameTexture);
+    void testInput();
+    void testCapture();
+};
+}

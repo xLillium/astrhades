@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="262" height="52" viewBox="0 0 262 52" role="img" aria-labelledby="label">
+  <title id="label">Download for Windows</title>
+  <defs>
+    <linearGradient id="face" x2="0" y2="100%">
+      <stop stop-color="#b32336"/>
+      <stop offset="1" stop-color="#640e21"/>
+    </linearGradient>
+    <linearGradient id="gold">
+      <stop stop-color="#bf743f"/>
+      <stop offset=".48" stop-color="#ffd992"/>
+      <stop offset="1" stop-color="#c1814e"/>
+    </linearGradient>
+  </defs>
+  <path d="M12 1 H250 L261 12 V40 L250 51 H12 L1 40 V12 Z" fill="#0b0917" stroke="url(#gold)" stroke-width="1.5"/>
+  <path d="M13 4 H249 L258 13 V39 L249 48 H13 L4 39 V13 Z" fill="url(#face)" stroke="#d1955b" stroke-width=".8"/>
+  <path d="M29 16v14m-6-6 6 6 6-6m-15 7v4h18v-4" stroke="#ffe2a4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <text x="143" y="31.6" fill="#fff3d8" font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="16" letter-spacing=".12" text-anchor="middle">Download for Windows</text>
+  <path d="M240 26l4-5 4 5-4 5Z" fill="#efbb76"/>
+</svg>

@@ -1,0 +1,30 @@
+#pragma once
+#include "combat.hpp"
+#include "fx.hpp"
+
+namespace vow {
+struct Mote {
+    P pos, velocity;
+    float age,ttl,width,drag,gravity;
+    fx::Ink tint;
+    bool shard;
+};
+struct Pulse {
+    Signal signal;
+    float age,duration;
+    float progress()const{return sat(age/duration);}
+};
+struct Effects {
+    Dice dice;
+    std::vector<Mote> motes;
+    std::vector<Pulse> pulses;
+    std::array<Id,9> lamps{};
+    int active=0;
+    void build();
+    void reset();
+    void emit(const Signal& signal);
+    void update(float dt);
+    void draw(const Battle& world,bool mild);
+    void light(P pos,Hue h,float power,float radius);
+};
+}

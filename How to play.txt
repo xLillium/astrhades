@@ -1,0 +1,39 @@
+ASHEN VOW    /    v0.1.0
+A single-player arena game for Windows x64, built with Wicked Engine.
+https://github.com/xLillium/astrhades/releases
+
+Open Play.bat and choose BEGIN. If you have the ZIP, extract the whole folder first.
+Keep the bin and assets folders together. You can also open bin\AshenVow.exe.
+
+Defeat the three waves guarding the temple. Break the last seal by beating
+Avar, the Sun Eater. Watch the floor for attack lines and shrinking circles.
+
+                            KEYBOARD AND MOUSE             XINPUT CONTROLLER
+Move                        WASD, ZQSD or arrows           Left stick
+Aim                         Mouse                          Right stick
+Blade combo                 Left click, hold to chain      X or RB
+Dash                        Space or Shift                 A or LB
+Sunlance                    Right click or E               Y or RT
+Pause or resume             Esc or P                       Start
+Restart after an outcome    R                              Y
+
+Use the mouse or arrows and Enter in menus. On a controller use the D-pad,
+A to select and B to go back. Let go of the right stick for automatic aim.
+
+The third slash can cut through projectiles. Dash in the direction you are
+moving, or stand still to dash where you aim. You have two charges. Dodge
+through an incoming hit to shorten Sunlance's cooldown. Line enemies up to
+pierce several with a single cast. Each cleared wave restores some health
+and refills your abilities. Use the pause menu to restart mid-fight.
+
+F11 or Alt+Enter          Toggle borderless fullscreen
+Mouse wheel               Adjust the camera distance
+H                         Toggle the lower-right hints
+F12                       Save a PNG in the screenshots folder
+
+OPTIONS has separate effects and music levels, camera shake, reduced motion
+and reduced flashes. Settings are saved in bin\preferences.txt.
+
+Designed for Windows 10 or 11 with DirectX 12, an x64 CPU with AVX, F16C
+and FMA3, and the Microsoft Visual C++ x64 runtime. The game runs offline.
+Engine and dependency notices are in the licenses folder.
