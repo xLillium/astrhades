@@ -11,7 +11,7 @@ void Device::clear(){
     press.fill(false);down.fill(false);
     stick={};right={};buttons=edges=0;
     oldVertical=oldHorizontal=0;
-    trigger=0;triggerEdge=false;wheel=0;
+    trigger=leftTrigger=0;triggerEdge=callEdge=false;wheel=0;
 }
 void Device::message(UINT msg,WPARAM key,LPARAM data){
     int k=int(key);
@@ -42,7 +42,7 @@ void Device::sample(HWND hwnd,float dt,bool offline,const XINPUT_STATE* simulate
         if(pointerMoved || press[VK_LBUTTON] || press[VK_RBUTTON])pad=false;
     }
     reconnect-=dt;
-    edges=0;triggerEdge=false;
+    edges=0;triggerEdge=callEdge=false;
     if(simulated||(!offline && (connected || reconnect<=0))){
         XINPUT_STATE state{};
         DWORD status=ERROR_SUCCESS;
@@ -50,7 +50,7 @@ void Device::sample(HWND hwnd,float dt,bool offline,const XINPUT_STATE* simulate
         else status=XInputGetState(index,&state);
         if(status!=ERROR_SUCCESS){
             bool wasLive=connected;
-            connected=false;pad=false;buttons=0;trigger=0;
+            connected=false;pad=false;buttons=0;trigger=leftTrigger=0;
             stick=right={};oldVertical=oldHorizontal=0;
             reconnect=.27f;
             index=(index+1)%XUSER_MAX_COUNT;
@@ -64,7 +64,9 @@ void Device::sample(HWND hwnd,float dt,bool offline,const XINPUT_STATE* simulate
             buttons=g.wButtons;
             triggerEdge=trigger<98 && g.bRightTrigger>=98;
             trigger=g.bRightTrigger;
-            if(edges||triggerEdge||stick.len2()>.05f||right.len2()>.05f)pad=true;
+            callEdge=leftTrigger<98&&g.bLeftTrigger>=98;
+            leftTrigger=g.bLeftTrigger;
+            if(edges||triggerEdge||callEdge||stick.len2()>.05f||right.len2()>.05f)pad=true;
         }
     }
     usePad=pad&&connected;
@@ -96,6 +98,7 @@ Input Device::actions(const Battle& world,V aim)const{
         in.attackPressed=edges&(XINPUT_GAMEPAD_X|XINPUT_GAMEPAD_RIGHT_SHOULDER);
         in.dash=edges&(XINPUT_GAMEPAD_A|XINPUT_GAMEPAD_B|XINPUT_GAMEPAD_LEFT_SHOULDER);
         in.special=triggerEdge||(edges&XINPUT_GAMEPAD_Y);
+        in.invoke=callEdge;
     }else{
         const int right=(down['D']||down[VK_RIGHT])-(down['A']||down['Q']||down[VK_LEFT]);
         const int forward=(down['W']||down['Z']||down[VK_UP])-(down['S']||down[VK_DOWN]);
@@ -105,6 +108,7 @@ Input Device::actions(const Battle& world,V aim)const{
         in.attackPressed=press[VK_LBUTTON]||press['J'];
         in.dash=press[VK_SPACE]||press[VK_SHIFT]||press[VK_MBUTTON];
         in.special=press[VK_RBUTTON]||press['E']||press['K'];
+        in.invoke=press['R'];
     }
     return in;
 }

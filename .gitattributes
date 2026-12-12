@@ -3,6 +3,7 @@
 *.ps1 text eol=crlf
 *.cpp text eol=lf
 *.hpp text eol=lf
+*.inl text eol=lf
 *.rc text eol=lf
 *.py text eol=lf
 *.md text eol=lf
@@ -10,5 +11,6 @@
 *.png binary
 *.ico binary
 *.webp binary
+*.gif binary
 *.ogg binary
 *.wav binary

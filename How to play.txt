@@ -1,39 +1,101 @@
-ASHEN VOW    /    v0.1.0
-A single-player arena game for Windows x64, built with Wicked Engine.
-https://github.com/xLillium/astrhades/releases
+ASHEN VOW    /    THE DESCENT                               v0.2.0
+A single-player action roguelite for Windows x64, built with Wicked Engine.
 
-Open Play.bat and choose BEGIN. If you have the ZIP, extract the whole folder first.
-Keep the bin and assets folders together. You can also open bin\AshenVow.exe.
+Extract the whole ZIP. Open the Ashen Vow folder and double-click Play.bat.
+You can also open bin\AshenVow.exe. Keep bin and assets together.
 
-Defeat the three waves guarding the temple. Break the last seal by beating
-Avar, the Sun Eater. Watch the floor for attack lines and shrinking circles.
+Choose BEGIN to take Dawnfire into the Cinderworks. The ARMORY also offers
+the Rose Talons and Meridian from the start. Pick a blessing, clear the
+first chamber and look for the gates at the far end of the floor.
+
 
                             KEYBOARD AND MOUSE             XINPUT CONTROLLER
 Move                        WASD, ZQSD or arrows           Left stick
-Aim                         Mouse                          Right stick
-Blade combo                 Left click, hold to chain      X or RB
-Dash                        Space or Shift                 A or LB
+Aim                         Mouse                          Right stick or auto
+Three-hit combo             Hold left click                Hold X or RB
+Dash                        Space or Shift                 A, B or LB
 Sunlance                    Right click or E               Y or RT
+Invoke at 100%              R                              LT
+Choose a card or purchase   Click or 1 / 2 / 3             D-pad and A
+Redraw blessings            R                              Y
+Use a nearby gate or well   F                              A
+Walk to a sign              Click it or press 1 / 2        D-pad left / right
+Meet a traveler             F or walk into the ring        A or enter the ring
+Inspect build / map / bonds Tab / M / C                    View, then LB / RB
+Collection in Reliquary     G                              Y
 Pause or resume             Esc or P                       Start
-Restart after an outcome    R                              Y
+New run after an outcome    R                              Y
 
-Use the mouse or arrows and Enter in menus. On a controller use the D-pad,
-A to select and B to go back. Let go of the right stick for automatic aim.
+Use the mouse or arrows and Enter in menus. Esc or B goes back. On the
+controller, release the right stick to aim at the closest available foe.
 
-The third slash can cut through projectiles. Dash in the direction you are
-moving, or stand still to dash where you aim. You have two charges. Dodge
-through an incoming hit to shorten Sunlance's cooldown. Line enemies up to
-pierce several with a single cast. Each cleared wave restores some health
-and refills your abilities. Use the pause menu to restart mid-fight.
 
-F11 or Alt+Enter          Toggle borderless fullscreen
-Mouse wheel               Adjust the camera distance
-H                         Toggle the lower-right hints
-F12                       Save a PNG in the screenshots folder
+WIN THE FIGHT
 
-OPTIONS has separate effects and music levels, camera shake, reduced motion
-and reduced flashes. Settings are saved in bin\preferences.txt.
+  Dash toward your movement direction or stand still to dash where you aim.
+  You have two charges. Strike right out of a dash for 18 extra damage.
+  Dodge through a hit for a perfect evade. It reduces Sunlance's cooldown,
+  builds charge and raises the strike bonus to 50 for a short window.
 
-Designed for Windows 10 or 11 with DirectX 12, an x64 CPU with AVX, F16C
-and FMA3, and the Microsoft Visual C++ x64 runtime. The game runs offline.
-Engine and dependency notices are in the licenses folder.
+  Line up a wall or a pillar behind a lighter enemy. Launch it with your
+  third strike, a dash strike or Sunlance for a slam worth 34 base damage
+  and 5 charge. Break gold armor first. Heavy foes resist the launch.
+
+  Dawnfire       Your third cut can reflect incoming bolts.
+  Rose Talons    Stack three marks, then cast for up to 60 extra damage.
+  Meridian       Strike from beyond 2.5 m for 35% more melee damage.
+
+  Watch the lines and circles on the floor. Break the two summoning wards
+  before they can call more enemies. A shielded guardian is invulnerable
+  until you kill its guards. Use your invocation when the meter fills.
+
+
+CHOOSE THE NEXT ROOM
+
+  A descent has twelve chambers in three realms. At each fork, compare
+  the room rewards and the power each gate offers. The preview is one of
+  your three choices after you clear it. M opens a map with room details.
+  Click the next room to walk there. Move or dash to cancel the walk.
+
+  Each realm gives one free redraw. Further redraws cost 16 gold. Combine
+  patrons to unlock bonded powers. Check C to see the six combinations.
+  Open the collection from the Reliquary or your journal with G or Y.
+  Change patrons with left / right and browse powers with up / down.
+  After the first two guardians you can choose a weapon mastery. The next
+  gate can take you to a traveler with three exclusive keepsakes.
+
+  Break urns for gold. In chambers 3, 7 and 11, sign 2 takes you to the
+  well. Buy healing, maximum health or another blessing before entering
+  the guardian's gate. Gold and powers last for this descent.
+
+
+BETWEEN RUNS
+
+  Each completed chamber and optional feat earns Cinders. They are banked
+  on victory or defeat, along with new invocations. Spend Cinders in the
+  RELIQUARY to improve future runs. SAME SEED replays the route. NEW RUN
+  rolls a new one.
+
+  Win once to unlock Ember I in RELIQUARY > DIFFICULTY. Each Ember offers
+  a weapon mastery in your opening draw. Clear one oath to unlock the next.
+  Bront splits the floor in three on Ember I. Ember II adds a second tide
+  for Thessa. Ember III gives Avar a second ray. Each rematched guardian
+  earns 2 extra Cinders. Equip Oathbound to return to the original fights.
+
+  To stop, use Pause > SAVE & LEAVE. CONTINUE returns to your latest room
+  checkpoint. An unfinished fight restarts at its beginning. Starting over
+  replaces that checkpoint and forfeits unbanked Cinders.
+
+  Saves and backups live in %LOCALAPPDATA%\AshenVow. Keep profile.sav and
+  descent.sav together if moving a save. Preferences live in bin\preferences.txt.
+
+
+F11 or Alt+Enter       Borderless fullscreen
+Mouse wheel            Camera distance
+H                      Toggle HUD hints
+F12                    Save a PNG in the screenshots folder
+
+OPTIONS includes separate music and effects levels, camera shake, reduced
+motion and reduced flashes. The game runs offline. Designed for Windows 10
+or 11 x64, a DirectX 12 GPU, a CPU with AVX, F16C and FMA3, and the Microsoft
+Visual C++ x64 runtime. Engine and dependency notices are in licenses.

@@ -24,7 +24,10 @@ struct Presentation final : wi::RenderPath3D {
     int runs=0,passed=0;
     float pauseTime=0;
     std::string report;
-    bool blockHeld=false;
+    bool blockHeld=false,recorded=false,gallery=false,dress=false;
+    int inspected=0;
+    uint32_t forcedSeed=0;
+    int checkpointID=-1,savedUrns=-1,lastRoom=0;
     qa::Pilot pilot;
     bool roster=false;
     float clock=0;
@@ -40,7 +43,11 @@ struct Presentation final : wi::RenderPath3D {
     void Compose(wi::graphics::CommandList cmd) const override;
     void lostFocus();
     void choose(Choice choice);
-    void begin();
+    void begin(Choice mode=Choice::Play);
+    void boundary();
+    void navigate();
+    void galleryInput();
+    void tourCapture();
     void injectInput(XINPUT_STATE& state);
     void checkInput();
     void check(bool result,const char* name);

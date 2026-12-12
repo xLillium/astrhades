@@ -1,5 +1,6 @@
 #pragma once
 #include "geometry.hpp"
+#include "combat.hpp"
 
 namespace vow {
 struct Hearth{P p;float scale;Id light;float energy;};
@@ -7,8 +8,29 @@ struct Temple{
     std::vector<Hearth> fires;
     std::vector<Id> lavaLights;
     Id gateLight{},sun{};
+    Id courts[7]{},haze[7]{},props[3]{},forge{},throne{};
+    Id gate[2]{},doors[2]{},archLights[2]{},store{},shopLight{};
+    Id urns[maxUrns]{},cover[maxPillars]{};
+    Id guest[2]{},dais[2]{},charm{},visitorLight{};
+    Id basin[2]{},crystal[3]{},plinth{},belfry{},cairns[2]{},tracery[7]{};
+    Id siteLight[2]{};
+    float coverHeight[maxPillars]={1,1,1,1};
+    float obstacleClock=0;
+    Id armillary[3]{},crown{},lotuses[24]{};
+    Id firebowl[8]{},bronzeDecor{},falls{};
+    int realm=-1,layout=-1;
+    uint32_t roomKey=0;
     void build();
-    void update(float clock,float rage);
+    void update(const Battle& world,float clock);
     void brazier(Shape& shape,P p,float scale);
+    void interiors();
+    void landmarks();
+    void detail(const Battle& world,float t);
+    void travelers();
+    void haven(const Battle& world,float t);
+    void scenery();
+    void change(const Chamber& room);
+    void accents(const Battle& world,float clock);
+    void gateFX(const Battle& world,float clock);
 };
 }

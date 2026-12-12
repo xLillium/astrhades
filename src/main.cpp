@@ -111,8 +111,12 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
     const auto arg=wi::arguments::HasArgument;
     auto& game=app.game;
     game.test=arg("--qa");
-    game.frames=option(line,L"--frames=",arg("--tour")?2700:arg("--menus")?256:arg("--idle")?900:
-                      arg("--soak")?18000:arg("--inputs")?351:arg("--film")?3800:140);
+    if(game.test)std::ofstream("run.txt")<<"Starting DirectX 12 and Wicked Engine\n";
+    game.frames=option(line,L"--frames=",arg("--tour")?33000:arg("--menus")?360:arg("--idle")?1200:
+                      arg("--soak")?120000:arg("--inputs")?671:(arg("--film")||arg("--rehearse"))?34000:arg("--gallery")?1558:140);
+    std::wstring options(line);
+    auto seedArg=options.find(L"--seed=");
+    if(seedArg!=std::wstring::npos)game.forcedSeed=wcstoul(options.c_str()+seedArg+7,nullptr,0);
     game.windowless=game.test&&!arg("--show");
     int w=option(line,L"--width=",1600), h=option(line,L"--height=",900);
     RECT work{};
@@ -143,6 +147,10 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
     wi::renderer::SetShaderPath(wi::helper::GetCurrentPath()+"/shaders/");
     app.allow_hdr=false;
     app.swapChain.desc.vsync=!game.test;
+    // Bound concurrent pipeline work. On this DX12 driver a startup with
+    // fourteen simultaneous low-priority workers failed in the shader compiler.
+    // The engine applies this limit to each pool before any jobs are queued.
+    wi::jobsystem::Initialize(6);
     app.SetWindow(hwnd);
     ready=true;
     if(arg("--fullscreen")) toggleScreen(hwnd);
@@ -164,7 +172,10 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
         if(IsIconic(hwnd)){ WaitMessage(); continue; }
         auto before=wi::graphics::GetDevice()->GetBackBuffer(&app.swapChain);
         app.Run();
-        if(game.film&&game.frame>=Presentation::firstVideoFrame)game.captureVideo(before);
+        // Yield while the loading art is on screen so the renderer's low
+        // priority workers get CPU time. Incoming window messages wake us.
+        if(game.ui.preparing)MsgWaitForMultipleObjectsEx(0,nullptr,15,QS_ALLINPUT,MWMO_INPUTAVAILABLE);
+        if(game.film&&!game.dress&&game.frame>=Presentation::firstVideoFrame)game.captureVideo(before);
         if(game.test && game.frame>40 && --discard<=0) times.push_back(game.elapsed*1000.f);
         if(!game.snap.empty() && app.started){
             discard=3;
@@ -175,6 +186,9 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
             game.snap.clear();
         }
     }
+    // Closing the window on the loading screen can race the async initializer.
+    ready=false;
+    wi::initializer::WaitForInitializationsToFinish();
     wi::jobsystem::ShutDown();
     wi::graphics::GetDevice()->WaitForGPU();
     if(game.test) {
@@ -186,10 +200,14 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
             auto percentile=[&](float f){ return times[size_t(f*(times.size()-1))]; };
             out<<"p50 "<<percentile(.5f)<<" ms, p95 "<<percentile(.95f)<<" ms, p99 "<<percentile(.99f)<<" ms\n";
         }
+        out<<"Seed "<<game.battle.seed<<" gifts "<<game.battle.book.count<<" calls "<<game.battle.invocations<<" perfect "<<game.battle.perfect<<" time "<<game.battle.time<<"\n";
+        out<<"Weapon "<<vow::aspect(game.battle.arm).name<<" feats "<<game.battle.feats<<" damage taken "<<game.battle.damageTaken<<" routes "<<game.battle.journeyMask<<"\n";
         out<<game.audio.report()<<"\n"<<game.report;
         out<<"Renderer warmup "<<game.warming<<" frames, peak "<<game.maxPending<<" pipeline jobs, "<<game.warmTime<<" s\n";
         if(game.film)out<<"Video starts at "<<Presentation::firstVideoFrame<<"\n";
-        if(game.inputs||game.soak)out<<"Passed "<<game.passed<<" live checks\n";
+        if(game.tour&&game.battle.heat==3&&(game.inspected&504)==504)
+            out<<"Ember III verified all three rematch warnings and attacks\n";
+        if(game.inputs||game.soak||game.tour)out<<"Passed "<<game.passed<<" live checks\n";
         out<<wi::backlog::getText();
     }
     return game.failed?1:0;

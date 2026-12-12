@@ -63,6 +63,7 @@ static void mechanics(){
     i={};i.attack=true;i.aim={0,1};
     step(b,19,i);
     CHECK(b.bolts[0].life==0);
+    CHECK(b.bolts[1].life>0&&b.bolts[1].ally&&b.bolts[1].shot==Shot::Counter);
     CHECK(b.hero.combo==3);
     b.start();
     CHECK(b.hero.hp==maxHealth&&b.hits==0&&b.wave==1&&b.waveKills==0&&b.bolts[0].life==0);
@@ -119,7 +120,7 @@ static void timing(){
 static void stress(){
     Dice random{709811};
     for(int i=0;i<42;i++){
-        Battle b;b.start();b.startWave(i%waves+1);
+        Battle b;b.start();b.startWave(i%waves+1);b.skipIntro();
         Input in;
         for(int n=0;n<3600 && b.result==Result::Active;n++){
             if(n%7==0){
@@ -131,35 +132,36 @@ static void stress(){
             }
             b.advance(in);
             in.dash=in.special=false;
-            CHECK((b.hero.pos-inside(b.hero.pos,heroRadius)).len()<.0003f);
+            CHECK(b.phase==Phase::Crossing||(b.hero.pos-b.room.floor.clamp(b.hero.pos,heroRadius)).len()<.0003f);
             CHECK(b.waveKills>=0&&b.waveKills<=b.waveCount);
-            CHECK(b.hero.hp>=0&&b.hero.hp<=maxHealth);
+            CHECK(b.hero.hp>=0&&b.hero.hp<=b.capacity());
             for(auto& shot:b.bolts)if(shot.life>0){
-                CHECK(shot.pos.len()<14 && shot.vel.len()<28);
+                CHECK(shot.pos.len()<16 && shot.vel.len()<28);
             }
             b.events.clear();
         }
     }
 }
-static void play(int style){
-    Battle b;b.start();
+static void play(int style,Arm arm=Arm::Dawnfire){
+    Battle b;b.start(37031,House::Sun,0,true);b.arm=arm;
     qa::Pilot pilot;
     pilot.style=style;
     int wave=0;
-    std::printf("Pilot %d",style);
-    for(int n=0;n<120*180 && b.result==Result::Active;n++){
+    std::printf("Pilot %d / %s",style,aspect(arm).name);
+    for(int n=0;n<120*440 && b.result==Result::Active;n++){
         if(b.wave!=wave){
             std::printf(" | %d @ %.1fs (%d hp)",b.wave,b.time,b.hero.hp);
             wave=b.wave;
         }
+        pilot.visit(b);
         Input in=pilot.decide(b);
         b.advance(in);
         CHECK(std::isfinite(b.hero.pos.x)&&std::isfinite(b.hero.pos.z));
-        CHECK((b.hero.pos-inside(b.hero.pos,heroRadius)).len()<.0003f);
-        CHECK(b.hero.hp>=0&&b.hero.hp<=maxHealth);
-        CHECK(b.hero.dodge>=0&&b.hero.dodge<=2);
+        CHECK(b.phase==Phase::Crossing||(b.hero.pos-b.room.floor.clamp(b.hero.pos,heroRadius)).len()<.0003f);
+        CHECK(b.hero.hp>=0&&b.hero.hp<=b.capacity());
+        CHECK(b.hero.dodge>=0&&b.hero.dodge<=b.dashes());
         for(auto& e:b.foes)if(e.alive()){
-            CHECK(e.pos.len()<13 && std::isfinite(e.pos.len()));
+            CHECK(e.pos.len()<16 && std::isfinite(e.pos.len()));
             CHECK(e.hp>0);
         }
         b.events.clear();
@@ -170,15 +172,32 @@ static void play(int style){
     if(style==3)CHECK(b.result==Result::Defeat);
     if(style==0){
         CHECK(b.result==Result::Victory);
-        CHECK(b.wave==waves&&b.kills==19&&b.enraged);
+        CHECK(b.wave==waves&&b.kills>=60&&b.enraged);
     }
     b.start();
     CHECK(b.hero.hp==100 && b.result==Result::Active && b.wave==1&&b.kills==0);
 }
-int main(){
+#include "descent_checks.hpp"
+#include "oath_checks.hpp"
+#include "balance.hpp"
+int main(int argc,char** argv){
+    if(argc==2&&std::string(argv[1])=="--balance")return balanceReport();
     mechanics();
     timing();
+    routes();
+    powersAndProgress();
+    wallImpacts();
+    armory();
+    masteries();
+    keepsakes();
+    guardianHazards();
+    oaths();
+    interruptedRun();
+    earlierSaves();
+    persistence();
     stress();
     for(int i=0;i<=3;i++)play(i);
+    play(0,Arm::Talons);
+    play(0,Arm::Meridian);
     std::printf("Passed %d checks\n",checks);
 }

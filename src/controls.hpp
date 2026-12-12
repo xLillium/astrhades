@@ -12,8 +12,8 @@ struct Device {
     int vertical=0,horizontal=0,index=0;
     float wheel=0,reconnect=0;
     WORD buttons=0,edges=0;
-    BYTE trigger=0;
-    bool triggerEdge=false;
+    BYTE trigger=0,leftTrigger=0;
+    bool triggerEdge=false,callEdge=false;
     int oldVertical=0,oldHorizontal=0;
     void message(UINT msg,WPARAM key,LPARAM data);
     void sample(HWND window,float dt,bool offline,const XINPUT_STATE* simulated=nullptr);

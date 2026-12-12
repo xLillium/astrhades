@@ -7,10 +7,18 @@ struct Kit {
     Id torso{},head{},waist{},upper{},lower{},leg{},shin{},boot{},hand{},pauldron{},weapon{},halo{};
     Id wing[2]{};
 };
+Id makeTalons();
+Id makeMeridian();
+void spearGlint(const Frame& world,P heel,P tip,float p);
 Kit makeKnight();
 Kit makeHound();
 Kit makeSeer();
 Kit makeTitan(bool boss);
+Kit makeWarden(Kit heavy);
+Kit makeOracle();
+Kit makeHarpy();
+Kit makeWard();
+Kit makeReaper();
 
 struct Puppet {
     std::vector<Id> parts;
@@ -23,13 +31,13 @@ struct Puppet {
     void finish();
 };
 struct Actors {
-    Kit knight,hound,seer,titan,regent;
+    Kit knight,hound,seer,titan,regent,bront,thessa,harpy,ward,reaper;
     Puppet avatar,monsters[maxEnemies];
-    Id heroLight{},swordLight{},glow[maxEnemies]{};
+    Id talons{},meridian{},heroLight{},swordLight{},glow[maxEnemies]{};
     P bladeTip{},bladeBase{};
     void build();
     void draw(const Battle& world,float t,bool mild);
-    void drawHero(const Hero& h,float t,bool mild,float loss);
-    void drawEnemy(Puppet& rig,const Foe& e,float t,bool mild);
+    void drawHero(const Hero& h,Arm armament,float t,bool mild,float loss);
+    void drawEnemy(Puppet& rig,const Foe& e,float t,bool mild,float death=-1);
 };
 }

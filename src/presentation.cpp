@@ -25,16 +25,29 @@ void Presentation::Load(){
     actors.build();
     effects.build();
     ui.load(test);
-    film=test&&wi::arguments::HasArgument("--film");
+    if(!test){
+        wchar_t base[32768]{};
+        DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",base,DWORD(std::size(base)));
+        ui.archive.load(n>0&&n<std::size(base)?std::filesystem::path(base)/L"AshenVow":std::filesystem::path(L"progress"));
+    }
+    dress=test&&wi::arguments::HasArgument("--rehearse");
+    film=test&&(wi::arguments::HasArgument("--film")||dress);
     audio.load(test,film);
     view.update(*camera,battle,GetAspect(),0,0,0,false,true);
     const auto arg=wi::arguments::HasArgument;
     if(test){
-        roster=arg("--roster");
+        roster=arg("--roster");gallery=arg("--gallery");
         tour=arg("--tour");
         idle=arg("--idle");
         menus=arg("--menus");
         inputs=arg("--inputs");
+        if(tour&&arg("--ember")){
+            auto& profile=ui.archive.profile;
+            profile.heat=3;profile.wins=3;profile.attempts=3;
+            profile.topHeat=2;profile.best=lastChamber;
+        }
+        if(arg("--talons"))ui.archive.profile.arm=Arm::Talons;
+        if(arg("--meridian"))ui.archive.profile.arm=Arm::Meridian;
         soak=arg("--soak");
         onTitle=menus||inputs||film||arg("--title");
         device.mouse={.724f,.53f};
@@ -53,8 +66,29 @@ void Presentation::Load(){
     }
 }
 
-void Presentation::begin(){
-    battle.start();
+void Presentation::begin(Choice mode){
+    uint32_t key=forcedSeed;
+    if(!key){
+        if(test)key=37031;
+        else{
+            LARGE_INTEGER q{};QueryPerformanceCounter(&q);
+            key=branchSeed(q.LowPart,ui.profile().attempts,7,GetTickCount()&65535);
+        }
+    }
+    if(mode==Choice::Continue)ui.archive.resume(battle);
+    else{
+        if(mode==Choice::Retry)key=battle.seed;
+        ui.archive.profile.launch(battle,key);
+        if(test&&roster){
+            battle.start(key,House::Sun,0,false);
+        }
+        if(!test)ui.archive.writeProfile();
+    }
+    recorded=false;inspected=0;checkpointID=-1;savedUrns=-1;ui.lastPhase=-1;
+    lastRoom=battle.wave;
+    ui.previousBest=ui.profile().best;
+    ui.previousOath=ui.profile().maxDifficulty();
+    boundary();
     effects.reset();
     pilot={};
     if(film)pilot.style=1;
@@ -66,15 +100,45 @@ void Presentation::begin(){
     blockHeld=true;
     view.reset();
     accumulator=0;
-    ui.delayedHP=maxHealth;
+    ui.delayedHP=float(battle.hero.hp);ui.card=battle.phase==Phase::Shop?0:1;
     ui.transition=.211f;
     ui.switchTo(Screen::Fight);
+}
+void Presentation::boundary(){
+    if(battle.result!=Result::Active){
+        if(!recorded){
+            recorded=true;
+            auto& data=ui.archive;
+            data.profile.finish(battle);
+            if(!test){data.erase();data.writeProfile();}
+            data.available=false;
+        }
+        return;
+    }
+    if(checkpointID==battle.phaseSerial&&(battle.phase!=Phase::Exits||savedUrns==battle.urnsBroken))return;
+    if(battle.wave!=lastRoom){
+        effects.reset();lastRoom=battle.wave;
+        ui.transition=ui.options.gentle?.168f:.264f;
+        view.focus=battle.room.arrival()*.39f;
+        view.exitZoom=0;
+    }
+    checkpointID=battle.phaseSerial;savedUrns=battle.urnsBroken;
+    if(battle.phase==Phase::Clear||battle.phase==Phase::Crossing)return;
+    if(!test||inputs||menus)ui.archive.checkpoint(battle);
 }
 void Presentation::choose(Choice c){
     if(c!=Choice::Quiet)audio.menu(c);
     switch(c){
-    case Choice::Play:begin();break;
+    case Choice::Play:case Choice::Continue:case Choice::Retry:begin(c);break;
     case Choice::Title:ui.switchTo(Screen::Title);effects.reset();break;
+    case Choice::Stored:if(!test)ui.archive.writeProfile();break;
+    case Choice::Confirm:case Choice::Travel:case Choice::Select:
+        if(ui.screen==Screen::Fight){
+            pending={};blockHeld=true;
+            if(c==Choice::Select)ui.transition=.042f;
+            boundary();
+        }
+        break;
     case Choice::Pause:pending={};break;
     case Choice::Resume:blockHeld=true;ui.switchTo(Screen::Fight);break;
     case Choice::Exit:done=true;break;
@@ -120,11 +184,11 @@ void Presentation::Update(float dt){
     XINPUT_STATE synthetic{};
     if(inputs)injectInput(synthetic);
     if(soak)repeatEncounter();
-    device.sample(window,real,test,inputs&&frame>=156?&synthetic:nullptr);
-    if(test)testInput();
+    device.sample(window,real,test,inputs&&frame>=206?&synthetic:nullptr);
     ui.update(battle,real);
-    if(battle.result==Result::Active||ui.screen!=Screen::Fight)choose(ui.route(device));
-    bool hide=ui.screen==Screen::Fight||device.usePad;
+    if(test)testInput();
+    if(battle.result==Result::Active||ui.screen!=Screen::Fight)choose(ui.route(device,battle,view));
+    bool hide=(ui.screen==Screen::Fight&&battle.phase!=Phase::Shop&&battle.phase!=Phase::Gift&&battle.phase!=Phase::Intro&&battle.phase!=Phase::Exits&&battle.phase!=Phase::Visit)||device.usePad;
     if(hideCursor!=hide){
         hideCursor=hide;
         if(!test)SetCursor(hideCursor?nullptr:LoadCursor(nullptr,IDC_ARROW));
@@ -132,20 +196,28 @@ void Presentation::Update(float dt){
     const auto& option=ui.options;
     if(ui.screen==Screen::Fight&&!roster){
         auto cmd=device.actions(battle,view.aim(device.mouse,battle.hero.pos));
-        if(blockHeld){
-            blockHeld=cmd.attack;
-            cmd.attack=cmd.attackPressed=cmd.dash=cmd.special=false;
+        if(ui.intercepted||battle.offerOpen()||battle.phase==Phase::Intro){
+            if(cmd.attack)blockHeld=true;
+            cmd={};pending={};
+        }
+        else if(blockHeld){
+            // A click that selected a card must be released before attacking.
+            // Independent, fresh dash/cast inputs should still work immediately.
+            if(!cmd.attack||cmd.attackPressed)blockHeld=false;
+            else cmd.attack=false;
         }
         pending.move=cmd.move;pending.aim=cmd.aim;
         pending.attack=cmd.attack;
         pending.attackPressed|=cmd.attackPressed;
         pending.dash|=cmd.dash;
         pending.special|=cmd.special;
+        pending.invoke|=cmd.invoke;
         accumulator+=real;
         while(accumulator>=tick){
-            if(test&&!menus&&!inputs)pending=pilot.decide(battle);
+            if(test&&!menus&&!inputs&&!gallery)pending=pilot.decide(battle);
             battle.advance(pending);
-            pending.attackPressed=pending.dash=pending.special=false;
+            pending.attackPressed=pending.dash=pending.special=pending.invoke=false;
+            boundary();
             accumulator-=tick;
             effects.update(tick*(battle.freeze>0?.29f:1));
             for(auto& e:battle.events){
@@ -155,17 +227,17 @@ void Presentation::Update(float dt){
             battle.events.clear();
             if(battle.freeze<=0)clock+=tick;
         }
-        if(battle.ending>=(battle.result==Result::Victory?.89f:.56f))ui.switchTo(Screen::End);
+        if(battle.ending>=(battle.result==Result::Victory?finalClear:.56f))ui.switchTo(Screen::End);
     }
     if(ui.overTitle()||roster)clock+=real;
     bool paused=ui.screen!=Screen::Fight;
     view.update(*camera,battle,GetAspect(),paused?0:real,option.shake*.1f,
                 paused?0:device.wheel,option.gentle,roster||ui.overTitle());
-    if(test&&!paused&&!menus&&!inputs&&!roster){
+    if(test&&!paused&&!menus&&!inputs&&!roster&&!gallery&&(battle.phase==Phase::Fight||battle.phase==Phase::Clear)){
         device.mouse=view.project(lift(battle.hero.pos+battle.hero.seek*4.38f,.88f));
     }
     if(!ui.overTitle()){
-        temple.update(clock,battle.rage);
+        temple.update(battle,clock);
         actors.draw(battle,clock,option.mild);
         effects.draw(battle,option.mild);
     }
@@ -181,43 +253,69 @@ void Presentation::Compose(wi::graphics::CommandList cmd) const {
 
 // These paths only run under --qa. No debug shortcuts alter a normal encounter.
 void Presentation::testInput(){
-    if(film&&frame==firstVideoFrame+120)device.confirm=true;
+    if(gallery){galleryInput();return;}
+    if(film){
+        int n=frame-firstVideoFrame;
+        if(n==75)device.vertical=1;
+        if(n==97||n==264)device.confirm=true;
+        if(n==231)device.press['1'+int(ui.profile().arm)]=true;
+        if(ui.screen==Screen::Build&&ui.age>2.56f){
+            if(ui.leaf==1)device.confirm=true;
+            else device.press[VK_TAB]=true;
+        }
+    }
+    if((tour||film)&&ui.screen==Screen::Build&&ui.leaf==1&&ui.age>.21f&&battle.wave==4){
+        V p=ui.layout.routeNode(8+!battle.routes[0].haven());
+        device.mouse={p.x/ui.layout.w,p.z/ui.layout.h};
+        device.pointerMoved=true;
+    }
+    if(tour&&ui.screen==Screen::Build&&ui.age>.68f)device.confirm=true;
+    if(!menus&&!inputs&&!roster&&ui.screen==Screen::Fight)navigate();
     if(!menus)return;
     switch(frame){
-    case 42:case 83:case 156:device.vertical=1;break;
-    case 43:case 84:case 128:case 157:case 191:device.confirm=true;break;
-    case 82:case 125:case 185:case 216:device.back=true;break;
-    case 126:case 127:device.vertical=-1;break;
-    case 154:case 220:device.pause=true;break;
+    case 41:case 70:case 101:case 130:case 250:case 280:device.vertical=1;break;
+    case 42:case 71:case 102:case 131:case 168:case 251:case 281:device.confirm=true;break;
+    case 68:case 98:case 128:case 162:case 278:case 308:device.back=true;break;
+    case 163:case 164:case 165:case 166:device.vertical=-1;break;
+    case 198:device.press['3']=true;break;
+    case 215:case 238:device.press[VK_TAB]=true;break;
+    case 247:case 321:device.pause=true;break;
     }
 }
 void Presentation::testCapture(){
     if(film){
-        if(ui.screen==Screen::End&&ui.age>=2.61f)done=true;
+        if(ui.screen==Screen::End&&ui.age>=2.61f){
+            check(battle.result==Result::Victory,"preview reached victory");
+            check((inspected&7)==7,"preview journals complete");
+            done=true;
+        }
+        if(dress)tourCapture();
     }else if(inputs){
         checkInput();
     }else if(menus){
-        if(frame==38)snap="title";
-        if(frame==69)snap="controls";
-        if(frame==116)snap="options";
-        if(frame==155)snap="pause";
-        if(frame==178)snap="pause-guide";
-        if(frame==236)snap="input";
+        auto expect=[&](Screen screen,const char* label){check(ui.screen==screen,label);snap=label;};
+        if(frame==38)expect(Screen::Title,"title");
+        if(frame==62)expect(Screen::Armory,"armory");
+        if(frame==92)expect(Screen::Shrine,"reliquary");
+        if(frame==120)expect(Screen::Guide,"controls");
+        if(frame==152)expect(Screen::Settings,"options");
+        if(frame==195){check(battle.phase==Phase::Gift,"opening draft");snap="opening";}
+        if(frame==231)expect(Screen::Build,"build");
+        if(frame==248)expect(Screen::Pause,"pause");
+        if(frame==275)expect(Screen::Guide,"pause-guide");
+        if(frame==300)expect(Screen::Settings,"pause-options");
+        if(frame==343)expect(Screen::Fight,"input");
     }else if(tour){
-        switch(frame){
-        case 60:case 117:case 167:case 238:case 304:case 505:case 553:case 633:case 796:
-        case 1018:case 1088:case 1152:case 1279:case 1530:case 1720:case 1794:case 1880:
-        case 1992:case 2091:case 2188:case 2287:case 2349:case 2468:case 2590:
-            snap="trial-"+std::to_string(frame);break;
-        }
+        tourCapture();
+        if(battle.heat&&!snap.empty())snap="ember-"+snap;
     }
-    if(frame==frames-3&&!menus&&!inputs&&!soak&&!film)snap=roster?"roster":tour?"victory":idle?"defeat":onTitle?"title":"action";
+    if(frame==frames-3&&!menus&&!inputs&&!soak&&!film&&!gallery)snap=roster?"roster":tour?"victory":idle?"defeat":onTitle?"title":"action";
     if(frame>=frames){
         done=true;
         if(tour&&battle.result!=Result::Victory)failed=true;
         if(idle&&battle.result!=Result::Defeat)failed=true;
         if(soak&&runs<6)failed=true;
-        if(inputs&&frame<340)failed=true;
+        if(inputs&&frame<663)failed=true;
     }
 }
 }

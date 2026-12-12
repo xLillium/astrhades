@@ -3,13 +3,14 @@
 #include <fstream>
 
 namespace vow {
-// Decode once. The three equal-length music parts stay in sync throughout a run.
+// Decode once. The five equal-length music parts stay in sync throughout a run.
 class Audio {
     enum Track {
-        Theme, Rhythm, Guardian, Caldera, Slash0, Slash1, Slash2, Hit0, Hit1, Hit2,
+        Theme, Rhythm, Guardian, Abyss, Eclipse, Caldera, Falls, Breeze, Slash0, Slash1, Slash2, Hit0, Hit1, Hit2,
         Step0, Step1, Step2, Dash, Evade, Lance, Shatter, Hurt, Fall, Snarl, Rush,
         Brace, Invocation, Bolt, Crash, Summon, Fury, Wave, Clear, Focus, Decide,
-        Victory, Defeat, Count
+        Victory, Defeat, Reveal, Accept, Redraw, Ready, Trade, Heal, Unlock, Travel,
+        Arrival, Ascend, Arc, Frost, Blaze, Shade, Break, Coins, Pot, Thorn, Count
     };
     struct Clip {
         const char* name=nullptr;

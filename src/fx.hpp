@@ -59,5 +59,6 @@ inline void band(P p,float inner,float outer,Ink in,Ink out,float start=0,float 
 inline void circle(P p,float r,float w,Ink c,int n=48){
     band(p,r-w*.5f,r+w*.5f,c,c,0,tau,n);
 }
-void fire(P p,float s,float t,int seed);
+void koi(P p,P dir,float time,float scale,Ink tint);
+void fire(P p,float s,float t,int seed,int realm=0);
 }

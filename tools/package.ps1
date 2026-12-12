@@ -4,9 +4,9 @@ param([string]$WickedHome = $env:WICKED_HOME)
 $ErrorActionPreference = 'Stop'
 if (-not $WickedHome) { $WickedHome = Join-Path $env:USERPROFILE 'tools\WickedEngine' }
 $root = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
-$destination = Join-Path $root 'release'
+$destination = Join-Path $root 'release\v0.2.0'
 [void][System.IO.Directory]::CreateDirectory($destination)
-$zipPath = Join-Path $destination 'AshenVow-Windows-x64.zip'
+$zipPath = Join-Path $destination 'AshenVow-Descent-Windows-x64.zip'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -44,7 +44,7 @@ try {
     } finally { $archive.Dispose() }
 } finally { $stream.Dispose() }
 Write-Output ("Packed {0} files in {1}" -f $files.Count, $zipPath)
-$checksums = foreach ($name in @('AshenVow-Windows-x64.zip','AshenVow-gameplay.mp4')) {
+$checksums = foreach ($name in @('AshenVow-Descent-Windows-x64.zip','AshenVow-Descent-gameplay.mp4','AshenVow-Descent-showcase.mp4')) {
     $asset = Join-Path $destination $name
     if (Test-Path -LiteralPath $asset -PathType Leaf) {
         $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()

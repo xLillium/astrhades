@@ -20,9 +20,11 @@ void diamond(P p,V axis,float size,Ink c){
 // Every cleared seal kindles ten of the forty inlaid stones in the floor mosaic.
 void seals(const Battle& world,bool mild){
     bool victory=world.result==Result::Victory;
-    float charge=world.rest>0?smooth((2.24f-world.rest)*.86f):
+    float charge=world.phase==Phase::Clear?smooth(world.phaseTime/world.clearDelay()):
+                 (world.phase==Phase::Exits||world.phase==Phase::Crossing||world.phase==Phase::Shop||
+                  (world.phase==Phase::Gift&&world.source!=Source::First))?1.f:
                  victory?smooth(world.ending*1.52f):0;
-    float bound=(world.wave-1+charge)*10;
+    float bound=(world.room.step()+charge)*10;
     if(bound<=0)return;
     float pulse=std::sin(charge*pi)*(mild?.42f:1);
     P center=Y*.019f;
@@ -31,14 +33,15 @@ void seals(const Battle& world,bool mild){
         float glow=sat(bound-i);
         if(glow<=0)continue;
         V v=dir((i+.5f)*pi/20);
-        P o=center+lift(v*4.68f);
+        P o=center+lift(v*(world.room.realm()==0?4.68f:world.room.realm()==1?4.89f:5.22f));
         float ignite=sat(1-std::abs(i+.66f-bound)*.39f)*pulse;
         fx::glow(o,X*.426f,Z*.426f,alpha(gleam,glow*(.031f+.26f*ignite)));
         diamond(o,v,.107f,alpha(glint,glow*(.42f+.57f*ignite)));
         if(ignite>.03f)star(o+Y*.093f,.257f*ignite,alpha(sun,ignite));
     }
     float extent=tau*(bound*.025f);
-    band(center,4.087f,4.115f,alpha(glint,.19f+.49f*pulse),alpha(glint,.13f+.19f*pulse),0,extent,108);
+    float inner=world.room.realm()==0?4.087f:world.room.realm()==1?4.401f:4.913f;
+    band(center,inner,inner+.028f,alpha(glint,.19f+.49f*pulse),alpha(glint,.13f+.19f*pulse),0,extent,108);
     if(pulse>0){
         float r=.216f+charge*4.91f;
         band(center,r*.848f,r,alpha(gleam,0),alpha(gleam,.105f*pulse),0,tau,86);
@@ -97,7 +100,7 @@ void tell(const Foe& e,float t){
     V n=e.facing;
     P side=lift(n.right()),f=lift(n);
     switch(e.move){
-    case Move::Bite:case Move::Dash:{
+    case Move::Bite:case Move::Dive:case Move::Dash:{
         P end=lift(e.dest,.044f);
         float w=laneWidth(e);
         P a=side*w,edge=f*.048f;
@@ -120,11 +123,19 @@ void tell(const Foe& e,float t){
         }
         break;
     }
-    case Move::Hammer:case Move::Quake:
+    case Move::Surge:
+        for(int i=0;i<3;i++){
+            float q=frac(p*1.63f+i/3.f);
+            circle(o,.96f+q*2.96f,.052f,alpha(hot,1-q));
+        }
+        circle(o,.871f,.08f,danger);
+        break;
+    case Move::Hammer:case Move::Quake:case Move::Sweep:
         telegraph(lift(e.dest,.036f),areaRadius(e),p);
         break;
-    case Move::Fan:
-        for(int i=-1;i<=1;i++){
+    case Move::Fan:{
+        int count=e.boss()?(e.angry?5:4):e.elite?2:1;
+        for(int i=-count;i<=count;i++){
             V n1=n.rot(i*.246f);
             P d=lift(n1);
             P a=o+d*.52f,b=o+d*7.7f,w=lift(n1.right())*(.076f+.032f*p);
@@ -134,7 +145,8 @@ void tell(const Foe& e,float t){
         }
         band(o,.89f,.93f,vio,vio,n.angle()-pi*p,tau*p,42);
         break;
-    case Move::Nova:{
+    }
+    case Move::Nova:case Move::Orbit:{
         int count=e.angry?18:13;
         circle(o,1.59f,.04f,hot);
         circle(o,1.59f*p,.079f,danger);
@@ -160,6 +172,71 @@ void tell(const Foe& e,float t){
 void comet(const Bolt& b){
     P p=lift(b.pos,b.ally?1.09f:.866f+.049f*std::sin(b.age*9));
     P d=lift(b.vel.unit()),a=cross(d,toward).unit();
+    if(b.shot==Shot::Wheel){
+        float turn=b.age*22.f;
+        Ink c=b.returning?ice:gleam;
+        band(p,.33f,1.02f,alpha(sea,0),alpha(sea,.36f));
+        circle(p,.98f,.062f,c);
+        circle(p,.72f,.043f,sea);
+        for(int j=0;j<8;j++){
+            float phase=turn+j*tau/8;
+            P ray=lift(dir(phase));
+            P tip=lift(dir(phase+.19f));
+            tri(p+ray*.68f,p+ray*1.03f,p+tip*1.26f,sea,c,sun);
+            band(p,.89f,1.16f,alpha(c,0),alpha(c,.48f),phase,.28f,5);
+        }
+        spark(p,lift(dir(turn))*.81f,lift(dir(turn+pi/2))*.15f,ice,sea,.68f);
+        star(p,.42f,sun);
+        return;
+    }
+    if(b.shot==Shot::Guard){
+        float q=b.age*31;
+        P side=lift(b.vel.unit().right());
+        for(int j=-12;j<=12;j++){
+            float f=j/12.f;
+            P base=p+side*(1.72f*f)-d*(.89f*f*f)-Y*.77f;
+            float size=(1.61f+.26f*std::cos(q+j*4.3f))*(1-.45f*std::abs(f));
+            tri(base-side*.21f,base+side*.21f,base+Y*(size*1.4f)-d*.98f,
+                alpha(hot,.65f),alpha(gleam,.49f),alpha(hot,0));
+            spark(base+Y*.64f,Y*size*.48f,side*.13f,gleam,alpha(hot,.02f),.51f);
+        }
+        star(p,.61f,sun);
+        return;
+    }
+    if(b.shot==Shot::Comet){
+        float length=std::min(b.age*27,3.8f);
+        spark(p,d*.96f,a*.257f,ice,vio,.579f);
+        tri(p+a*.138f,p-a*.138f,p-d*length,sea,ice,alpha(vio,0));
+        spark(p-d*.52f,a*.47f,d*.106f,sun,gleam);
+        for(float side:{-1.f,1.f}){
+            P edge=p-d*.43f+a*.23f*side;
+            tri(edge,edge+a*.078f*side,p-d*length+a*.16f*side,ice,vio,alpha(sea,0));
+        }
+        return;
+    }
+    if(b.shot==Shot::Crescent){
+        Ink edge={4.9f,1.14f,5.6f,1},faint={.679f,.069f,2.39f,0};
+        P s=lift(b.vel.unit().right());
+        P last{},inside{};
+        Ink c{};
+        for(int j=0;j<=28;j++){
+            float x=j/14.f-1;
+            P pt=p+s*(x*1.42f)+d*(.383f-1.142f*sq(x))+Y*(.433f*x);
+            P base=pt-d*(.781f*(1-sq(x))+.019f);
+            Ink bright=alpha(edge,1-sq(x));
+            if(j)quad(last,pt,base,inside,c,bright,faint,faint);
+            last=pt;inside=base;c=bright;
+        }
+        spark(p,d*.72f,a*.133f,ice,edge);
+        return;
+    }
+    if(b.ally&&b.shot!=Shot::Lance){
+        Ink c=b.shot==Shot::Counter?Ink{5.7f,1.975f,.117f,1}:b.shot==Shot::Knife?pink:Ink{.115f,1.725f,2.77f,1};
+        tri(p+a*.138f,p-a*.138f,p-d*1.05f,c,c,alpha(c,0));
+        spark(p,d*.538f,a*.143f,ice,c,.57f);
+        glow(p,d*.79f,a*.31f,alpha(c,.53f));
+        return;
+    }
     if(b.ally){
         float tail=std::min(b.age*27,3.56f);
         for(int i=0;i<4;i++){
@@ -220,7 +297,12 @@ void Effects::emit(const Signal& s){
         break;
     case Cue::Vanquish:
         n=int(35*s.size);tint=s.kind==Kind::Seer?vio:hot;
+        if(s.kind==Kind::Oracle)tint=ice;
+        if(s.kind==Kind::Regent)tint=gleam;
         spread=2*s.size;life=1.09f;
+        break;
+    case Cue::Wall:
+        n=27;spread=1.59f;tint=gleam;height=.83f;life=.593f;
         break;
     case Cue::Hurt:n=21;tint=pink;spread=1.53f;break;
     case Cue::Dash:n=29;tint=sea;spread=.74f;life=.352f;break;
@@ -234,6 +316,28 @@ void Effects::emit(const Signal& s){
     case Cue::Fury:n=57;tint=hot;spread=2.86f;life=1.48f;break;
     case Cue::Clear:n=22;tint=sea;life=1.12f;break;
     case Cue::Win:n=71;tint=gleam;life=1.16f;spread=2.06f;break;
+    case Cue::Arc:n=6;tint=vio;life=.241f;break;
+    case Cue::Vortex:n=21;tint=vio;life=.496f;spread=2.f;break;
+    case Cue::Blossom:n=21;tint=pink;life=.464f;spread=1.28f;break;
+    case Cue::Flourish:n=9;tint=sea;life=.361f;break;
+    case Cue::Strike:case Cue::Slice:n=7;tint=pink;life=.353f;break;
+    case Cue::Blaze:n=17;tint=hot;life=.56f;break;
+    case Cue::Frost:life=.792f;tint=ice;n=26;break;
+    case Cue::Shard:n=4;tint=s.value==2?sea:ice;life=.247f;break;
+    case Cue::Burst:case Cue::Invoke:
+        tint=color(patron(House(s.value)).color,1,2.2f);
+        n=s.type==Cue::Burst?22:47;spread=1.84f;life=s.type==Cue::Burst?.516f:1.04f;break;
+    case Cue::WardBreak:n=39;tint=gleam;life=.628f;spread=2.24f;break;
+    case Cue::Sliver:n=5;tint=ice;life=.457f;break;
+    case Cue::FireTick:n=3;tint=hot;life=.434f;break;
+    case Cue::Charge:case Cue::Revive:case Cue::Protect:
+        n=25;tint=s.type==Cue::Protect?ice:sea;life=.87f;break;
+    case Cue::Heal:n=s.value>=4?19:3;tint=sea;life=.68f;break;
+    case Cue::Collect:n=4;tint=gleam;life=.658f;break;
+    case Cue::Crush:n=18;tint=gleam;life=.54f;break;
+    case Cue::Blink:n=27;tint=ice;life=.56f;spread=1.81f;break;
+    case Cue::Accept:n=22;tint=color(patron(giftInfo(Gift(s.value)).house).color,1,2);life=.78f;break;
+    case Cue::Shower:case Cue::Knives:n=7;tint=gleam;life=.27f;break;
     case Cue::Lose:n=36;tint=pink;life=.61f;spread=.86f;break;
     default:return;
     }
@@ -251,7 +355,15 @@ void Effects::emit(const Signal& s){
         if(s.type==Cue::Impact||s.type==Cue::LanceHit){
             v+=lift(s.dir)*dice.range(1,4.88f);
             if(i%3==0)c=ice;
-        }else if(s.type==Cue::Vanquish||s.type==Cue::Smash){
+        }else if(s.type==Cue::Wall){
+            // Fragments rebound into the court instead of disappearing into stone.
+            float speed=dot(v.flat(),s.dir);
+            if(speed<0)v+=lift(s.dir)*(-2*speed);
+            v+=lift(s.dir)*1.61f;
+            shard=i%3==0;
+            if(shard){size*=3.2f;c={.094f,.046f,.064f,1};}
+            dur*=1.33f;v.y+=1.17f;gravity=19.8f;
+        }else if(s.type==Cue::Vanquish||s.type==Cue::Smash||s.type==Cue::Crush){
             shard=i%3==0;
             if(shard){size*=2.62f;c={.042f,.019f,.031f,1};}
             dur*=1.62f;v.y+=dice.range(.55f,4.33f);gravity=18.4f;
@@ -283,19 +395,38 @@ void Effects::update(float dt){
 void Effects::draw(const Battle& world,bool mild){
     active=0;
     seals(world,mild);
-    for(const auto& e:world.foes)if(e.alive())tell(e,world.clock);
+    if(world.finale()>=0)finishGuardian(world,mild);
+    else magic(world,mild);
+    if(world.phase==Phase::Fight)for(const auto& e:world.foes)if(e.alive())tell(e,world.clock);
     for(const auto& m:world.marks)if(m.active)
         telegraph(lift(m.pos,.047f),m.radius,m.time/m.delay,true);
     for(auto& b:world.bolts)if(b.life>0){
         comet(b);
-        if(b.ally)light(lift(b.pos,.95f),0xffcf48,6.42f,5.51f);
-        else if(active<5)light(lift(b.pos,.686f),b.solar?0xff391e:0xc53aff,1.1f,2.38f);
+        if(b.shot==Shot::Lance)light(lift(b.pos,.95f),0xffcf48,6.42f,5.51f);
+        else if(!b.ally&&active<5)light(lift(b.pos,.686f),b.solar?0xff391e:0xc53aff,1.1f,2.38f);
     }
     for(auto& p:pulses){
         float u=p.progress(),a=1-u,d=fall(u),power=mild?.41f:1;
         auto& s=p.signal;
         P o=lift(s.pos,.058f);
         switch(s.type){
+        case Cue::Wall:{
+            float strength=sq(sat(1-u*1.93f))*power;
+            if(strength<=0)break;
+            float radius=.21f+1.62f*fall(u*2.7f);
+            float start=s.dir.angle()-1.36f;
+            band(o,radius*.58f,radius,alpha(hot,0),alpha(gleam,.49f*strength),start,2.72f,26);
+            band(o,radius-.043f,radius,alpha(gleam,strength),alpha(sun,strength),start,2.72f,26);
+            P c=o+Y*.88f+toward*.42f;
+            star(c,1.15f*strength,alpha(sun,strength));
+            for(int j=-3;j<=3;++j){
+                P ray=lift(s.dir.rot(j*.35f))+Y*(.37f+.58f*std::cos(j*3.86f));
+                P side=cross(toward,ray).unit()*.043f*strength;
+                tri(c-side,c+side,c+ray*radius,alpha(gleam,strength),alpha(sun,strength),alpha(hot,0));
+            }
+            light(c,0xff9832,9.3f*strength,4.1f);
+            break;
+        }
         case Cue::Impact:case Cue::LanceHit:case Cue::Hurt:{
             float v=1-sat(u*3.46f);
             if(v<=0)break;
@@ -310,7 +441,7 @@ void Effects::draw(const Battle& world,bool mild){
             break;
         }
         case Cue::Dash:{
-            V stop=inside(s.pos+s.dir*4.06f,heroRadius);
+            V stop=world.room.resolve(s.pos+s.dir*4.06f,heroRadius);
             P end=lift(p.age<dashTime?world.hero.pos:stop,.09f);
             V sd=s.dir.right();
             P side=lift(sd),f=lift(s.dir);
@@ -363,7 +494,7 @@ void Effects::draw(const Battle& world,bool mild){
             break;
         }
         case Cue::Vanquish:{
-            Ink c=s.kind==Kind::Seer?vio:hot;
+            Ink c=s.kind==Kind::Seer?vio:s.kind==Kind::Oracle?sea:s.kind==Kind::Regent?gleam:hot;
             P p=o+Y*.69f*s.size;
             float r=sat(1-u*2.7f)*s.size;
             glow(o,X*(1.008f*s.size),Z*(.82f*s.size),{.002f,.003f,.014f,.79f*a},24);

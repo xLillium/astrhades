@@ -1,11 +1,14 @@
 # Windows integration tests for the shipped ZIP. The game makes its own GPU captures.
 [CmdletBinding()]
-param([switch]$Soak)
+param(
+    [switch]$Soak,
+    [ValidateRange(0,100)][int]$LaunchChecks=0
+)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.Drawing
 $root = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
-$zip = Join-Path $root 'release\AshenVow-Windows-x64.zip'
+$zip = Join-Path $root 'release\v0.2.0\AshenVow-Descent-Windows-x64.zip'
 $target = Join-Path $root ('build\Release check ' + [Guid]::NewGuid().ToString('N').Substring(0,8))
 [System.IO.Compression.ZipFile]::ExtractToDirectory($zip,$target)
 $game = Join-Path $target 'Ashen Vow'
@@ -20,15 +23,20 @@ if ((Get-FileHash -LiteralPath $exe).Hash -ne (Get-FileHash -LiteralPath (Join-P
 function Invoke-AshenCheck {
     param([string]$Name,[string]$Flags,[string]$Match)
     $process = Start-Process -FilePath $exe -WorkingDirectory $root -WindowStyle Hidden -PassThru -ArgumentList "--qa $Flags"
-    if (-not $process.WaitForExit(180000)) { throw "$Name timed out" }
+    if (-not $process.WaitForExit(1200000)) {
+        $process.Kill()
+        $process.WaitForExit()
+        throw "$Name timed out"
+    }
+    if (!(Test-Path -LiteralPath $log)) { throw ("{0} ended before logging. Exit 0x{1:X8}" -f $Name,$process.ExitCode) }
     $output = Get-Content -Raw -LiteralPath $log
     Copy-Item -LiteralPath $log -Destination (Join-Path $target ($Name+'.log'))
     Write-Output $Name
     Get-Content -LiteralPath $log -TotalCount 6
     if ($process.ExitCode -ne 0 -or $output -notmatch $Match -or $output -match 'FAIL|\[Error\]|\[Warning\]') {
-        throw "$Name failed. See $log"
+        throw ("{0} failed with exit 0x{1:X8}. See {2}" -f $Name,$process.ExitCode,$log)
     }
-    if ($output -notmatch 'Audio 33/33 clips' -or $output -notmatch 'music frames [1-9]') {
+    if ($output -notmatch 'Audio 55/55 clips' -or $output -notmatch 'music frames [1-9]') {
         throw "Audio did not play during $Name"
     }
 }
@@ -48,22 +56,66 @@ function Test-AshenFrame {
         if ($visible -lt 490) { throw "Missing or too dark geometry in $Name" }
     } finally { $image.Dispose() }
 }
-Invoke-AshenCheck 'tour' '--tour --warming --width=1920 --height=1080' 'Wave 4 kills 19 hp \d+ result 1'
+# Recreate the device and the worker pools in a fresh process for every pass.
+# Keep the driver's caches intact and check the title captured by this launch.
+$dimensions = @('1600x900','1440x810','1280x720','1920x1080')
+for ($i=0; $i -lt $LaunchChecks; $i++) {
+    $bounds = $dimensions[$i % $dimensions.Count].Split('x')
+    $started = [DateTime]::UtcNow
+    Invoke-AshenCheck ('launch-{0:d2}' -f ($i+1)) ("--title --frames=80 --width={0} --height={1}" -f $bounds[0],$bounds[1]) 'Frames 80'
+    $title = Get-Item -LiteralPath (Join-Path $shots 'title.png')
+    if ($title.LastWriteTimeUtc -lt $started -or $title.Length -lt 100000) { throw 'No new title capture' }
+    $image = [System.Drawing.Bitmap]::new($title.FullName)
+    try {
+        if ($image.Width -ne [int]$bounds[0] -or $image.Height -ne [int]$bounds[1]) { throw 'Unexpected title dimensions' }
+        $red = 0
+        for ($v=485; $v -lt 516; $v+=4) {
+            for ($u=167; $u -lt 325; $u+=4) {
+                $c = $image.GetPixel([int]($image.Width*$u/1000),[int]($image.Height*$v/1000))
+                if ($c.R -gt 85 -and $c.G -lt 54 -and $c.B -lt 68) { $red++ }
+            }
+        }
+        if ($red -lt 70) { throw 'First menu option not visible' }
+    } finally { $image.Dispose() }
+    $logText = Get-Content -Raw -LiteralPath $log
+    if ($logText -notmatch 'Low priority threads: ([0-9]+)' -or [int]$Matches[1] -gt 6) { throw 'Unexpected worker count' }
+    Write-Output ("Launch {0}/{1} passed in {2:N2}s including 80 frames, PNG export and shutdown" -f ($i+1),$LaunchChecks,([DateTime]::UtcNow-$started).TotalSeconds)
+}
+Invoke-AshenCheck 'tour' '--tour --warming --width=1920 --height=1080' 'Wave 12 kills [0-9]+ hp [1-9][0-9]* result 1'
 $trials = @(Get-ChildItem -LiteralPath $shots -Filter 'trial-*.png')
-if ($trials.Count -lt 20) { throw 'Incomplete tour' }
+if ($trials.Count -lt 35) { throw 'Incomplete tour' }
+foreach ($depth in @(1,2,3,4,6,7,8,10,11,12)) {
+    if (-not ($trials | Where-Object { $_.BaseName -like "trial-$depth-*" })) { throw "No gameplay from chamber $depth" }
+}
 foreach ($shot in $trials) { Test-AshenFrame $shot.BaseName }
-Write-Output ("Checked the arena in {0} gameplay captures" -f $trials.Count)
-Invoke-AshenCheck 'menus' '--menus --width=1600 --height=900' 'Frames 256'
+Write-Output ("Checked all three realms in {0} gameplay captures" -f $trials.Count)
+Invoke-AshenCheck 'menus' '--menus --width=1600 --height=900' 'Frames 360'
 Invoke-AshenCheck 'defeat' '--idle --width=1280 --height=720' 'Wave 1 kills 0 hp 0 result 2'
-Invoke-AshenCheck 'input' '--inputs' 'Passed \d+ live checks'
-foreach ($name in @('preparing','title','options','controls','pause','input','gamepad','resized','victory','defeat')) {
+Invoke-AshenCheck 'input' '--inputs' 'Passed 71 live checks'
+foreach ($name in @('preparing','title','options','controls','pause','input','gamepad','resized','victory','defeat',
+                    'armory','reliquary','build','opening','map-pad','bonds-pad','collection-pad','path','visitor-5','visitor-9',
+                    'guardian-4','guardian-8','guardian-12','fallen-4-33','fallen-8-33','fallen-12-33',
+                    'oaths-pad','oaths-locked','choice-4','choice-8','gate-1-39','gate-4-39','gate-8-39')) {
     if (-not (Test-Path -LiteralPath (Join-Path $shots ($name+'.png')))) { throw "Missing $name" }
 }
 Test-AshenFrame 'input'
 Test-AshenFrame 'gamepad'
 Test-AshenFrame 'resized'
 if ($Soak) {
+    Invoke-AshenCheck 'rematches' '--tour --ember --width=1600 --height=900' 'Ember III verified all three rematch warnings and attacks'
+    foreach ($depth in 4,8,12) {
+        Test-AshenFrame "ember-tell-$depth"
+        Test-AshenFrame "ember-danger-$depth"
+    }
+    if (!(Test-Path -LiteralPath (Join-Path $shots 'ember-victory.png'))) { throw 'No Ember III victory' }
+    Write-Output 'All three Ember III warnings, attacks and the victory screen passed.'
     Invoke-AshenCheck 'soak' '--soak --width=1440 --height=810' 'Run 6 victory'
+    $runs = @(Get-Content -LiteralPath $log | Where-Object { $_ -match '^Run [1-6] ' })
+    if ($runs.Count -ne 6) { throw 'Incomplete repeat-run test' }
+    $runs
+    if ($runs[0] -notmatch 'defeat' -or $runs[1] -notmatch 'victory' -or $runs[4] -notmatch 'defeat') {
+        throw 'Missing win or loss restart'
+    }
 }
 if (Get-ChildItem -LiteralPath (Join-Path $bin 'shaders') -File -Recurse -Filter '*.wishadermeta') {
     throw 'Missing packaged shader variants caused a runtime compilation.'

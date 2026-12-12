@@ -25,7 +25,7 @@ def take(width,height,frames):
             '-pixel_format','rgba','-video_size',f'{width}x{height}','-framerate',str(FPS),'-i','pipe:0',
             '-vf','scale=out_color_matrix=bt709:out_range=tv,format=yuv420p',
             '-colorspace','bt709','-color_primaries','bt709','-color_trc','bt709',
-            '-c:v','libx264','-preset','medium','-crf','18','-maxrate','7500k','-bufsize','11250k',
+            '-c:v','libx264','-preset','medium','-crf','17','-maxrate','13000k','-bufsize','19500k',
             '-g','120','-an',str(TAKE)]
     with sp.Popen(encode,stdin=sp.PIPE,creationflags=sp.CREATE_NO_WINDOW) as sink:
         result=sp.run(cmd,cwd=BIN,stdout=sink.stdin,creationflags=sp.CREATE_NO_WINDOW)
@@ -54,10 +54,11 @@ def soundtrack(start):
     t=np.arange(length)*FPS/SR
     times=np.arange(len(gains))
     mix=np.zeros((length,2),dtype='f')
-    levels=(gains[:,4:]*.1)**2
-    for i,name in enumerate(('oath','war','avar','caldera')):
+    beds=('oath','war','avar','abyss','eclipse','caldera','falls','breeze')
+    levels=(gains[:,len(beds):]*.1)**2
+    for i,name in enumerate(beds):
         music=read(SOUNDS/(name+'.ogg'),2)
-        volume=np.interp(t,times,gains[:,i]*levels[:,int(i==3)])
+        volume=np.interp(t,times,gains[:,i]*levels[:,int(i>=5)])
         mix+=np.resize(music,(length,2))*volume[:,None]
     sounds={name:read(SOUNDS/(name+'.wav'),1) for name in sorted({cue[1] for cue in cues})}
     for frame,name,volume,x in cues:
@@ -93,10 +94,11 @@ def main():
     info=(BIN/'run.txt').read_text(errors='replace')
     print(info[:info.index('Created GraphicsDevice')])
     start=int(re.search(r'Video starts at (\d+)',info).group(1))
-    if not args.frames and 'kills 19' not in info:raise RuntimeError('Test player missed the victory')
+    if not args.frames and not re.search(r'Wave 12 kills [0-9]+ hp [1-9][0-9]* result 1', info):
+        raise RuntimeError('Test player missed the victory')
     audio=soundtrack(start)
-    out=ROOT/'build'/'review.mp4' if args.frames else ROOT/'release'/'AshenVow-gameplay.mp4'
-    out.parent.mkdir(exist_ok=True)
+    out=ROOT/'build'/'review.mp4' if args.frames else ROOT/'release'/'v0.2.0'/'AshenVow-Descent-gameplay.mp4'
+    out.parent.mkdir(exist_ok=True,parents=True)
     sp.run([FFMPEG,'-nostdin','-hide_banner','-loglevel','error','-y','-i',str(TAKE),
             '-f','f32le','-ar',str(SR),'-ac','2','-i','pipe:0','-c:v','copy','-c:a','aac',
             '-b:a','192k','-movflags','+faststart',str(out)],input=audio,check=True)

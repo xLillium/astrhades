@@ -21,7 +21,7 @@ inline XMFLOAT4 color(Hue h,float alpha=1,float glow=1){P c=linear(h)*glow;retur
 
 enum Surface {
     Rock, Ingot, Cloth, Armor, Stone, Pavement, Magma, Foam, Mist, Drapery, Door,
-    Fire, Cinder, Cyan, Purple, Scarlet, LightGold, Lunar, S_Count
+    Fire, Cinder, Cyan, Purple, Scarlet, LightGold, Lunar, Rose, Azure, S_Count
 };
 struct Paint {
     Hue c;
@@ -31,6 +31,7 @@ struct Paint {
 };
 struct Grade {float y, rx, rz, shift=0;};
 void materials();
+void realmMaterials(int realm);
 Id material(Surface m);
 Id instance(Id mesh,const Frame& f={},bool shadow=true,const char* name="Sculpture");
 void place(Id object,const Frame& f);

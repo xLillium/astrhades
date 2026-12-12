@@ -1,13 +1,29 @@
 #include "fx.hpp"
 
 namespace vow::fx {
-void fire(P p,float s,float t,int seed){
-    const Ink red{3.2f,.064f,.006f,.8f};
-    const Ink gold{4.25f,.89f,.014f,1};
-    const Ink core{6.9f,2.88f,.296f,1};
+void koi(P p,P d,float t,float size,Ink c){
+    // Kite-like fins, a luminous spine and a flexible ribbon tail.
+    d=d.unit();P n=cross(d,toward).unit();
+    float throb=std::sin(t*8.46f);
+    P face=p+d*(size*.312f),tail=p-d*.32f*size+n*(throb*.101f*size);
+    P tip=p-d*.656f*size+n*(std::sin(t*8.46f-1.6f)*.146f*size);
+    Ink shine={3.601f,4.611f,3.55f,.91f};
+    glow(p,d*.718f*size,n*.324f*size,alpha(c,.621f));
+    for(float side:{-1.f,1.f}){
+        P fin=p+n*(.119f*side*size);
+        tri(face,fin,p,shine,c,shine);
+        tri(tail,fin,p,alpha(c,.63f),c,shine);
+        tri(fin,p,p+(-d*.22f+n*(.212f*side))*size,shine,c,alpha(c,.09f));
+        tri(tail,tip+n*side*.17f*size,tip+d*size*.14f,shine,alpha(c,.3f),alpha(c,.73f));
+    }
+}
+void fire(P p,float s,float t,int seed,int realm){
+    const Ink red=realm==1?Ink{.02f,.91f,2,.81f}:realm==2?Ink{2.72f,.022f,.183f,.74f}:Ink{3.2f,.064f,.006f,.8f};
+    const Ink gold=realm==1?Ink{.03f,2.39f,2.7f,1}:realm==2?Ink{3.43f,.27f,.87f,1}:Ink{4.25f,.89f,.014f,1};
+    const Ink core=realm==1?Ink{.8f,3.4f,5.1f,1}:realm==2?Ink{4.9f,1.59f,.86f,1}:Ink{6.9f,2.88f,.296f,1};
     float pulse=1+.09f*std::sin(t*12+seed)+.12f*std::sin(t*8.6f+seed*3);
     P anchor=p+Y*.42f*s;
-    flare(anchor,1.41f*s*pulse,{2.4f,.28f,.018f,.22f});
+    flare(anchor,1.41f*s*pulse,alpha(gold,.12f));
     Dice r{uint32_t(seed+131)*298315u};
     for(int i=0;i<12;i++){
         float phase=t*r.range(6,10)+r.range(0,tau);

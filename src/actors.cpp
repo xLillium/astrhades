@@ -99,7 +99,7 @@ float arcAngle(int combo,float p){
     float windup=(combo==2?-1.f:1.f)*.277f*std::sin(pi*sat(p/.123f));
     return cutAngle(combo,cutProgress(combo,p))+windup;
 }
-void slash(const Frame& base,int combo,float p,float handY,float reach){
+void slash(const Frame& base,int combo,float p,float handY,float reach,Arm weapon){
     using namespace fx;
     const bool spin=combo==3;
     float head=cutProgress(combo,p);
@@ -122,7 +122,10 @@ void slash(const Frame& base,int combo,float p,float handY,float reach){
             P a1=base(center+d*radius+Y*y),b1=base(center+d*(radius-width)+Y*(y*.896f));
             float alpha0=std::sqrt(u)*sat((.753f-p)*4.55f);
             Ink t1=track==2?Ink{3.4f,1.77f,.211f,.88f*alpha0}:Ink{.48f,5.01f,3.98f,alpha0};
+            if(track!=2&&weapon==Arm::Talons)t1={7.04f,.343f,1.63f,alpha0};
+            if(track!=2&&weapon==Arm::Meridian)t1={2.56f,.995f,7.36f,alpha0};
             Ink t2=track==0?Ink{.012f,.75f,.91f,0}:t1;
+            if(weapon!=Arm::Dawnfire&&track==0)t2=alpha(gain(t1,.23f),0);
             if(i>0)quad(prevA,a1,b1,prevB,c1,t1,t2,c2);
             prevA=a1;prevB=b1;c1=t1;c2=t2;
         }
@@ -131,17 +134,19 @@ void slash(const Frame& base,int combo,float p,float handY,float reach){
 }
 
 void Actors::build(){
-    knight=makeKnight();
+    knight=makeKnight();talons=makeTalons();meridian=makeMeridian();
     hound=makeHound();
     seer=makeSeer();
     titan=makeTitan(false);
     regent=makeTitan(true);
+    bront=makeWarden(titan);thessa=makeOracle();
+    ward=makeWard();harpy=makeHarpy();reaper=makeReaper();
     heroLight=lamp({},0xffe6d2,3.2f,4.2f,.68f);
     swordLight=lamp({},0x2dffdc,2.1f,3.78f,.51f);
     for(auto& id:glow)id=lamp({},0xff5024,0,3.9f,.5f);
 }
 
-void Actors::drawHero(const Hero& h,float t,bool mild,float loss){
+void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss){
     auto& r=avatar;
     const Kit& k=knight;
     bool swing=h.act==Act::Swing,cast=h.act==Act::Cast,dashing=h.act==Act::Dash;
@@ -151,6 +156,9 @@ void Actors::drawHero(const Hero& h,float t,bool mild,float loss){
     float stridePhase=h.walk;
     V v=h.velocity.unit().rot(-h.facing.angle());
     float wind=swing?std::sin(pi*sat(p/.67f)):0;
+    const bool paired=armament==Arm::Talons,spear=armament==Arm::Meridian;
+    const bool poke=spear&&swing&&h.combo!=3,leftSwing=paired&&swing&&h.combo==2;
+    float thrust=poke?fall((p-.106f)*5.75f)*(1-smooth((p-.42f)*2.12f)):0;
     float release=cast?std::sin(pi*std::sqrt(p)):0;
     float a=1.09f;
     if(swing){
@@ -160,6 +168,8 @@ void Actors::drawHero(const Hero& h,float t,bool mild,float loss){
         if(h.combo==3&&p>.6f)a=mix(-pi,1.09f-tau,smooth((p-.6f)/.4f));
     }
     float twist=swing?(h.combo==3?a-.67f:.55f*a-.36f):-.31f;
+    if(poke)twist=mix(-.51f,.807f,thrust);
+    if(leftSwing)twist=.55f*a+.36f;
     float crouch=wind*.127f+dash*.32f+.353f*loss;
     P hips={.054f*run*std::sin(stridePhase),.89f-crouch+.058f*run*std::abs(std::cos(stridePhase)),0};
     Frame body=move(hips)*roll(-v.x*run*.132f)*pitch(.119f+v.z*run*.211f+dash*.61f-hit*.133f+loss*.4f)*yaw(twist);
@@ -195,17 +205,67 @@ void Actors::drawHero(const Hero& h,float t,bool mild,float loss){
     grip=mix(grip,{.47f,.39f,.66f},loss);
     fist=mix(fist,{-.39f,.51f,.528f},loss);
     blade=mix(blade,{.9f,-.187f,.38f},loss);
-    arm(r,k,right,grip,1,wind,false);
-    arm(r,k,left,fist,-1,release,false);
+    P second={-.831f,-.21f,.54f};
+    if(paired){
+        if(leftSwing){
+            second=blade;
+            fist=grip;
+            grip=mix(P{.566f,1.038f,.377f},right+body.vec({.205f,-.307f,-.437f}),wind);
+            blade={.716f,.06f,-.714f};
+        }else if(swing){
+            second=mix(second,body.vec({-.524f,-.135f,-.819f}),wind);
+        }
+        second=mix(second,{-.371f,-.134f,-.919f},std::max(dash,release));
+    }
+    if(spear&&!cast){
+        if(!swing||poke){
+            float side=h.combo==2?-.23f:.22f;
+            blade=mix(P{.39f,.158f,.9f},P{.015f,side*.33f,1},thrust).unit();
+            grip=mix(P{.182f,1.036f,-.218f},P{.147f,1.197f+side*.56f,.785f},thrust);
+            fist=grip+blade*mix(.795f,.19f,thrust);
+            fist.x-=.113f;
+            grip=mix(grip,{.527f,.76f,.276f},dash);
+            blade=mix(blade,{.265f,-.055f,-.881f},dash).unit();
+            fist=mix(fist,{-.475f,.72f,.974f},dash);
+            grip=mix(grip,{.47f,.39f,.66f},loss);
+            blade=mix(blade,{.92f,-.08f,.378f},loss);
+        }else{
+            grip=mix(grip,grip*.8f+Y*.212f,wind);
+            fist=mix(fist,grip-blade*.626f,wind);
+        }
+    }
+    arm(r,k,right,grip,1,leftSwing?0:wind,false);
+    arm(r,k,left,fist,-1,leftSwing?wind:release,false);
     auto sword=move(grip)*forward(blade)*roll(.376f+.179f*std::cos(t*3)+wind*.99f);
-    r.put(k.weapon,sword);
-    bladeBase=r.base(sword({0,0,.24f}));
-    bladeTip=r.base(sword({0,0,1.924f}));
+    const fx::Ink gleam=paired?fx::Ink{5.54f,.147f,1.2f,.77f}:spear?fx::Ink{2.83f,.65f,6.17f,.8f}:fx::Ink{.076f,1.38f,1.07f,.45f};
+    r.put(spear?meridian:paired?talons:k.weapon,sword);
+    if(paired){
+        auto offhand=move(fist)*forward(second)*roll(-.78f-wind);
+        r.put(talons,offhand);
+        fx::flare(r.base((leftSwing?sword:offhand)({0,0,1.28f})),.188f,gleam);
+        if(leftSwing)sword=offhand;
+    }
+    bladeBase=r.base(sword({0,0,spear?2.16f:.24f}));
+    bladeTip=r.base(sword({0,0,spear?3.23f:paired?1.31f:1.924f}));
     silk(r.base,neck+body.vec({0,.012f,-.177f}),t,v,run,dash,twist);
-    if(swing)slash(r.base,h.combo,p,1.08f,2.791f);
-    fx::flare(bladeTip,.13f,{.076f,1.38f,1.07f,.45f});
+    if(poke)spearGlint(r.base,sword({0,0,.114f}),sword({0,0,h.riposte?3.56f:3.26f}),p);
+    else if(swing){
+        float radius=aspect(armament).reach[h.combo-1]+(h.riposte?.36f:.035f);
+        slash(r.base,h.combo,p,1.08f,radius,armament);
+    }
+    if(h.precision>0||(swing&&h.counter)){
+        float shine=h.precision>0?.81f:.85f*(1-p);
+        fx::star(bladeTip,.55f*shine,{6.68f,3.98f,1.53f,1});
+        fx::glow(mix(bladeBase,bladeTip,.5f),(bladeTip-bladeBase)*.67f,
+                 cross(bladeTip-bladeBase,fx::toward).unit()*.441f,{4.38f,2.17f,.27f,shine});
+    }
+    if(h.phantom>0){
+        fx::glow(mix(bladeBase,bladeTip,.5f),(bladeTip-bladeBase)*.76f,
+                 cross(bladeTip-bladeBase,fx::toward).unit()*.329f,{2.97f,.039f,1.19f,.73f});
+    }
+    fx::flare(bladeTip,.166f,gleam);
     fx::glow(mix(bladeBase,bladeTip,.5f),(bladeTip-bladeBase)*.55f,
-             cross(bladeTip-bladeBase,fx::toward).unit()*.22f,{.03f,2.3f,1.27f,.25f});
+             cross(bladeTip-bladeBase,fx::toward).unit()*.22f,fx::alpha(gleam,.5f));
     if(cast)fx::flare(r.base(fist),.62f*release,{5.3f,2.03f,.17f,.74f});
     r.finish();
 
@@ -216,10 +276,11 @@ void Actors::drawHero(const Hero& h,float t,bool mild,float loss){
     fx::tri(anchor+f*.98f,anchor+f*.621f+side*.141f,anchor+f*.621f-side*.141f,{.24f,2.41f,1.81f,1});
     fx::tri(anchor+f*.775f,anchor+f*.61f+side*.107f,anchor+f*.61f-side*.107f,{.004f,.025f,.039f,1});
     light(heroLight,lift(h.pos,2.91f)-Z*.89f,3.51f);
+    stage().lights.GetComponent(swordLight)->color=xyz(linear(aspect(armament).color));
     light(swordLight,mix(bladeBase,bladeTip,.67f)+Y*.25f,1.78f+wind*3.97f+dash*2.77f);
 }
 
-void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild){
+void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
     Id id=glow[e.id];
     const bool arriving=e.state==State::Arrival;
     float arrival=arriving?smooth((e.progress()-.17f)/.58f):1.f;
@@ -229,7 +290,7 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild){
         return;
     }
     const bool houndType=e.kind==Kind::Hound,seerType=e.kind==Kind::Seer;
-    const bool winding=e.state==State::Windup, recovering=e.state==State::Recover,rushing=e.state==State::Rush;
+    const bool winding=e.state==State::Windup, recovering=e.state==State::Recover&&!e.bound,rushing=e.state==State::Rush;
     float wind=winding?smooth(e.progress()*1.34f):0;
     float slam=recovering?1-smooth(e.time/.46f):0;
     float rush=rushing?std::sin(pi*e.progress()):0;
@@ -237,15 +298,31 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild){
     float phase=t*3.06f+e.id*1.63f;
     float hit=e.hit/.15f;
     float flash=sat(e.flash/.097f)*(mild?.28f:1);
+    float fracture=death<0?0:smooth(death/breakTime);
+    if(death>=0){
+        hit=.74f+fracture*.72f;
+        flash=(mild?.09f:.42f)*(.38f+fracture*.62f);
+    }
     float scale=e.size*arrival;
     r.base=(move(lift(e.pos))*yaw(e.facing.angle())).scaled(scale);
     r.shade={1.42f+flash*6,1.24f+flash*4.86f,1.14f+flash*4.18f,1};
-    Hue glowColor=seerType?0xd063ff:e.boss()?0xff9023:0xff361b;
+    Hue glowColor=seerType?0xd063ff:e.kind==Kind::Oracle?0x2dfff7:e.kind==Kind::Harpy?0xff4162:
+        e.kind==Kind::Ward?0xb329ff:e.kind==Kind::Regent?0xff9023:0xff361b;
+    if(e.frozen>0)r.shade={.47f,1.2f,2.89f,1};
+    if(e.bound)r.shade={.62f,.386f,.74f,1};
+    if(e.armor>0)r.shade={1.96f,1.34f,.78f,1};
     auto& l=*stage().lights.GetComponent(id);
     l.color=xyz(linear(glowColor));
     r.rim=color(glowColor,.27f+.54f*wind+flash*.57f+(e.angry?.35f:0));
     r.rimPower=3.84f-3.59f*flash;
+    if(e.chill>0){r.rim={.042f,1.688f,2.169f,e.frozen>0?.94f:.68f};r.rimPower=1.81f;}
+    if(e.armor>0){r.rim={1.46f,.58f,.01f,.741f};r.rimPower=2.14f;}
     if(flash>.001f)r.rim={1,.74f,.51f,flash*1.34f};
+    if(death>=0){
+        auto tint=e.kind==Kind::Oracle?0x53ffed:e.kind==Kind::Regent?0xffaa45:0xff5124;
+        r.rim=color(tint,(.42f+.66f*fracture)*(mild?.51f:1.f),2.3f);
+        r.rimPower=1.96f-1.42f*fracture;
+    }
     contact(e.pos,(e.radius+.37f)*arrival,(e.radius+.31f)*arrival,seerType?.71f:1.f);
     if(houndType){
         const auto& k=hound;
@@ -281,8 +358,71 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild){
         }
         light(id,r.base({0,.614f,.318f}),(2.18f+wind*3.96f)*arrival);
         fx::band(lift(e.pos,.06f),.519f,.577f,{.59f,.026f,1.4f,.55f},{.16f,.016f,.81f,.18f},t,4.91f);
+    }else if(e.kind==Kind::Ward){
+        float pulse=.086f*std::sin(phase)+.27f*wind;
+        r.put(ward.torso,{});
+        auto core=move({0,1.48f+pulse,0})*yaw(.79f*t);
+        r.put(ward.head,core);
+        r.put(ward.halo,core*roll(.59f)*yaw(t*2.53f));
+        P p=r.base(core.o);
+        fx::flare(p,.87f+.22f*wind,{.794f,.016f,1.728f,.6f});
+        light(id,p+Y*.597f,(3.51f+wind*3.59f)*arrival);
+    }else if(e.kind==Kind::Oracle){
+        const auto& k=thessa;
+        float bob=.127f*std::sin(phase*.776f);
+        P p={0,1.51f+bob+wind*.264f-.174f*slam+.255f*fracture,-.18f*fracture};
+        auto body=move(p)*pitch(.139f*walk-.27f*wind-.092f*hit+.315f*slam);
+        r.put(k.torso,body*yaw(.22f*std::sin(phase*.81f)));
+        r.put(k.head,body.at({0,.833f,.049f})*pitch(-.122f+wind*.212f));
+        r.put(k.halo,body.at({0,.881f,-.5f})*pitch(1.862f)*yaw(t*.32f));
+        for(int i=0;i<2;++i){
+            float s=i?1.f:-1.f;
+            P shoulder=body({s*.395f,.529f,0});
+            P hand=body({s*(.65f+.211f*wind),.33f+.122f*std::sin(phase+s)+.69f*wind+.42f*fracture,.453f+.32f*slam-.54f*fracture});
+            P elbow=joint(shoulder,hand,.39f,{s*.456f,-.671f,-.61f});
+            r.segment(k.upper,shoulder,elbow);
+            r.segment(k.lower,elbow,hand);
+            r.put(k.hand,move(hand));
+            r.put(k.wing[i],body.at({s*.312f,.362f,-.23f})*
+                yaw(s*(.154f+.242f*std::sin(phase*.714f)))*
+                roll(s*(.206f*std::sin(phase)+.418f*wind-.33f*slam)));
+            fx::flare(r.base(hand+Y*.272f),.59f,{.14f,2.69f,2.62f,.67f});
+        }
+        light(id,r.base({0,.82f,.394f}),(3.16f+wind*4.82f)*arrival);
+    }else if(e.kind==Kind::Harpy){
+        float beat=std::sin(t*(winding?12.61f:8.45f)+e.id*1.41f);
+        float tilt=walk*.38f+.519f*rush-wind*.392f+slam*.29f;
+        Frame body=move({0,1.432f+.113f*beat+wind*.529f-rush*.564f-.11f*hit,0})*pitch(tilt);
+        r.put(harpy.torso,body);
+        r.put(harpy.head,body.at({0,.381f,.23f})*pitch(-tilt-.04f));
+        for(int i=0;i<2;i++){
+            float s=i?1.f:-1.f;
+            float liftArm=.576f*beat+wind*.756f-rush*.667f;
+            r.put(harpy.wing[i],body.at({s*.284f,.181f,-.027f})*
+                 roll(s*liftArm)*yaw(s*(.092f+.59f*rush+.209f*std::cos(phase))));
+        }
+        light(id,r.base(body({0,.261f,.472f})),(1.16f+wind*2.6f)*arrival);
+    }else if(e.kind==Kind::Reaper){
+        float release=e.move==Move::Sweep&&recovering?fall(e.time/.251f):0;
+        float turn=-.323f-1.42f*wind+(release?-.99f+(tau+.99f)*release:0);
+        Frame body=move({0,1.16f+.072f*std::sin(phase*1.416f)+wind*.112f,0})*
+            pitch(.164f*walk+rush*.416f-.117f*wind-.091f*hit);
+        r.put(reaper.torso,body*yaw(turn*.61f));
+        r.put(reaper.head,body.at({0,.715f,.088f})*pitch(-.266f+.04f*std::sin(phase)));
+        P grip=body(lift(dir(turn+.93f))*.839f+Y*.141f);
+        for(float s:{-1.f,1.f}){
+            P shoulder=body({s*.354f,.407f,0});
+            P hand=s>0?grip:body({-.58f,.092f+wind*.38f,.51f});
+            P elbow=joint(shoulder,hand,.394f,{s*.72f,-.43f,-.53f});
+            r.segment(reaper.upper,shoulder,elbow);r.segment(reaper.lower,elbow,hand);
+            r.put(reaper.hand,move(hand));
+        }
+        auto f=move(grip)*yaw(turn+1.021f)*pitch(-.231f*wind+.15f);
+        r.put(reaper.weapon,f);
+        if(wind>.05f)fx::flare(r.base(f(Z*1.21f)),.57f*wind,{2.76f,.06f,.11f,.63f});
+        light(id,r.base({0,.526f,.492f}),(1.2f+3.038f*wind)*arrival);
     }else{
-        const Kit& k=e.boss()?regent:titan;
+        const Kit& k=e.kind==Kind::Warden?bront:e.kind==Kind::Regent?regent:titan;
         bool overhead=e.move==Move::Hammer||e.move==Move::Quake;
         // Start bringing the hammer down during the final 145 ms of the tell.
         // The lowest pose and the shockwave coincide with the damage frame.
@@ -290,7 +430,7 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild){
         float up=overhead?wind*(1-drop):wind*.51f;
         float follow=overhead?slam+drop:slam*.31f;
         float charge=e.move==Move::Dash?(rushing?1-smooth(e.progress()*2):wind):0;
-        float bodyY=1.156f+.076f*std::abs(std::cos(e.walk))*walk-.211f*follow-.262f*charge;
+        float bodyY=1.156f+.076f*std::abs(std::cos(e.walk))*walk-.211f*follow-.262f*charge-.23f*fracture;
         P hips={0,bodyY,0};
         Frame body=move(hips)*pitch(.128f+walk*.194f+.487f*follow-.397f*up-.154f*hit+
                                     .481f*charge+.346f*rush)*yaw(.18f+wind*(1-drop)*.322f-.49f*follow);
@@ -306,7 +446,14 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild){
         ang=mix(ang,{.065f,.765f,-.61f},up);
         grip=mix(grip,shoulder+P{-.079f,-.659f,.66f},follow);
         ang=mix(ang,{-.227f,-.494f,.989f},follow);
-        if(e.boss()){
+        if(e.kind==Kind::Warden){
+            fist=mix(fist,left+P{-.439f,.589f,.43f},wind*(1-drop));
+            for(float s:{-1.f,1.f}){
+                P p=r.base(body({s*.728f,1.066f,-.087f}));
+                fx::fire(p,(e.angry?.59f:.438f)*arrival,t+1.61f*s,3+int(s));
+            }
+        }
+        if(e.kind==Kind::Regent){
             fist=mix(fist,left+P{-.329f,.871f,.22f},wind*(1-drop));
             if(!overhead)ang=mix(ang,{.161f,.79f,.171f},wind);
             r.put(k.halo,body.at({0,1.433f,-.58f})*pitch(1.945f)*yaw(t*(e.angry?.586f:.236f)));
@@ -327,25 +474,21 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild){
     r.finish();
 }
 void Actors::draw(const Battle& world,float t,bool mild){
-    drawHero(world.hero,t,mild,world.result==Result::Defeat?smooth(world.ending*2):0);
+    drawHero(world.hero,world.arm,t,mild,world.result==Result::Defeat?smooth(world.ending*2):0);
     // Keep the hero's silhouette readable under tall enemies, especially Avar's wings.
-    bool overlap=false;
-    for(const auto& e:world.foes) if(e.targetable()){
-        V d=world.hero.pos-e.pos;
-        if(d.z>0 && d.z<(e.boss()?4.6f:e.kind==Kind::Hound?1.26f:2.55f)
-           && std::abs(d.x)<(e.boss()?2.8f:1.04f))overlap=true;
-    }
+    bool overlap=world.obscured();
     for(auto id:avatar.parts){
         auto& o=*stage().objects.GetComponent(id);
         o.SetForeground(overlap);
         if(overlap){
-            o.rimHighlightColor={.096f,1,.91f,.8f};
-            o.rimHighlightFalloff=2.8f;
+            o.rimHighlightColor={.051f,1.56f,1.41f,.956f};
+            o.rimHighlightFalloff=2.25f;
         }
     }
     for(int i=0;i<maxEnemies;i++){
         auto& e=world.foes[i];
-        if(e.alive())drawEnemy(monsters[i],e,t,mild);
+        float death=i==0?world.finale():-1.f;
+        if(e.alive()||(death>=0&&death<breakTime))drawEnemy(monsters[i],e,t,mild,death);
         else{monsters[i].finish();stage().lights.GetComponent(glow[i])->intensity=0;}
     }
 }

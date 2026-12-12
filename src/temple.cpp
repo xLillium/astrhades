@@ -8,10 +8,10 @@ const Paint stone(0x5b586b,Stone),lightStone(0x878092,Stone),darkStone(0x363347,
 const Paint black(0x242032,Rock), bronze(0xbc7641,Ingot),gold(0xf3b754,Ingot),darkGold(0x91512e,Ingot);
 const Paint hot(0xff5d20,Cinder),flame(0xffaa29,Fire),lampGold(0xffd359,LightGold);
 
-void court(){
+Id court(const Floor& floor){
     Shape m;
     Dice dice{72391};
-    const auto border=rim();
+    const auto border=floor.rim();
     for(int i=0;i<8;i++){
         V a=border[i],b=border[(i+1)%8];
         m.face({},lift(a),lift(b),{0xffffff,Pavement},Y);
@@ -20,7 +20,7 @@ void court(){
         Frame basis{lift(a),lift(along),Y,lift(outward)};
         int count=int(std::round(len/1.49f));
         for(auto ab:{std::pair<float,float>{-.035f,.43f},{.43f,.58f},{.58f,.95f}}){
-            const auto inner=rim(ab.first),outer=rim(ab.second);
+            const auto inner=floor.rim(ab.first),outer=floor.rim(ab.second);
             bool line=ab.first==.43f;
             float top=ab.first<0?.035f:line?.11f:.19f;
             for(int j=0;j<count;j++){
@@ -44,7 +44,7 @@ void court(){
             for(float q:{-.44f,.44f})m.cylinder({x+q,.035f,.23f},.046f,.04f,.035f,6,gold);
         }
         m.local={};
-        P corner=lift(rim(.59f)[i],.17f);
+        P corner=lift(floor.rim(.59f)[i],.17f);
         m.cylinder(corner,.42f,.38f,.06f,8,bronze);
         m.cylinder(corner+Y*.06f,.34f,.34f,.024f,8,black);
         m.ring(corner+Y*.086f,.26f,.29f,.01f,12,gold);
@@ -65,7 +65,7 @@ void court(){
                 Paint(i%3==0?0xcf7132:0xb12c28,Cloth).shaded(dice.range(.6f,1.25f)));
         }
     }
-    m.build("The eclipse court");
+    return m.build("The eclipse court");
 }
 
 void pillar(Shape& m,P p,float h,float r,float rot,bool broken){
@@ -130,7 +130,7 @@ void chain(Shape& m,P a,P b,float sag){
     m.local={};
 }
 
-void haze(){
+Id hazeFor(const Floor& floor){
     // Let the smoke thin out as it crosses the lip of the court.
     Shape m;
     m.shadow=false;
@@ -139,7 +139,7 @@ void haze(){
     for(int pass=0;pass<2;pass++){
         for(int i=0;i<8;i++){
             auto at=[&](int row,float u){
-                auto rr=rim(offset[row]);
+                auto rr=floor.rim(offset[row]);
                 return lift(mix(rr[i],rr[(i+1)%8],u),.127f+.44f*pass+.18f*row+
                        .39f*std::sin((i+u)*pi*2+pass*2.7f));
             };
@@ -157,7 +157,7 @@ void haze(){
             }
         }
     }
-    m.build("Rising ash");
+    return m.build("Rising ash");
 }
 
 void banner(Shape& m,P p,float w,float h,float rotation){
@@ -217,7 +217,7 @@ void jackal(Shape& m,Frame base){
     m.local={};
 }
 
-void gate(){
+Id greatGate(){
     Shape m;
     for(int i=0;i<9;i++){
         float z=8.68f+.4f*i,y=.11f*i;
@@ -248,7 +248,7 @@ void gate(){
     m.ring({},1.38f,1.45f,.042f,64,gold);
     m.ring({},1.53f,1.56f,.035f,64,hot);
     m.ring({},.75f,.81f,.065f,48,flame);
-    m.build("The sealed gate");
+    return m.build("The sealed gate");
 }
 }
 
@@ -295,22 +295,15 @@ void Temple::build(){
     place(sun,upAxis({-.714f,1,.645f}));
     wi::renderer::SetShadowProps2D(2048);
     materials();
-    court();
-    gate();
+    for(int i=0;i<7;i++){
+        courts[i]=court(layoutFloor(i));
+        haze[i]=hazeFor(layoutFloor(i));
+    }
+    forge=greatGate();
+    place(forge,move({0,-.1f,3.8f}));
     Shape m;
     Dice dice{67901};
     for(float s:{-1.f,1.f}){
-        for(float z:{-5.22f,4.38f}){
-            P p={s*11.41f,-.45f,z};
-            m.box(p-Y*.72f,{2.32f,1.52f,2.4f},darkStone,.16f);
-            brazier(m,p,1.14f);
-        }
-        for(float z:{-8.64f,8.52f}){
-            P p={s*7.23f,-.32f,z};
-            m.cylinder(p-Y*1.42f,1.45f,1.37f,1.43f,8,darkStone,pi/8);
-            brazier(m,p,z<0?.91f:1.04f);
-        }
-        brazier(m,{s*3.48f,.05f,8.73f},.84f);
         for(int i=0;i<6;i++){
             float z=-7.65f+i*4.67f;
             P p={s*(i==1?14.38f:14.11f),-1.63f,z};
@@ -335,7 +328,7 @@ void Temple::build(){
         for(float z:{-8.31f,8.76f})
             lavaLights.push_back(lamp({s*3.9f,.11f,z},0xff420d,11.8f,5.97f,.81f));
     }
-    m.build("The colonnade");
+    props[0]=m.build("The colonnade");
     gateLight=lamp({0,2.42f,10.36f},0xff550e,46,8,.95f);
     lamp({0,6,-3.35f},0x9aafff,27,13,3);
     lavaLights.push_back(lamp({0,.11f,-8.89f},0xff4c12,17,5.25f,1));
@@ -349,7 +342,7 @@ void Temple::build(){
         Paint basalt=darkStone.shaded(dice.range(.52f,1.23f));
         m.lathe({},{{-.28f,r,r*.79f},{h*.67f,r*.88f,r*.8f,.07f},{h,r*.44f,r*.36f,-.16f}},6,basalt);
     }
-    m.build("Basalt");
+    bronzeDecor=m.build("Basalt");
     m.shadow=false;
     for(int layer=0;layer<2;layer++){
         P p=Y*(-1.356f+layer*.024f);
@@ -357,35 +350,16 @@ void Temple::build(){
                {0x15101a,layer==0?Magma:Foam},Y);
         m.build(layer==0?"Phlegethon":"Lava eddies");
     }
-    haze();
-}
-void Temple::update(float t,float rage){
-    auto& sc=stage();
-    auto& mist=*sc.materials.GetComponent(material(Mist));
-    mist.texMulAdd={1,1,.021f*t,-.006f*t};
-    mist.SetDirty();
-    for(int i=0;i<2;++i){
-        auto& m=*sc.materials.GetComponent(material(i==0?Magma:Foam));
-        m.texMulAdd={i==0?1.f:1.31f,i==0?1.f:1.23f,t*(i==0?.0061f:-.0096f),t*(i==0?.015f:-.008f)};
-        m.SetDirty();
+    for(int i=0;i<8;i++){
+        float s=i<4?1.06f:i%2?.87f:.96f;
+        m.shadow=true;
+        m.cylinder(-Y*1.95f,1.27f,1.03f,1.94f,8,darkStone,pi/8);
+        m.cylinder(-Y*.24f,1.09f,1.135f,.14f,8,darkGold,pi/8);
+        brazier(m,{},s);
+        firebowl[i]=m.build("Brazier");
     }
-    int j=0;
-    for(auto& f:fires){
-        float tt=t+2.712f*j;
-        float pulse=1+.09f*std::sin(12*tt)+.092f*std::cos(7.81f*tt)+.062f*std::sin(19*tt);
-        sc.lights.GetComponent(f.light)->intensity=pulse*f.energy;
-        fx::fire(f.p,f.scale,tt,j++);
-    }
-    for(auto id:lavaLights)sc.lights.GetComponent(id)->intensity=(12.7f+2.1f*std::sin(t*3.2f+1.68f*j++))*(1+.4f*rage);
-    sc.lights.GetComponent(gateLight)->intensity=(48.f+9*std::sin(t*2.35f))*(1+rage*.93f);
-    for(int i=0;i<210;++i){
-        Dice r{(i+211u)*1021u};
-        float phase=frac(r.unit()+t*r.range(.09f,.258f));
-        int side=r.index(8);
-        V v=mix(rim(.44f)[side],rim(3.43f)[(side+1)%8],r.unit());
-        P pos=lift(v,-1.33f+phase*r.range(2.44f,6.9f))+P{.63f*std::sin(i+5*phase),0,.23f*std::cos(7*phase+i)};
-        float sz=r.range(.007f,.033f);
-        fx::spark(pos,fx::screenUp*sz*1.6f+X*sz*.45f,X*sz*.63f,{4,1.3f,.04f,1-phase},{2,.17f,.03f,0},2.2f);
-    }
+    scenery();
+    interiors();
+    change(chamberFor(37031,1));
 }
 }

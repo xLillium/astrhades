@@ -3,6 +3,10 @@
 namespace vow {
 namespace {
 Id mats[S_Count]{};
+struct RealmMaps {
+    wi::Resource stone,normal,sea,foam,flare;
+};
+RealmMaps palettes[3];
 using Material=wi::scene::MaterialComponent;
 Material& make(Surface key,const char* name,float rough,float metal=0) {
     auto& sc=stage();
@@ -68,6 +72,44 @@ void materials(){
     glow(Scarlet,0xff1837,3.6f);
     glow(LightGold,0xffba39,1.3f);
     glow(Lunar,0x82ffea,3.1f);
+    glow(Rose,0xff327b,2.1f);
+    glow(Azure,0x258ee9,2.1f);
+    // Keep the twelve textures resident. Crossing a threshold swaps only
+    // material handles and never rebuilds geometry or reads from disk.
+    const char* names[][4]={{"court","court_n","current","scoria"},
+        {"lotus","lotus_n","tide","caustic"},{"astral","astral_n","heavens","stardust"}};
+    for(int i=0;i<3;i++){
+        auto texture=[&](int k,Material::TEXTURESLOT slot){
+            auto& m=*stage().materials.GetComponent(mats[Pavement]);
+            return wi::resourcemanager::Load(std::string("../assets/surface/")+names[i][k]+".png",
+                m.GetTextureSlotResourceFlags(slot));
+        };
+        palettes[i]={texture(0,Material::BASECOLORMAP),texture(1,Material::NORMALMAP),
+            texture(2,Material::EMISSIVEMAP),texture(3,Material::BASECOLORMAP),texture(3,Material::EMISSIVEMAP)};
+    }
+}
+void realmMaterials(int biome){
+    const auto& p=palettes[biome];
+    auto& ground=*stage().materials.GetComponent(mats[Pavement]);
+    auto& sea=*stage().materials.GetComponent(mats[Magma]);
+    auto& foam=*stage().materials.GetComponent(mats[Foam]);
+    auto& mist=*stage().materials.GetComponent(mats[Mist]);
+    ground.textures[Material::BASECOLORMAP].resource=p.stone;
+    ground.textures[Material::NORMALMAP].resource=p.normal;
+    ground.roughness=biome==1?.368f:.446f;
+    ground.SetDirty();
+    sea.textures[Material::EMISSIVEMAP].resource=p.sea;
+    sea.SetEmissiveColor(biome==1?XMFLOAT4{.92f,1,1,1.92f}:biome==2?
+        XMFLOAT4{1,.96f,1,1.77f}:XMFLOAT4{1,.94f,.87f,2.4f});
+    sea.SetDirty();
+    foam.textures[Material::BASECOLORMAP].resource=p.foam;
+    foam.textures[Material::EMISSIVEMAP].resource=p.flare;
+    foam.SetEmissiveColor(biome==1?XMFLOAT4{.9f,1,1,1.72f}:biome==2?
+        XMFLOAT4{1,.8f,1,2.12f}:XMFLOAT4{1,.92f,.82f,2.6f});
+    foam.SetDirty();
+    mist.SetEmissiveColor(biome==1?XMFLOAT4{.035f,.24f,.315f,.37f}:biome==2?
+        XMFLOAT4{.23f,.04f,.42f,.38f}:XMFLOAT4{.166f,.061f,.156f,.32f});
+    mist.SetDirty();
 }
 
 void place(Id id,const Frame& f){
