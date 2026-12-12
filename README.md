@@ -1,12 +1,8 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/undertow.webp">
-    <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="docs/media/descent.webp">
-    <img width="100%" src="docs/media/descent.gif" alt="Ashen Vow gameplay across the lava-lit Cinderworks, the Drowned Halls and the Eclipse Gardens">
-  </picture>
+  <a href="https://github.com/xLillium/astrhades/releases/tag/v0.2.0"><img width="100%" src="docs/media/cover.webp" alt="Ashen Vow — a winged helm, a scarlet cloak and a temple beneath a burning eclipse"></a>
 </p>
 
-<h1 align="center">Ashen Vow — The Descent</h1>
+<h1 align="center">The Descent</h1>
 
 <p align="center">
   <strong>Twelve chambers. Three guardians. One way back to daylight.</strong><br>
@@ -28,7 +24,9 @@
 </p>
 
 <p align="center">
-  <sub><a href="docs/media/descent.gif">Gameplay GIF</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-showcase.mp4">48-second trailer</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-gameplay.mp4">Full run with sound · 3:59 · 1080p60</a> &nbsp;◆&nbsp; <a href="docs/verification.md#recording">Capture notes</a></sub>
+  <img width="100%" src="docs/media/descent.gif" alt="Dawnfire in combat across the lava-lit Cinderworks, the turquoise Drowned Halls and the Eclipse Gardens">
+  <br>
+  <sub><a href="https://raw.githubusercontent.com/xLillium/astrhades/master/docs/media/descent.gif">Open gameplay GIF</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-showcase.mp4">48-second trailer</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-gameplay.mp4">Full run with sound · 3:59 · 1080p60</a> &nbsp;◆&nbsp; <a href="docs/verification.md#recording">Capture notes</a></sub>
 </p>
 
 ## Play
