@@ -152,10 +152,14 @@ void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display
     lastHit=h.hit;
     travelling=active;
     if(display||move>.08f||h.act!=Act::Free||transition!=Transition::Steady){
-        stepping=-1;replant=0;
+        stepping=-1;replant=orbit=0;
         for(int k=0;k<2;k++){pivot[k]=heading;rise[k]=0;}
         return;
     }
+    // A held orbit can wind the cursor around faster than alternating
+    // short steps. Accumulate signed travel so an ordinary flick or a
+    // reversal still uses the quieter pivot, then take longer steps.
+    orbit=std::clamp(orbit*std::exp(-1.6f*dt)+change,-6.f,6.f);
     if(stepping<0){
         float r=wrapAngle(heading-pivot[0]),l=wrapAngle(heading-pivot[1]);
         if(std::max(std::abs(r),std::abs(l))>.239f){
@@ -171,15 +175,19 @@ void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display
         // The support is immovable. Move one boot to a bounded spot on
         // the turn, updating the landing target early in its flight.
         const float support=wrapAngle(pivot[1-lead]-startYaw);
-        const float forward=turn*std::min(.048f,dt>0?std::abs(change/dt)*.004f:0.f);
+        const float changeSpeed=dt>0?std::abs(change/dt):0.f;
+        const float forward=turn*std::min(.048f,changeSpeed*.004f);
         const float target=heading+forward;
         // Select the branch relative to the stationary leg. Relative to
         // the airborne boot the target can be exactly a half-turn away.
-        const float delta=wrapAngle(target-pivot[1-lead]);
+        const float fast=smooth((changeSpeed-10.f)/8.f)*smooth((std::abs(orbit)-pi)/.556f);
+        float delta=wrapAngle(target-pivot[1-lead]);
+        if(std::abs(orbit)>pi&&delta*turn<0&&std::abs(delta)>1.94f)delta+=std::copysign(tau,turn);
         const float goal=support+std::clamp(delta,-1.61f,1.61f);
-        arc=mix(arc,std::clamp(goal,-2.775f,2.775f),1-smooth((replant-.28f)/.5f));
-        const float shortStep=7.8f+std::min(4.7f,.36f*std::abs(turn));
-        const float rate=std::min(shortStep,21.6f/std::max(.1f,std::abs(arc)));
+        const float span=2.775f+.289f*fast;
+        arc=mix(arc,std::clamp(goal,-span,span),1-smooth((replant-.28f)/.5f));
+        const float shortStep=7.8f+std::min(4.7f,.36f*std::abs(turn))+6.27f*fast;
+        const float rate=std::min(shortStep,(21.6f+29.8f*fast)/std::max(.1f,std::abs(arc)));
         replant=sat(replant+dt*rate);
         pivot[lead]=wrapAngle(startYaw+arc*smooth(replant));
         const float flight=mix(smooth(replant),replant,.773f);

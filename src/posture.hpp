@@ -17,6 +17,20 @@ struct Posture {
     float open=0;
 };
 
+// The last cut can hand off to a dodge while the torso is moving through
+// the back half of a turn. Store one world-space turn and the offsets of
+// the pelvis, step and gaze from it so all four take the same way out.
+struct SpinExit {
+    struct Angles {float turn,hips,feet,gaze;};
+    bool active=false,spinning=false;
+    float previous=0,speed=0,age=0,length=0,error=0;
+    P relative{};
+    bool cancel(Act action)const{
+        return (active||spinning)&&(action==Act::Dash||action==Act::Cast);
+    }
+    void apply(Angles& a,Act action,float heading,float dt,bool spin,bool reset);
+};
+
 struct UpperBody {
     // The heavier trunk, loose elbow and gaze each filter their own
     // target. No render time or camera position enters these filters.

@@ -146,6 +146,14 @@ try{
     Get-VowCapture 'armory'
     Send-VowKey 39
     Send-VowKey 72 # H centers the Rose Talons without equipping them.
+    # Leave the preview running long enough for both weight transfers,
+    # including the change in gaze and the return to a relaxed guard.
+    $idleStart=$watch.ElapsedMilliseconds
+    foreach($ms in 0,1800,3250,5050,6200,7750,9900,11300){
+        $wait=$ms-($watch.ElapsedMilliseconds-$idleStart)
+        if($wait -gt 0){Start-Sleep -Milliseconds $wait}
+        Get-VowCapture "rest-$ms"
+    }
     if(![VowTestWindow]::Send($proc.Id,256,16)){throw 'Shift down failed'}
     Send-VowKey 32
     Start-Sleep -Milliseconds 131
@@ -190,6 +198,41 @@ try{
     Start-VowSession
     Wait-VowTitle 'reopened'
     if((Get-FileHash -LiteralPath $slot).Hash -ne $fileBefore){throw 'Unexpected change loading checkpoint'}
+    # Enter the real Practice floor while a checkpoint is present. The
+    # hidden test window places the cursor to the hero's right.
+    Send-VowKey 40
+    Send-VowKey 40
+    Send-VowKey 13
+    Send-VowKey 39
+    Send-VowKey 114  # F3
+    Start-Sleep -Milliseconds 420
+    Get-VowCapture 'practice'
+    Send-VowKey 70   # F locks the current heading.
+    foreach($code in 17,65,83){
+        if(![VowTestWindow]::Send($proc.Id,256,$code)){throw 'Practice walk input unavailable'}
+    }
+    Start-Sleep -Milliseconds 495
+    Get-VowCapture 'backstep'
+    foreach($code in 17,83){
+        if(![VowTestWindow]::Send($proc.Id,257,$code)){throw 'Practice walk input stuck'}
+    }
+    if(![VowTestWindow]::Send($proc.Id,256,9)){throw 'Slow practice input unavailable'}
+    Send-VowKey 32
+    Get-VowCapture 'slow-dodge'
+    foreach($code in 9,65){
+        if(![VowTestWindow]::Send($proc.Id,257,$code)){throw 'Slow practice input stuck'}
+    }
+    Send-VowKey 51
+    Send-VowKey 113
+    Get-VowCapture 'practice-photo'
+    Send-VowKey 113
+    Send-VowKey 27
+    Get-VowCapture 'back-in-armory'
+    Send-VowKey 27
+    Send-VowKey 38
+    Send-VowKey 38
+    Wait-VowTitle 'after-practice'
+    if((Get-FileHash -LiteralPath $slot).Hash -ne $fileBefore){throw 'Practice altered the saved descent'}
     Send-VowKey 13
     Start-Sleep -Milliseconds 480
     Get-VowCapture 'continued'

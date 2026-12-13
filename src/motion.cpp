@@ -286,6 +286,7 @@ Pose Playback::advance(const Hero& h,Arm weapon,float moving,float run,float cyc
     Hero current=h;
     if(skipReturn)current.comboTime=0;
     value=sample(current,weapon,moving,run,cycle,breath,loss,direction);
+    targetTurn=value.stance.turn;
     if(elapsed<interval){
         const float amount=1-smooth(elapsed/interval);
         if(weapon==Arm::Talons&&h.act!=Act::Free){

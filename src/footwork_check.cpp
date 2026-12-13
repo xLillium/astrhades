@@ -23,6 +23,67 @@ struct PoseProbe {
     }
 };
 
+// Cancel at ten different points in the revolution or buffer a cast.
+// Sample the posed joints, including the first display frame of the handoff.
+static void cancelScan(Presentation& game){
+    auto& rig=game.actors.hero;
+    std::ofstream out("cancel-scan.csv");
+    game.check(out.good(),"write cancellation trace");
+    out<<"hz,arm,tempo,direction,cancel,frames,hip,shoulder,look,head,tilt,flex\n";
+    for(int hz:{60,120})for(int arm=0;arm<3;arm++)for(int tempo=0;tempo<2;tempo++)
+    for(int i:{-1,1,3,6})for(int key=0;key<=10;++key){
+        Battle battle;
+        battle.practice(Arm(arm));
+        if(tempo)battle.grant(Gift::Tempo);
+        auto& h=battle.hero;
+        const V step=i<0?V{}:dir(i*pi/4);
+        h.pos=V{0,1.35f}-step*3.25f;
+        const Act exit=key==10?Act::Cast:Act::Dash;
+        const float at=key==10?.475f:.022f+.066f*key;
+        float hip=0,shoulder=0,gaze=0,head=0,tilt=0,oldLook=0,time=0;
+        PoseProbe::FrameSample old{};
+        RigMetrics metrics;
+        int frames=0;
+        bool sent=false;
+        for(int tickIndex=0;tickIndex<218;++tickIndex){
+            Input in;
+            in.aim={0,-1};in.move=step;
+            in.attack=tickIndex>=36&&h.serial<3;
+            if(!sent&&h.combo==3&&h.act==Act::Swing&&h.progress()>=at){
+                if(exit==Act::Dash)in.dash=true;
+                else in.special=true;
+                sent=true;
+            }
+            battle.advance(in);battle.events.clear();time+=tick;
+            if((tickIndex+1)%(120/hz))continue;
+            if(frames&&h.act!=exit)break;
+            const auto pose=rig.animate(h,battle.arm,time,0,false);
+            rig.measure(metrics);
+            const auto now=PoseProbe::measure(rig);
+            const float look=pose.head.z.flat().angle();
+            auto delta=[](float a,float b){return std::abs(wrapAngle(a-b))*180/pi;};
+            if(h.act==exit){
+                ++frames;
+                hip=std::max(hip,delta(now.hip,old.hip));
+                shoulder=std::max(shoulder,delta(now.shoulders,old.shoulders));
+                gaze=std::max(gaze,delta(look,oldLook));
+            }
+            if(tickIndex>30){
+                head=std::max(head,(old.head-now.head).len());
+                tilt=std::max(tilt,delta(now.lean,old.lean));
+            }
+            old=now;oldLook=look;
+        }
+        out<<hz<<','<<arm<<','<<tempo<<','<<i<<','<<key<<','<<frames<<','
+           <<hip<<','<<shoulder<<','<<gaze<<','<<head<<','<<tilt<<','
+           <<std::acos(std::clamp(metrics.alignment,-1.f,1.f))*180/pi<<'\n';
+        game.check(sent&&frames>=hz/8,"spin interrupted on schedule");
+        game.check(std::max({hip,shoulder,gaze})*hz<4050,"one continuous turn out of a spin");
+        game.check(head*hz<5.6f&&tilt*hz<540,"steady upper body through attack and recovery");
+        game.check(metrics.alignment>.8387f&&metrics.soleHeight>=0,"interruption retains contacts");
+    }
+}
+
 static void postureScan(Presentation& game,std::ofstream& file){
     auto& rig=game.actors.hero;
     file<<"arm,shot,frame,cycle,speed,yaw,hip,shoulder,bank,lean,wrist";
@@ -168,7 +229,7 @@ void turnScan(Presentation& game){
     std::ofstream out("pivot-scan.csv");
     game.check(out.good(),"write pivot matrix");
     out<<"hz,mode,angle,frames,support,gap,knees,yawRate,hipRate,error,lift,roll\n";
-    for(int hz:{30,60,90,120,144,240})for(int mode=0;mode<3;mode++)for(int slice=-8;slice<=8;slice++){
+    for(int hz:{30,60,90,120,144,240})for(int mode=0;mode<4;mode++)for(int slice=-8;slice<=8;slice++){
         Hero h;
         const float arc=slice*pi/8,dt=1.f/hz;
         const float start=-2.63f;
@@ -178,7 +239,7 @@ void turnScan(Presentation& game){
         for(int i=0;i<=hz;i++){
             const float t=i*dt;
             const float angle=arc*(mode==0?float(i>0):mode==1?smooth(t/.288f):
-                smooth(t/.087f)-1.5f*smooth((t-.123f)/.196f));
+                mode==2?smooth(t/.087f)-1.5f*smooth((t-.123f)/.196f):7.f*std::min(t,.72f));
             h.seek=h.facing=dir(start+angle);
             auto pose=rig.animate(h,Arm::Dawnfire,t,0,false);
             Footprint feet[]={rig.footprint(pose.base,0),rig.footprint(pose.base,1)};
@@ -211,7 +272,10 @@ void turnScan(Presentation& game){
         game.check(lift<.01f&&drift<.008f&&roll<.012f,"one stable pivot support");
         game.check(gap>.22f&&knees>.18f,"turn keeps legs separated");
         game.check(error<.26f,"complete the turn");
-        game.check(hipRate<24&&yawRate<40,"bounded turn speed");
+        // The last sweep includes more than two full turns at maximum
+        // visual tracking speed. A foot completes a longer arc per step.
+        if(mode==3)game.check(hipRate<41&&yawRate<88,"continuous turn without branch changes");
+        else game.check(hipRate<24&&yawRate<40,"bounded turn speed");
     }
 }
 
@@ -501,12 +565,16 @@ void Presentation::studyMovement(){
     const V front={0,-1};
     const V travel=front.rot((dashStudy?shot-20:shot%8)*pi*.25f);
     // Repeat the diagonal entries from the matrix with a camera attached.
-    const V diagonal=dir((shot%2?7:1)*pi/4)*(shot>=34?.29f:1.f);
+    const V sequence=shot>=36?dir((shot==36?3:6)*pi/4):
+                     dir((shot%2?7:1)*pi/4)*(shot>=34?.29f:1.f);
     if(frame==1){
         if(wi::arguments::HasArgument("--scan")){
             std::ofstream result("footwork-scan.csv");
             check(result.good(),"write rig matrix");
-            if(wi::arguments::HasArgument("--body"))postureScan(*this,result);
+            if(wi::arguments::HasArgument("--body")){
+                postureScan(*this,result);
+                cancelScan(*this);
+            }
             else if(dashStudy)landingScan(*this,result);
             else if(reactions)impactScan(*this,result);
             else if(comboStudy)comboScan(*this,result);
@@ -544,8 +612,8 @@ void Presentation::studyMovement(){
         if(comboStudy)h.pos=V{0,1.45f};
         if(comboStudy&&shot>=32){
             battle.practice(ui.profile().arm);
-            if(shot==33||shot==34)battle.grant(Gift::Tempo);
-            h.pos=V{0,1.35f}-diagonal*3.25f;
+            if(shot==33||shot==34||shot==36)battle.grant(Gift::Tempo);
+            h.pos=V{0,1.35f}-sequence*3.25f;
         }
         if(reactions){
             battle.phase=Phase::Fight;
@@ -595,8 +663,10 @@ void Presentation::studyMovement(){
         in.special=shot==30&&n==48;
         if(shot==29&&n==30)battle.freeze=.075f;
         if(shot>=32){
-            in.move=diagonal;
-            in.attack=n>=(shot%2?23:18)&&h.serial<3;
+            in.move=sequence;
+            in.attack=n>=(shot==33||shot==35?23:18)&&h.serial<3;
+            if(shot>=36&&h.act==Act::Swing&&h.combo==3&&h.progress()>=.39f)
+                in.dash=true;
         }
     }
     if(reactions){
@@ -687,11 +757,11 @@ void Presentation::measureMovement(){
         if(n>=34&&n<=38)check(std::min(actors.boots[0].y,actors.boots[1].y)<.022f,"dodge finds floor");
     }
     if(comboStudy&&shot>=32){
-        check(h.facing.z<-.999f,"hold aim on a diagonal entry");
+        check(actors.avatar.base.z.unit().z<-.999f,"hold aim on a diagonal entry or spin cancel");
         if(n==102)check(h.serial>=3,"moving combo completed");
     }
     const bool pose=shot==11?(n>=15&&n<43):
-                    comboStudy?(n>=15&&n<82&&n%4==0):
+                    comboStudy?(n>=15&&n<82&&(shot>=36?n>=40:n%4==0)):
                     dashStudy?(n==22||n==25||n==27||n==29||n==32||n==34||n==36||n==39):
                     reactions?(n==30||n==34||n==37||n==41||n==44||n==48||n==51||n==56||n==63||n==86):
                               (n==32||n==39||n==46||n==53||n==60||n==67);

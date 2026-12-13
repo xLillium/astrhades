@@ -341,8 +341,21 @@ void HeroRig::plant(Pose& pose,const Hero& h,float loss,float rotation,float piv
         auto& g=goals[k];
         g=movement.target(h,k,guard,f.o.flat(),f.o.y-rest[ankle[k]].o.y,nod,warp,
                           scale*actorScale,loss<.001f&&!display);
+        if(!display&&h.act==Act::Cast&&exitTurn.active){
+            // A cast can take over before the last airborne step lands.
+            const auto& previous=sweep[k];
+            const float u=sat((h.time+tick)/std::min(.096f,exitTurn.length));
+            const float w=smooth(u);
+            const float distance=(previous.at-g.at).len();
+            g.at=mix(previous.at,g.at,w);
+            g.yaw+=wrapAngle(previous.yaw-g.yaw)*(1-w);
+            g.knee+=wrapAngle(previous.knee-g.knee)*(1-w);
+            g.tilt=mix(previous.tilt,g.tilt,w);
+            g.lift=mix(previous.lift,g.lift,w)+.046f*std::sin(pi*u)*smooth(distance/.19f);
+        }
         if(!display&&h.act==Act::Swing&&movement.attackSerial==h.serial)
             g=movement.drive(h,k,g,rotation,scale*actorScale,world[thigh[k]].o.flat().rot(-rotation));
+        if(!display&&h.act==Act::Swing&&h.combo==3)sweep[k]=g;
         g.at=g.at.rot(rotation);
         g.yaw+=rotation;
         g.knee+=rotation;
@@ -513,8 +526,10 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     pose[hip].position.z*=1-.49f*moving;
     // Map the lunge and recovery to the actual hit window. Combo speed, cancels
     // and hit-stop are governed by combat, never by wall time or root motion.
-    float lunge=(spin?.18f:poke?.55f:paired?.35f:.44f)*wind*(1-.63f*moving);
-    float attackTime=.37f+.73f*smooth(p/.354f)+.91f*smooth((p-.44f)/.48f);
+    // Keep the source lean small enough to leave room for the authored
+    // torso turn. They add up at the fastest point in the imported take.
+    const float lunge=(spin?.144f:poke?.259f:paired?.25f:.314f)*wind*(1-.63f*moving);
+    const float attackTime=.37f+.73f*smooth(p/.354f)+.91f*smooth((p-.44f)/.48f);
     attack.sample(pose,attackTime/2.8f,lunge);
     if(dash>0)pose[hip].position.y=mix(pose[hip].position.y,.805f+.103f*std::sin(pi*p),dash);
     if(spin&&!display){
@@ -545,36 +560,56 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
                 slerp(pose[i].rotation,attack.keys[0][i].rotation,closed);
         }
     }
+    // Hand the upper spine and root translation to the next action over
+    // the same short interval. Otherwise a mid-air cancel would drop the
+    // source posture on the very first frame of a dodge.
+    const bool carry=!display&&!reset&&exitTurn.cancel(h.act);
+    const float handoff=carry?1-smooth((h.time+tick)/.068f):0.f;
+    if((spin&&!display)||handoff>0){
+        int slot=0;
+        const float amount=1-handoff;
+        if(spin)spinWind=wind;
+        for(int bone:{hip,spine,ribs,chest,neck,head}){
+            auto& current=pose[bone];
+            auto& last=spinPose[slot++];
+            if(spin)last=current;
+            else{
+                current.position=mix(last.position,current.position,amount);
+                current.rotation=slerp(last.rotation,current.rotation,amount);
+            }
+        }
+    }
     forwardPose(pose);
     // Let the pelvis lead, followed by the ribs and the shoulder blades.
     // The animation can lag the aim without moving the gameplay heading.
-    const float turn=action.stance.turn*pi/180.f+weight.ribs;
+    // Do not blend this angle twice on a cancel. The exit owns the turn,
+    // while Playback continues to cross-fade the arms and fingers.
+    float turn=(carry?playback.targetTurn:action.stance.turn)*pi/180.f+weight.ribs;
     float waist=heading(world[thigh[0]].o-world[thigh[1]].o);
     const float bearing=std::clamp(movement.pivotOffset(),-1.11f,1.11f);
     const float follow=mix(movement.lag*.81f,bearing,ground*.774f);
     const float pelvis=weight.alignment+.23f*wrapAngle(waist-midline)*sq(moving);
     float stance=pelvis+follow+weight.pelvis;
-    // A dash can interrupt the fastest part of a turn. Inherit the world
-    // heading of the hips until the feet have cleared the floor.
-    if(reset||display||spin)unwind=0;
-    else if(wasSpin)unwind=.093f;
-    if(unwind>0)unwind=std::max(0.f,unwind-dt);
     // Accelerate the pelvis through a single continuous turn. The shoulders
     // can anticipate or trail the hips without throwing both boots sideways.
     const float through=spin?sat((h.time+tick)/h.duration):0;
     const float rotation=spear?-tau*smooth((through-.02f)/.497f):
         .196f*std::sin(pi*sat(through/.203f))-tau*smooth((through-.115f)/.538f);
-    const float spinAngle=spin?(display?turn-(spear?.38f:paired?.21f:.16f):rotation):
-                          wrapAngle(lastLower-headingAngle)*smooth(unwind/.093f);
-    if(!unwind)lastLower=headingAngle+spinAngle;
-    wasSpin=spin;
-    if(spin||unwind>0)stance+=spinAngle;
+    float spinAngle=spin?(display?turn-(spear?.38f:paired?.21f:.16f):rotation):0.f;
+    if(spin)stance+=spinAngle;
     else stance=mix(stance,turn*.46f,std::max(wind,release));
     stance+=.296f*burst.x*dash;
     // A strafe can oppose the torso turn. Let the hips follow the shoulders
     // before the whole remainder of that rotation reaches the lower spine.
     stance=turn-std::clamp(wrapAngle(turn-stance),-1.09f,1.09f);
     stance+=wrapAngle(.066f-stance)*loss;
+    const float look=spin?spinAngle:wrapAngle(turn)*.15f+.038f*std::sin(clock*1.7f)+weight.look;
+    motion::SpinExit::Angles angles{turn,stance,spinAngle,turn+std::clamp(wrapAngle(look-turn),-1.14f,1.14f)};
+    exitTurn.apply(angles,h.act,headingAngle,dt,spin&&!display,reset||display);
+    turn=angles.turn;
+    stance=angles.hips;
+    spinAngle=angles.feet;
+    const float gaze=angles.gaze;
     turnBranch(hip,yaw(wrapAngle(stance-waist)));
     const float pivot=spin?smooth(p/.22f)*smooth((.82f-p)/.27f):0.f;
     plant(pose,h,loss,spinAngle,pivot,
@@ -584,7 +619,7 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     float twist=wrapAngle(turn-sternum);
     const float acceleration=std::clamp(movement.brake.z*.0019f,-.062f,.062f);
     const float lean=.083f*ground+(.108f+.066f*v.z)*running+(.164f+.356f*burst.z)*dash+
-                     .17f*wind+.114f*landing+.247f*hit.torso.z+.56f*loss+acceleration+weight.lean;
+                     .17f*(wind+spinWind*handoff)+.114f*landing+.247f*hit.torso.z+.56f*loss+acceleration+weight.lean;
     const float bank=-.094f*v.x*moving-.005f*movement.turn-std::clamp(movement.brake.x*.0018f,-.059f,.059f)
                      -.201f*hit.torso.x+.063f*loss-burst.x*(.308f*dash-.105f*landing)+weight.bank;
     turnBranch(spine,roll(bank*.59f)*pitch(lean*.34f)*yaw(twist*.29f));
@@ -598,8 +633,14 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     const P measured{std::atan2(axis.z,axis.y),std::atan2(-axis.x,axis.y),0};
     const float align=body.amount*(1-loss);
     const P correction=P{.107f-.062f*v.z-.033f*running,.047f*v.x,0}*(moving*align);
-    const auto target=body.balance.follow(measured+correction,53,dt,
-        reset||display||h.act!=Act::Free||h.hit>0||loss>0);
+    P desired=measured+correction;
+    if(swing){
+        // Keep the weight over the supporting leg during a quick follow-up.
+        const float level=wind*(spin?.19f:poke?.31f:paired?.24f:.29f);
+        desired=mix(desired,P{poke?.297f:.253f,-.084f*std::sin(turn),0},level);
+    }
+    const auto target=body.balance.follow(desired,swing?65.f:53.f,dt,
+        reset||display||h.hit>0||loss>0);
     const P offset=(target-measured)*(axis.len()/std::max(.1f,(center-world[spine].o).len()));
     turnBranch(spine,roll(offset.y)*pitch(offset.x));
     for(int k=0;k<2;k++){
@@ -607,8 +648,6 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
         turnBranch(clavicle[k],yaw(turn)*roll(side*weight.shoulder[k])*
                    yaw(side*weight.reach[k]-turn));
     }
-    float look=spin?spinAngle:wrapAngle(turn)*.15f+.038f*std::sin(clock*1.7f)+weight.look;
-    float gaze=turn+std::clamp(wrapAngle(look-turn),-1.14f,1.14f);
     turnBranch(neck,roll(-bank*.35f)*yaw(wrapAngle(gaze-turn)*.395f)*pitch(-lean*.33f));
     Frame helm=roll(-.204f*hit.gaze.x-.085f*burst.x*dash+weight.tilt)*yaw(gaze+.118f*hit.gaze.x)*
               pitch((display?.023f:-.063f)+(.082f+.083f*burst.z)*dash+.083f*landing+.1f*wind+.234f*hit.gaze.z+

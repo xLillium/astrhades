@@ -64,8 +64,11 @@ class HeroRig {
     motion::Playback playback;
     motion::Facing orientation;
     motion::UpperBody body;
-    float lastTime=-1,lastLower=0,unwind=0;
-    bool wasSpin=false;
+    float lastTime=-1;
+    motion::SpinExit exitTurn;
+    std::array<Joint,6> spinPose{};
+    float spinWind=0;
+    steps::Goal sweep[2]{};
     P previousPosition{};
     void forwardPose(const Pose& pose);
     void turnBranch(int bone,Frame delta);

@@ -1,6 +1,41 @@
 #include "posture.hpp"
 
 namespace vow::motion {
+void SpinExit::apply(Angles& a,Act action,float heading,float dt,bool spin,bool reset){
+    if(reset)*this={};
+    const float target=a.turn+heading;
+    if(spin){
+        if(!spinning)speed=0;
+        else if(dt>0)speed=std::clamp(wrapAngle(target-previous)/dt,-61.f,61.f);
+        previous=target;
+        relative={wrapAngle(a.hips-a.turn),wrapAngle(a.feet-a.turn),wrapAngle(a.gaze-a.turn)};
+        spinning=true;
+        active=false;
+    }else if(cancel(action)){
+        if(spinning){
+            // Pick the branch once. Close to a half-turn, the incoming
+            // angular momentum decides which way the body will travel.
+            const float advance=speed*.031f;
+            error=wrapAngle(previous-target+advance)-advance;
+            length=.074f+.061f*smooth(std::abs(error)/pi);
+            age=0;
+            spinning=false;
+            active=true;
+        }
+        // Hermite decay of the angular error and velocity. The new action
+        // is live throughout. Let the visor reacquire aim a little earlier.
+        age+=dt;
+        const float u=sat(age/length);
+        const float w=smooth(u);
+        const float d=error*(1-w)+speed*age*sq(1-u);
+        a.hips=a.turn+d+mix(relative.x,a.hips-a.turn,w);
+        a.feet=a.turn+d+mix(relative.y,a.feet-a.turn,w);
+        a.gaze=a.turn+d+mix(relative.z,a.gaze-a.turn,smooth(u*1.14f));
+        a.turn+=d;
+        if(u>=1)active=false;
+    }else spinning=active=false;
+}
+
 P UpperBody::Response::follow(P target,float rate,float dt,bool reset){
     // Closed form of a critically damped spring with its velocity preserved
     // across direction changes. A paused or hit-stopped tick is an identity.

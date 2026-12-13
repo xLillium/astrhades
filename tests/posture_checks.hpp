@@ -19,6 +19,44 @@ static void upperBodyMotion(){
         CHECK(!(b.follow(-goal,rate,tick,true)+goal).len2());
     }
 
+    // Enter just either side of the wrap, cancel, and check that all
+    // parts leave on the same arc. Freeze mid-cancel, then resume.
+    for(Act next:{Act::Dash,Act::Cast})for(float sign:{-1.f,1.f})
+    for(float rate:{30.f,60.f,120.f,240.f})for(float offset:{-.08f,.08f}){
+        SpinExit exit;
+        const float dt=1/rate;
+        const float first=sign*(pi+offset);
+        const float start=.74f;
+        auto frame=[&](float a){
+            return SpinExit::Angles{a,a+.47f*sign,a+.61f*sign,a+.4f*sign};
+        };
+        auto previous=frame(first-sign*28.f*dt);
+        auto at=frame(first);
+        exit.apply(previous,Act::Swing,start,dt,true,true);
+        exit.apply(at,Act::Swing,start,dt,true,false);
+        CHECK(exit.cancel(next));
+        auto old=at;
+        for(int t=0;t<int(rate*.24f);++t){
+            SpinExit::Angles a{0,.17f,0,.03f};
+            exit.apply(a,next,start,dt,false,false);
+            SpinExit::Angles paused{0,.17f,0,.03f};
+            exit.apply(paused,next,start,0,false,false);
+            CHECK(std::abs(a.turn-paused.turn)<.00001f);
+            CHECK(std::abs(a.feet-paused.feet)<.00001f);
+            CHECK(std::abs(a.gaze-paused.gaze)<.00001f);
+            if(t==0)CHECK(sign*wrapAngle(a.turn-old.turn)>0);
+            CHECK(std::abs(wrapAngle(a.turn-old.turn))<41*dt);
+            CHECK(std::abs(wrapAngle(a.hips-old.hips))<45*dt);
+            CHECK(std::abs(wrapAngle(a.gaze-old.gaze))<45*dt);
+            CHECK(std::abs(a.hips-a.turn)<.48f&&std::abs(a.gaze-a.turn)<.41f);
+            old=a;
+        }
+        CHECK(old.turn==0&&old.feet==0&&!exit.cancel(next));
+        exit.apply(old,Act::Swing,0,dt,true,false);
+        exit.apply(old,next,0,dt,false,true);
+        CHECK(!exit.cancel(next));
+    }
+
     for(Arm weapon:{Arm::Dawnfire,Arm::Talons,Arm::Meridian}){
         for(int i=0;i<16;++i)for(int hz:{30,60,120}){
             const int stride=120/hz;

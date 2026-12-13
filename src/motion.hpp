@@ -36,6 +36,7 @@ struct Playback {
     Stance previous{};
     bool skipReturn=false;
     float elapsed=0,interval=0;
+    float targetTurn=0; // authored angle before the transition offset, in degrees
     Act act=Act::Free;
     Arm arm=Arm::Dawnfire;
     int combo=0;

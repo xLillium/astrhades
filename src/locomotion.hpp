@@ -31,7 +31,7 @@ struct Mixer {
     // The leg that opens a pivot moves first. The other catches up on the
     // next beat, even if the pointer has already stopped.
     float pivot[2]{},rise[2]{},replant=0;
-    float startYaw=0,arc=0;
+    float startYaw=0,arc=0,orbit=0;
     int stepping=-1;
     enum class Transition { Steady,Launch,Brake,Recoil };
     Transition transition=Transition::Steady;

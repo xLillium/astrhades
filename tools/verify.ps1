@@ -128,7 +128,7 @@ foreach ($case in @(
     @{Name='walk'; Args='--walk --side --talons'; Frames=1920},
     @{Name='dodge'; Args='--dashes --side --meridian --scan'; Frames=480; Rows=1344},
     @{Name='body'; Args='--body --scan --talons'; Frames=1920; Rows=12960},
-    @{Name='combo'; Args='--combos --scan'; Frames=960; Rows=7344},
+    @{Name='combo'; Args='--combos --scan'; Frames=1200; Rows=7344},
     @{Name='impact'; Args='--reactions --scan'; Frames=480; Rows=1152}
 )) {
     $label = 'motion-'+$case.Name
@@ -139,11 +139,16 @@ foreach ($case in @(
     Copy-Item -LiteralPath $trace -Destination (Join-Path $target ($label+'.csv'))
     if ($case.Name -eq 'run') {
         $turns = Join-Path $bin 'pivot-scan.csv'
-        if ((Get-Content -LiteralPath $turns).Count -ne 307) { throw 'Incomplete turn scan' }
+        if ((Get-Content -LiteralPath $turns).Count -ne 409) { throw 'Incomplete turn scan' }
         Copy-Item -LiteralPath $turns -Destination (Join-Path $target 'motion-pivots.csv')
         $starts = Join-Path $bin 'start-scan.csv'
         if ((Get-Content -LiteralPath $starts).Count -ne 769) { throw 'Incomplete acceleration scan' }
         Copy-Item -LiteralPath $starts -Destination (Join-Path $target 'motion-starts.csv')
+    }
+    if ($case.Name -eq 'body') {
+        $turns = Join-Path $bin 'cancel-scan.csv'
+        if ((Get-Content -LiteralPath $turns).Count -ne 529) { throw 'Incomplete cancellation scan' }
+        Copy-Item -LiteralPath $turns -Destination (Join-Path $target 'motion-cancels.csv')
     }
     if ($case.Rows) {
         $scan = Join-Path $bin 'footwork-scan.csv'
