@@ -35,14 +35,14 @@ struct Playback {
     Arm arm=Arm::Dawnfire;
     int combo=0;
     Pose advance(const Hero& h,Arm weapon,float moving,float run,float cycle,float breath,
-                 float loss,float dt,bool reset);
+                 float loss,float dt,bool reset,V direction={0,1});
 };
 struct Chain {
     Frame upper,forearm,hand;
     Frame socket;
     Frame grip()const{return hand*socket;}
 };
-Pose sample(const Hero& h,Arm weapon,float moving,float run,float cycle,float breath,float loss);
+Pose sample(const Hero& h,Arm weapon,float moving,float run,float cycle,float breath,float loss,V direction={0,1});
 Chain build(ArmKey key,int side,float heading,P shoulder,float humerus,float radius,Arm weapon);
 void connect(Chain& main,Chain& guide,float strength);
 }

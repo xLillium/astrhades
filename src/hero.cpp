@@ -6,7 +6,7 @@ namespace vow {
 namespace {
 // Wicked's glTF importer changes handedness. Its model faces -Z, combat faces +Z.
 constexpr Frame facing={{},{-1,0,0},Y,{0,0,-1}};
-constexpr float scale=1.285f;
+constexpr float scale=1.285f,actorScale=steps::actorSize/scale;
 P point(XMFLOAT3 v){return {v.x,v.y,v.z};}
 Frame rotation(XMFLOAT4 q){
     XMFLOAT4X4 m;
@@ -94,6 +94,7 @@ bool HeroRig::load(){
         const auto& b=mesh.vertex_boneindices[i];
         const auto& w=mesh.vertex_boneweights[i];
         SoleVertex v{{},{w.x,w.y,w.z,w.w},{b.x,b.y,b.z,b.w}};
+        v.restZ=p.z;
         for(int j=0;j<4;++j){
             if(v.bone[j]>=count)return false;
             const auto& f=rest[v.bone[j]];
@@ -102,6 +103,13 @@ bool HeroRig::load(){
         soles[p.x<0].push_back(v);
     }
     if(soles[0].empty()||soles[1].empty())return false;
+    for(int k=0;k<2;k++){
+        P heel,ball;
+        float low;
+        sole(k,heel,ball,low);
+        pivotPoint[k][0]=(heel-rest[ankle[k]].o).flat();
+        pivotPoint[k][1]=(ball-rest[ankle[k]].o).flat();
+    }
     // The animation tracks in this asset are sampled on a common 30 Hz grid.
     // Pre-bind them once. Runtime interpolation costs no heap or ECS searches.
     auto read=[&](const char* name,Clip& clip){
@@ -129,7 +137,17 @@ bool HeroRig::load(){
         a->Stop();
         return true;
     };
-    if(!read("Idle",idle)||!read("Walk (Alt)",walk)||!read("Run",run)||!read("Attack",attack))return false;
+    if(!read("Idle",idle)||!read("Attack",attack))return false;
+    for(int ring=0;ring<2;ring++)for(int i=0;i<8;i++){
+        auto& clip=gait[ring][i];
+        if(!read(steps::takes[ring][i],clip)||clip.keys.size()!=(ring?19:31))return false;
+        for(int j=0;j<count;j++){
+            const auto& a=clip.keys.front()[j];
+            const auto& b=clip.keys.back()[j];
+            float dotQ=XMVectorGetX(XMQuaternionDot(XMLoadFloat4(&a.rotation),XMLoadFloat4(&b.rotation)));
+            if((a.position-b.position).len2()>.000001f||std::abs(dotQ)<.99999f)return false;
+        }
+    }
     // The source attack closes both hands completely. Fit the Rose pose once,
     // in the local axes of the finger tracks, against the weighted glove mesh.
     // The two hands are asymmetric. Each triple is a rotation vector in degrees.
@@ -189,6 +207,26 @@ void HeroRig::Clip::sample(Pose& dst,float phase,float weight)const{
         p.rotation=weight>=1?q:slerp(p.rotation,q,weight);
     }
 }
+void HeroRig::sampleGait(Pose& pose)const{
+    if(movement.move<=0)return;
+    Pose locomotion=bind;
+    float sum=0;
+    for(int ring=0;ring<2;ring++){
+        float mixSpeed=ring?movement.run:1-movement.run;
+        if(mixSpeed<=.0001f)continue;
+        for(int i=0;i<8;i++){
+            const float w=movement.weight[i]*mixSpeed;
+            if(w<.0001f)continue;
+            sum+=w;
+            gait[ring][i].sample(locomotion,movement.cycle,w/sum);
+        }
+    }
+    const float w=movement.move;
+    for(int i=0;i<count;i++){
+        pose[i].position=mix(pose[i].position,locomotion[i].position,w);
+        pose[i].rotation=slerp(pose[i].rotation,locomotion[i].rotation,w);
+    }
+}
 void HeroRig::forwardPose(const Pose& pose){
     for(int i=0;i<count;++i){
         Frame local=rotation(pose[i].rotation);
@@ -215,6 +253,31 @@ void HeroRig::measure(RigMetrics& metrics)const{
     ++metrics.samples;
 }
 
+// Evaluate the actual skin weights. The shin accounts for up to 17 percent
+// of some heel vertices, so an ankle transform alone cannot describe contact.
+void HeroRig::sole(int k,P& heel,P& ball,float& low)const{
+    heel=ball={};low=10;
+    int rear=0,front=0;
+    for(auto& v:soles[k]){
+        P p{};
+        for(int i=0;i<4;i++)if(v.weight[i]>0)p+=world[v.bone[i]](v.local[i])*v.weight[i];
+        low=std::min(low,p.y);
+        if(v.restZ<0){heel+=p;++rear;}
+        if(v.restZ>.14f){ball+=p;++front;}
+    }
+    heel*=1.f/std::max(1,rear);
+    ball*=1.f/std::max(1,front);
+}
+
+Footprint HeroRig::footprint(Frame base,int side)const{
+    auto point=[&](P v){return base(v*scale);};
+    P heel,ball;
+    float low;
+    sole(side,heel,ball,low);
+    return {point(world[thigh[side]].o),point(world[shin[side]].o),point(world[ankle[side]].o),
+            point(heel),point(ball),point(Y*low).y};
+}
+
 void HeroRig::supportFeet(Pose& pose){
     for(int k=0;k<2;k++){
         float low=10;
@@ -238,49 +301,117 @@ void HeroRig::supportFeet(Pose& pose){
     }
 }
 
-void HeroRig::plant(Pose& pose,float weight,float rotation,float pivot,float step,float phase){
+void HeroRig::plant(Pose& pose,const Hero& h,float weight,float rotation,float pivot,float step,float warp,bool display){
     if(weight<.0001f)return;
-    // Stagger the boots. Pin the soles throughout a standing cut and put
-    // its weight into the knees. Release that constraint for the running take.
-    P foot[2];
-    // Lift the lead boot on anticipation and set it down at contact. Bring
-    // the rear heel up as the weight moves forward, then recover in reverse.
+    const float phase=h.progress();
     const float transfer=step*smooth((phase-.048f)/.22f)*(1-smooth((phase-.50f)/.39f));
     const float lead=step*(std::sin(pi*sat(phase/.259f))+
                       .55f*std::sin(pi*sat((phase-.521f)/.371f)));
     const float travel=pivot*std::sin(pi*sat((phase-.12f)/.485f));
     float pitchFoot[2]={.41f*pivot+.293f*transfer,.13f*pivot-.17f*lead};
-    float drop=0;
+    steps::Goal goals[2];
+    P foot[2],pole[2];
+    Frame outward[2],boot[2],tip[2];
+    const bool refine=weight>.9999f&&!display&&pivot<=0&&step<=0;
     for(int k=0;k<2;k++){
         float rise=(k?.021f:.072f)*pivot+(k?.069f*lead:.038f*transfer)+(k?.102f:.046f)*travel;
         float z=k?.245f+.101f*transfer:-.176f-.077f*transfer;
         float x=(k?-.233f:.274f)*(1-.286f*travel);
-        foot[k]=yaw(rotation).vec({x,rest[ankle[k]].o.y+rise,z});
-        P delta=world[thigh[k]].o-foot[k];
-        float span=bind[shin[k]].position.y+bind[ankle[k]].position.y-.009f;
-        drop=std::max(drop,delta.y-std::sqrt(std::max(.04f,span*span-delta.flat().len2())));
+        steps::Goal guard{{x,z},k?.112f:.244f,pitchFoot[k],rise,k?-.361f:.666f};
+        const auto& f=world[ankle[k]];
+        const float nod=std::asin(std::clamp(-(axes(f)*inverseAxes(rest[ankle[k]])).z.y,-1.f,1.f));
+        auto& g=goals[k];
+        g=movement.target(h,k,guard,f.o.flat(),f.o.y-rest[ankle[k]].o.y,nod,warp,
+                          scale*actorScale,weight>.97f&&!display);
+        g.at=g.at.rot(rotation);
+        g.yaw+=rotation;
+        g.knee+=rotation;
+        outward[k]=yaw(g.yaw);
+        boot[k]=outward[k]*pitch(g.tilt)*axes(rest[ankle[k]]);
+        const float tipTilt=g.tilt*smooth(g.lift/.104f);
+        tip[k]=outward[k]*pitch(tipTilt)*axes(rest[toe[k]]);
+        // The instantaneous pivot moves from heel to forefoot under load.
+        float rollHeight=refine?.157f*std::max(0.f,g.tilt)-.043f*std::min(0.f,g.tilt):0;
+        foot[k]=lift(g.at,rest[ankle[k]].o.y+g.lift+rollHeight);
+        // Keep the knee's recorded deviation from the hip-ankle line. The
+        // pole constraint also works at low speed and when blending opposites.
+        const P start=world[thigh[k]].o;
+        const P limb=(f.o-start).unit();
+        const P knee=world[shin[k]].o-start;
+        P bend=knee-limb*dot(limb,knee);
+        pole[k]=lift(dir(g.knee),0)+lift(bend.flat())*(1.23f*movement.move);
     }
-    pose[hip].position.y-=drop*weight;
-    for(auto& f:world)f.o.y-=drop*weight;
-    for(int k=0;k<2;k++){
-        int a=thigh[k],b=shin[k],c=ankle[k];
-        P start=world[a].o;
-        float upper=bind[b].position.y,lower=bind[c].position.y;
-        P target=foot[k]-start;
-        float d=std::clamp(target.len(),.2f,upper+lower-.001f);
-        float mid=(upper*upper-lower*lower+d*d)/(2*d);
-        P along=target.unit();
-        P pole=lift(dir(rotation+(k?-.361f:.666f)));
-        P bend=(pole-along*dot(pole,along)).unit();
-        P knee=start+along*mid+bend*std::sqrt(std::max(0.f,upper*upper-mid*mid));
-        Frame outward=yaw(rotation+(k?.112f:.244f));
+    // Keep the greaves apart during an oblique gather or a rapid retarget.
+    const V right=dir(rotation).right();
+    const V between=(foot[0]-foot[1]).flat();
+    const float close=1-smooth((std::abs(dot(between,dir(rotation)))-.223f)/.124f);
+    const float space=.155f-dot(between,right);
+    if(space>0&&close>0){
+        const float movable=sat(.5f+7.f*(goals[0].lift-goals[1].lift));
+        const V correction=right*(space*close);
+        for(int k=0;k<2;k++){
+            const V shift=correction*(movable-float(k));
+            goals[k].at+=shift;
+            foot[k]+=lift(shift);
+        }
+    }
+    // A soft reach limit keeps a bent knee through toe-off. If both legs
+    // request a correction, settle the single pelvis before either leg.
+    auto settle=[&](){
+        float drop=0;
+        for(int k=0;k<2;k++){
+            P start=world[thigh[k]].o;
+            V horizontal=foot[k].flat()-start.flat();
+            const float length=horizontal.len();
+            const float span=bind[shin[k]].position.y+bind[ankle[k]].position.y-.009f;
+            const float reach=std::sqrt(std::max(.065f,span*span-sq(foot[k].y-start.y)));
+            const float limit=mix(.437f,reach-.008f,smooth(goals[k].lift/.044f));
+            const float cushion=.027f+.05f*smooth(goals[k].lift/.088f);
+            if(length>limit-cushion){
+                const float d=length-limit+cushion;
+                V safe=horizontal*((limit-cushion+cushion*d/(d+cushion))/length);
+                foot[k]=lift(start.flat()+safe,foot[k].y);
+            }
+            P delta=start-foot[k];
+            const float need=delta.y-std::sqrt(std::max(.04f,span*span-delta.flat().len2()));
+            drop=std::max(drop,need);
+        }
+        pose[hip].position.y-=drop*weight;
+        for(auto& f:world)f.o.y-=drop*weight;
+    };
+    auto solve=[&](int k){
+        const int a=thigh[k],b=shin[k],c=ankle[k];
+        const P start=world[a].o;
+        const float upper=bind[b].position.y,lower=bind[c].position.y;
+        const P target=foot[k]-start;
+        const float d=std::clamp(target.len(),.2f,upper+lower-.001f);
+        const float mid=(upper*upper-lower*lower+d*d)/(2*d);
+        const P along=target.unit();
+        const P bend=(pole[k]-along*dot(pole[k],along)).unit();
+        const P knee=start+along*mid+bend*std::sqrt(std::max(0.f,upper*upper-mid*mid));
         auto drive=[&](int joint,Frame orientation){
             turnBranch(joint,weighted(orientation*inverseAxes(world[joint]),weight));
         };
-        drive(a,aimed(outward*axes(rest[a]),(knee-start).unit()));
-        drive(b,aimed(outward*axes(rest[b]),(foot[k]-knee).unit()));
-        drive(c,outward*pitch(pitchFoot[k])*axes(rest[c]));
-        drive(toe[k],outward*axes(rest[toe[k]]));
+        drive(a,aimed(outward[k]*axes(rest[a]),(knee-start).unit()));
+        drive(b,aimed(outward[k]*axes(rest[b]),(foot[k]-knee).unit()));
+        drive(c,boot[k]);
+        drive(toe[k],tip[k]);
+    };
+    settle();
+    for(int k=0;k<2;k++)solve(k);
+    if(refine){
+        for(int k=0;k<2;k++){
+            P heel,ball;
+            float low;
+            sole(k,heel,ball,low);
+            const auto& g=goals[k];
+            const float ballWeight=smooth((g.tilt+.051f)/.102f);
+            const V offset=mix(pivotPoint[k][0],pivotPoint[k][1],ballWeight).rot(g.yaw);
+            const V correction=g.at+offset-mix(heel,ball,ballWeight).flat();
+            foot[k]+=lift(correction,.001f+g.lift-low);
+        }
+        settle();
+        for(int k=0;k<2;k++)solve(k);
     }
 }
 
@@ -296,37 +427,32 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     const bool reset=lastTime<0||clock<lastTime||clock-lastTime>.14f||(previousPosition-anchor).len2()>16;
     float dt=reset?1.f:clock-lastTime;
     const float headingAngle=orientation.advance(h,dt,reset||display);
-    const Frame base=(move(anchor)*yaw(headingAngle)).scaled(1.055f);
-    const V v=h.velocity.unit().rot(-headingAngle);
-    float speed=h.velocity.len();
-    if(!reset&&dt>.0001f)speed=std::min(speed,(previousPosition-base.o).flat().len()/dt);
-    locomotion=mix(locomotion,speed,approach(28,dt));
-    const float moving=smooth(locomotion/2.01f),running=runBlend(locomotion);
+    const Frame base=(move(anchor)*yaw(headingAngle)).scaled(actorScale);
+    movement.advance(h,headingAngle,dt,reset,display);
     lastTime=clock;previousPosition=base.o;
-    if(v.z<-.23f||v.z>.23f||reset)reverse=v.z<0;
-    float bearing=wrapAngle(v.angle()-(reverse?pi:0));
-    footYaw=mix(footYaw,std::clamp(bearing,-1.47f,1.47f)*moving,approach(25.f,dt));
-    // Both clips plant the lead foot at about frame 5/16. Integrate signed
-    // phase so a mouse turn through 90 degrees doesn't swap feet mid-step.
-    float delta=h.walk-previousWalk;
-    if(reset||delta<0||delta>pi)stride=frac(h.walk/tau);
-    else stride=frac(stride+(reverse?-delta:delta)/tau);
-    previousWalk=h.walk;
-    const float cycle=frac(stride+.3125f);
+    const V v=movement.travel;
+    const float moving=movement.move,running=movement.run,cycle=movement.cycle;
+    const float gaitWeight=moving*steps::reach(movement.speed);
     float breath=std::sin(3.2f*clock);
 
-    auto action=playback.advance(h,weapon,moving,running,cycle,breath,loss,dt,reset);
+    auto action=playback.advance(h,weapon,gaitWeight,running,cycle,breath,loss,dt,reset,v);
     Pose pose=idle.keys[0];
     idle.sample(pose,frac(clock*.25f),display?.23f:.39f);
-    walk.sample(pose,cycle,moving);
-    run.sample(pose,cycle,running);
-    pose[hip].position.y-=moving*mix(.023f,.013f,running);
+    sampleGait(pose);
+    // Absorb the landing with the pelvis and let the hips rise between
+    // supports. Keep some of the recorded asymmetry and lateral transfer.
+    const float compression=.5f+.5f*std::cos((cycle-mix(.238f,.134f,running))*2*tau);
+    const float body=mix(.844f,.852f,running)-mix(.026f,.044f,running)*compression;
+    const float lateral=sq(sq(v.x));
+    pose[hip].position.y=mix(pose[hip].position.y,body-.021f*lateral-.016f*sq(std::max(0.f,v.z))*(1-running),moving*.913f);
+    pose[hip].position.x*=1-.40f*moving;
+    pose[hip].position.z*=1-.49f*moving;
     // Map the lunge and recovery to the actual hit window. Combo speed, cancels
     // and hit-stop are governed by combat, never by wall time or root motion.
     float lunge=(spin?.18f:poke?.55f:paired?.35f:.44f)*wind*(1-.63f*moving);
     float attackTime=.37f+.73f*smooth(p/.354f)+.91f*smooth((p-.44f)/.48f);
     attack.sample(pose,attackTime/2.8f,lunge);
-    if(dash>0)run.sample(pose,.345f+.22f*p,dash);
+    if(dash>0)pose[hip].position.y=mix(pose[hip].position.y,.805f+.103f*std::sin(pi*p),dash);
     if(loss>0)attack.sample(pose,1.55f/2.8f,loss);
     pose[hip].position.z=std::clamp(pose[hip].position.z,-.124f,.066f);
     const float ground=(1-moving)*(1-dash)*(1-loss);
@@ -348,21 +474,32 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     // the direction of travel. A finisher turns through a complete revolution.
     const float turn=action.stance.turn*pi/180.f;
     float waist=heading(world[thigh[0]].o-world[thigh[1]].o);
-    float stance=mix(.286f,footYaw,moving);
-    const float spinAngle=spin?turn-(spear?.38f:paired?.21f:.16f):0.f;
-    if(spin)stance+=spinAngle;
+    float stance=mix(.286f,.81f*waist+.146f*v.x,moving)+movement.lag*.81f;
+    // A dash can interrupt the fastest part of a turn. Inherit the world
+    // heading of the hips until the feet have cleared the floor.
+    if(reset||display||spin)unwind=0;
+    else if(wasSpin)unwind=.093f;
+    if(unwind>0)unwind=std::max(0.f,unwind-dt);
+    const float spinAngle=spin?turn-(spear?.38f:paired?.21f:.16f):
+                          wrapAngle(lastLower-headingAngle)*smooth(unwind/.093f);
+    if(!unwind)lastLower=headingAngle+spinAngle;
+    wasSpin=spin;
+    if(spin||unwind>0)stance+=spinAngle;
     else stance=mix(stance,turn*.46f,std::max(wind,release));
     // A strafe can oppose the torso turn. Let the hips follow the shoulders
     // before the whole remainder of that rotation reaches the lower spine.
     stance=turn-std::clamp(wrapAngle(turn-stance),-1.09f,1.09f);
     turnBranch(hip,yaw(wrapAngle(stance-waist)));
-    plant(pose,ground,spinAngle,spin?smooth(p/.22f)*smooth((.82f-p)/.27f):0.f,
-          swing&&!spin?(poke?1.f:paired?.66f:.91f):0.f,p);
+    const float pivot=spin?smooth(p/.22f)*smooth((.82f-p)/.27f):0.f;
+    plant(pose,h,1-loss,spinAngle,pivot,
+          swing&&!spin?(poke?1.f:paired?.66f:.91f):0.f,1-std::max(wind,release),display);
     supportFeet(pose);
     float sternum=heading(world[arm[0].upper].o-world[arm[1].upper].o);
     float twist=wrapAngle(turn-sternum);
-    const float lean=.083f*ground+.13f*running+.52f*dash+.17f*wind-.215f*hit+.59f*loss;
-    turnBranch(spine,roll(-.10f*v.x*moving)*pitch(lean*.53f)*yaw(twist*.52f));
+    const float acceleration=std::clamp(movement.brake.z*.0019f,-.062f,.062f);
+    const float lean=.083f*ground+(.108f+.066f*v.z)*running+.52f*dash+.17f*wind-.215f*hit+.59f*loss+acceleration;
+    const float bank=-.094f*v.x*moving-.005f*movement.turn-std::clamp(movement.brake.x*.0018f,-.059f,.059f);
+    turnBranch(spine,roll(bank)*pitch(lean*.53f)*yaw(twist*.52f));
     turnBranch(chest,pitch(lean*.47f)*yaw(twist*.48f));
     float look=spin?spinAngle:wrapAngle(turn)*.15f+.038f*std::sin(clock*1.7f);
     float gaze=turn+std::clamp(wrapAngle(look-turn),-1.14f,1.14f);

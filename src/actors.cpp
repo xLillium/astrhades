@@ -114,7 +114,6 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
     bool swing=h.act==Act::Swing,cast=h.act==Act::Cast,dashing=h.act==Act::Dash;
     float p=h.progress(),dash=dashing?std::sin(std::sqrt(p)*pi):0;
     float hit=sat(h.hit*5);
-    float run=sat(h.velocity.len()/5.66f);
     float wind=swing?std::sin(pi*sat(p/.67f)):0;
     const bool paired=armament==Arm::Talons,spear=armament==Arm::Meridian;
     const bool poke=spear&&swing&&h.combo!=3,leftSwing=paired&&swing&&h.combo==2;
@@ -184,8 +183,8 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
     bladeBase=r.base(sword({0,0,spear?2.16f:.24f}));
     bladeTip=r.base(sword(tip));
     if(!paired)otherTip=spear?r.base(sword(-Z*1.52f)):bladeTip;
-    const V airflow=display?-h.facing.right():-(dashing?h.dashDir:h.velocity);
-    scarf.draw(r.base*move(pose.collar)*yaw(pose.turn),airflow,run,dash,t,display);
+    const V airflow=display?-h.facing.right():-(dashing?h.dashDir*9.f:h.groundSpeed);
+    scarf.draw(r.base*move(pose.collar)*yaw(pose.turn),airflow,dash,t,display);
     if(poke)spearGlint(r.base,sword({0,0,study?1.21f:.324f}),sword({0,0,h.riposte?3.56f:3.26f}),p,study||mild);
     trail.sweep(h,armament,r.base.o,bladeTip,mild||photo);
     if(paired&&swing&&h.combo==3)secondTrail.sweep(h,armament,r.base.o,otherTip,true);

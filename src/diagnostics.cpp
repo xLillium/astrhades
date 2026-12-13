@@ -36,7 +36,7 @@ void Presentation::studyPose(){
         if(i==2)target=page==0?P{.433f,1.36f,-.493f}:page==1?P{.194f,1.57f,-.55f}:P{.163f,1.55f,-.724f};
         if(f%12==10)label=i==0?"grip":i==1?"palm":"other";
     }else if(f<108){
-        h.velocity={0,-6.75f};h.walk=(f-84)*tau/24;
+        h.groundSpeed=h.velocity={0,-6.75f};h.walk=(f-84)*tau/24;
         h.pos.z=-.109f*(f-84);target.z=h.pos.z;
         turn=.96f;
         if(f==94||f==105)label=f==94?"run":"stride";

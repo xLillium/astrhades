@@ -178,13 +178,13 @@ bool Battle::request(int target){
     walkingTo=target;
     if(nearbyTarget()==target&&hero.act!=Act::Dash){
         if(target==2){
-            hero.velocity={};hero.act=Act::Free;
+            hero.velocity=hero.groundSpeed={};hero.act=Act::Free;
             change(Phase::Shop);
             play(Cue::Offer,hero.pos);
         }else{
             crossing=target;
             travelStart=hero.pos;
-            hero.act=Act::Free;hero.velocity={};hero.knock={};
+            hero.act=Act::Free;hero.velocity=hero.groundSpeed={};hero.knock={};
             hero.facing=(room.gate(crossing)-hero.pos+V{0,.92f}).unit({0,1});
             change(Phase::Crossing);
             play(Cue::Travel,hero.pos,hero.facing);
@@ -199,7 +199,7 @@ void Battle::cross(){
     float travel=(hero.pos-previous).len();
     float speed=travel/tick;
     hero.walk+=strideAngle(travel,speed);
-    hero.velocity=hero.facing*std::min(speed,6.75f);
+    hero.groundSpeed=hero.velocity=hero.facing*std::min(speed,6.75f);
     if(t>=1)startWave(wave+1,crossing);
 }
 void Battle::complete(){
@@ -252,6 +252,7 @@ void Battle::advance(const Input& input){
             if(h.time>=h.duration)h.act=Act::Free;
         }
         h.velocity*=std::exp(-12*tick);
+        h.groundSpeed={};
         if(result!=Result::Active)ending+=tick;
         else{
             fade(rest);
@@ -279,7 +280,7 @@ void Battle::advance(const Input& input){
         act(in,tick);
         if((room.host()-h.pos).len()<2.65f){
             h.pos=room.host()-(room.host()-h.pos).unit({0,1})*2.39f;
-            h.velocity=h.knock={};h.facing=h.seek=(room.host()-h.pos).unit();
+            h.groundSpeed=h.velocity=h.knock={};h.facing=h.seek=(room.host()-h.pos).unit();
             h.act=Act::Free;h.dodge=float(dashes());h.invuln=h.dashLock=h.dashStrike=0;
             openDraft(Source::Haven);
         }

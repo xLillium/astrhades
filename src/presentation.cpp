@@ -69,8 +69,11 @@ void Presentation::Load(){
     view.update(*camera,battle,GetAspect(),0,0,0,false,true);
     const auto arg=wi::arguments::HasArgument;
     if(test){
+        footwork=arg("--footwork");
+        sideView=arg("--side");
+        walkStudy=arg("--walk");
         poses=arg("--poses");
-        roster=arg("--roster")||poses;gallery=arg("--gallery");
+        roster=arg("--roster")||poses||footwork;gallery=arg("--gallery");
         tour=arg("--tour");
         idle=arg("--idle");
         menus=arg("--menus");
@@ -84,7 +87,7 @@ void Presentation::Load(){
         if(arg("--meridian"))ui.archive.profile.arm=Arm::Meridian;
         soak=arg("--soak");
         inspectHero=arg("--hero");
-        onTitle=menus||inputs||film||arg("--title")||inspectHero;
+        onTitle=menus||inputs||(film&&!footwork)||arg("--title")||inspectHero;
         device.mouse={.724f,.53f};
         if(!onTitle)begin();
         if(idle)pilot.style=3;
@@ -280,7 +283,7 @@ void Presentation::Update(float dt){
         }
         if(battle.ending>=(battle.result==Result::Victory?finalClear:.56f))ui.switchTo(Screen::End);
     }
-    if(ui.overTitle()||roster)clock+=real;
+    if(ui.overTitle()||(roster&&!footwork))clock+=real;
     bool paused=ui.screen!=Screen::Fight;
     view.update(*camera,battle,GetAspect(),paused?0:real,option.shake*.1f,
                 paused?0:device.wheel,option.gentle,roster||ui.overTitle());
@@ -304,7 +307,8 @@ void Presentation::Update(float dt){
     }
     if(ui.screen==Screen::Photo){
         if(!photo.active)setDepthOfFieldEnabled(true);
-        if(poses)studyPose();
+        if(footwork)studyMovement();
+        else if(poses)studyPose();
         else photo.show(*camera,battle,device,GetAspect(),real,ui.lens);
     }else if(photo.active){
         photo.active=false;
@@ -330,7 +334,7 @@ void Presentation::Compose(wi::graphics::CommandList cmd) const {
 
 // These paths only run under --qa. No debug shortcuts alter a normal encounter.
 void Presentation::testInput(){
-    if(poses){
+    if(poses||footwork){
         if(frame==1){
             battle.foes={};battle.events.clear();battle.hero={};
             ui.switchTo(Screen::Photo);ui.photoControls=false;
@@ -394,7 +398,8 @@ void Presentation::testCapture(){
         check(visible(actors.bladeTip),"preview blade within Armory viewport");
         if(armory.arm==int(Arm::Talons))check(visible(actors.otherTip),"second Talon within Armory viewport");
     }
-    if(talonReel){
+    if(footwork)measureMovement();
+    else if(talonReel){
         const int n=frame-firstVideoFrame;
         if(n==115)check(armory.active&&armory.arm==1&&ui.armorySolo&&armory.yawOffset<-1.5f,"Rose Talons in profile");
         if(dress&&(n==62||n==88||n==115||n==164||n==217||n==329||n==347||n==368))
@@ -444,7 +449,7 @@ void Presentation::testCapture(){
         tourCapture();
         if(battle.heat&&!snap.empty())snap="ember-"+snap;
     }
-    if(frame==frames-3&&!menus&&!inputs&&!soak&&!film&&!gallery&&!inspectHero&&!poses)snap=roster?"roster":tour?"victory":idle?"defeat":onTitle?"title":"action";
+    if(frame==frames-3&&!menus&&!inputs&&!soak&&!film&&!gallery&&!inspectHero&&!poses&&!footwork)snap=roster?"roster":tour?"victory":idle?"defeat":onTitle?"title":"action";
     if(frame>=frames){
         done=true;
         if(tour&&battle.result!=Result::Victory)failed=true;

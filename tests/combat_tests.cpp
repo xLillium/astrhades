@@ -206,9 +206,11 @@ static void play(int style,Arm arm=Arm::Dawnfire){
 #include "oath_checks.hpp"
 #include "balance.hpp"
 #include "motion_checks.hpp"
+#include "step_checks.hpp"
 int main(int argc,char** argv){
     if(argc==2&&std::string(argv[1])=="--balance")return balanceReport();
     gait();
+    directionalMovement();
     armsInMotion();
     mechanics();
     timing();

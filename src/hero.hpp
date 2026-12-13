@@ -2,6 +2,7 @@
 #include "combat.hpp"
 #include "geometry.hpp"
 #include "motion.hpp"
+#include "locomotion.hpp"
 
 namespace vow {
 
@@ -17,6 +18,10 @@ struct HeroPose {
 struct RigMetrics {
     float alignment=1,clearance=100,supportGap=0,soleHeight=100;
     int samples=0;
+};
+struct Footprint {
+    P hip,knee,ankle,heel,ball;
+    float clearance=0;
 };
 class HeroRig {
     static constexpr int count=66;
@@ -34,6 +39,7 @@ class HeroRig {
         P local[4];
         float weight[4];
         unsigned bone[4];
+        float restZ;
     };
     std::vector<SoleVertex> soles[2];
     float floorHeight[2]{};
@@ -42,25 +48,30 @@ class HeroRig {
     std::array<int,count> parents{};
     std::array<Frame,count> rest{},world{};
     Pose bind;
-    Clip idle,walk,run,attack;
+    Clip idle,attack;
+    Clip gait[2][8];
+    steps::Mixer movement;
+    V pivotPoint[2][2]{};
+    void sampleGait(Pose& pose)const;
     std::array<XMFLOAT4,count> talonCurl{};
     int hip=0,spine=0,chest=0,neck=0,head=0;
     int thigh[2]{},shin[2]{},ankle[2]{},toe[2]{};
     ArmChain arm[2]{};
     motion::Playback playback;
     motion::Facing orientation;
-    bool reverse=false;
-    float footYaw=0,lastTime=-1;
-    float stride=0,previousWalk=0,locomotion=0;
+    float lastTime=-1,lastLower=0,unwind=0;
+    bool wasSpin=false;
     P previousPosition{};
     void forwardPose(const Pose& pose);
     void turnBranch(int bone,Frame delta);
-    void plant(Pose& pose,float weight,float rotation,float pivot,float step,float phase);
+    void plant(Pose& pose,const Hero& h,float weight,float rotation,float pivot,float step,float warp,bool display);
+    void sole(int k,P& heel,P& ball,float& low)const;
     void supportFeet(Pose& pose);
 public:
     bool load();
     Id object()const{return model;}
     void measure(RigMetrics& metrics)const;
+    Footprint footprint(Frame base,int side)const;
     HeroPose animate(const Hero& h,Arm weapon,float clock,float loss,bool display);
 };
 }

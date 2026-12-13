@@ -1,0 +1,191 @@
+#include "presentation.hpp"
+
+namespace vow {
+namespace {
+// Sample the actual skin and attachments at independent display rates. This
+// does not advance the live battle or require hundreds of rendered runs.
+void audit(Presentation& game,std::ofstream& file,int rate,float speed,int slice){
+    auto& rig=game.actors.hero;
+    const auto weapon=game.ui.profile().arm;
+    const V d=dir(tau*slice/32.f);
+    Hero h;
+    h.pos={};h.facing=h.seek={0,1};
+    h.groundSpeed=h.velocity=d*speed;
+    const float dt=1.f/rate;
+    const float duration=steps::length(runBlend(speed),d)*steps::reach(speed)/speed;
+    Footprint previous[2]{};
+    const int frames=int(std::ceil(duration*rate*2));
+    float low=1,high=0,hips=0,dy=0,hipAcceleration=0,ankleAcceleration=0;
+    float drift=0,peak=0,gap=10,extension=0;
+    float flex=pi;
+    int ground=0,air=0;
+    P previousChange[2]{};
+    for(int i=0;i<frames;i++){
+        h.walk=tau*(dt*i/duration+.0482f);
+        h.pos=d*((dt*i-duration)*speed);
+        const auto pose=rig.animate(h,weapon,i*dt,0,false);
+        Footprint boot[2];
+        for(int k=0;k<2;k++){
+            auto& p=boot[k];
+            p=rig.footprint(pose.base,k);
+            const auto& b=previous[k];
+            low=std::min(low,p.clearance);
+            high=std::max(high,p.clearance);
+            flex=std::min(flex,std::acos(std::clamp(dot((p.hip-p.knee).unit(),(p.knee-p.ankle).unit()),-1.f,1.f)));
+            if(i&&b.clearance<.015f&&p.clearance<.015f){
+                const bool rear=b.heel.y+p.heel.y<b.ball.y+p.ball.y;
+                float shift=(rear?p.heel-b.heel:p.ball-b.ball).flat().len();
+                drift+=shift;
+                peak=std::max(peak,shift);
+                ground++;
+            }
+            const P delta=p.ankle-b.ankle;
+            if(i>1)ankleAcceleration=std::max(ankleAcceleration,(delta-previousChange[k]).len()*rate*rate);
+            previousChange[k]=delta;
+            previous[k]=p;
+        }
+        const float y=.5f*(boot[0].hip.y+boot[1].hip.y);
+        if(i>1)hipAcceleration=std::max(hipAcceleration,std::abs((y-hips)-dy)*rate*rate);
+        dy=y-hips;
+        hips=y;
+        for(auto r:{boot[0].heel,boot[0].ball})for(auto l:{boot[1].heel,boot[1].ball})
+            gap=std::min(gap,(r-l).len());
+        extension=std::max(extension,(boot[0].ankle-boot[1].ankle).len());
+        if(std::min(boot[0].clearance,boot[1].clearance)>.015f)air++;
+    }
+    // Distance limits scale with elapsed time, not the number of frames.
+    // Include both ends of a rolling step rather than testing only flat soles.
+    game.check(low>=0&&high<.49f&&flex>.25f,"gait range");
+    game.check(gap>.17f&&extension<1.53f,"boot spacing");
+    game.check(ground>frames/5&&(speed>2.85f||air==0),"support duration");
+    game.check(ground>0&&drift*rate/ground<.19f&&peak<.064f,"grounded drift");
+    file<<rate<<','<<speed<<','<<slice<<','<<frames<<','<<ground<<','<<air<<','<<low<<','<<high<<','
+        <<drift*1000/std::max(ground,1)<<','<<peak*1000<<','<<gap<<','<<extension<<','
+        <<hipAcceleration<<','<<ankleAcceleration<<','<<flex*180/pi<<'\n';
+}
+}
+// Use the normal combat integrator in an empty chamber. The dolly follows
+// position only, so the floor and both boots stay visible during a turn.
+void Presentation::studyMovement(){
+    const int shot=(frame-1)/120;
+    const int n=(frame-1)%120;
+    const V front={0,-1};
+    const V travel=front.rot((shot%8)*pi*.25f);
+    if(frame==1){
+        if(wi::arguments::HasArgument("--scan")){
+            std::ofstream result("footwork-scan.csv");
+            check(result.good(),"write gait matrix");
+            result<<"rate,speed,slice,frames,ground,air,low,high,drift,peak,gap,extension,hipAcc,bootAcc,flex\n";
+            for(int rate:{30,60,120})for(float speed:{.41f,.84f,1.23f,1.96f,2.85f,4.2f,5.5f,6.75f})
+                for(int i=0;i<32;i++)audit(*this,result,rate,speed,i);
+        }
+        footLog.open("footwork.csv");
+        check(footLog.good(),"write footwork trace");
+        footLog<<"frame,shot,t,side,x,z,vx,vz,yaw,phase,act,clearance";
+        for(auto part:{"hip","knee","ankle","heel","ball"})
+            for(char axis:{'X','Y','Z'})footLog<<','<<part<<axis;
+        footLog<<'\n';
+    }
+    auto& h=battle.hero;
+    if(!n){
+        groundPairs=0;bootDrift=0;
+        battle.start(37031,House::Sun,0,false,ui.profile().arm);
+        battle.phase=Phase::Exits;
+        battle.foes={};battle.events.clear();
+        effects.reset();clock=0;
+        h.pos=shot<8?-travel*(walkStudy?1.34f:4.56f):V{};
+        h.facing=h.seek=front;
+        if(shot==9||shot==10)h.pos={-4.25f,0};
+        if(shot==11)h.pos={1.6f,-2};
+        if(shot==12)h.pos={1.4f,1.3f};
+        if(shot==13)h.pos={-1,-1.7f};
+        if(shot==14)h.pos={2.15f,-2.36f};
+        if(shot==15)h.pos={0,battle.room.floor.z-1.6f};
+    }
+    Input in;
+    in.aim=front;
+    const bool walking=n>=12&&n<94;
+    if(shot<8&&walking)in.move=travel*(walkStudy?.29f:1.f);
+    if(shot==8&&walking)in.move=front*(n<35?1.f:n<75?-1.f:1.f);
+    if(shot==9){
+        if(walking)in.move={1,0};
+        in.aim=front.rot(tau*smooth((n-10)/86.f));
+    }
+    if(shot==10){
+        if(walking)in.move={1,0};
+        in.aim=front.rot(.37f*std::sin(n*.19635f));
+    }
+    if(shot==11){
+        in.aim=front.rot(pi*smooth((n-15)/7.f)-pi*.66f*smooth((n-57)/19.f));
+    }
+    if(shot==12){
+        if(walking)in.move=front.rot(n<55?pi*.77f:-pi*.77f);
+        in.attack=n>=19&&n<61;
+        in.dash=n==64;
+        in.special=n==83;
+    }
+    if(shot==13){
+        if(n>=8&&n<88)in.move=front.rot(pi*.75f-tau*(n-8)/80.f);
+        if(n==48)battle.freeze=.075f;
+    }
+    if(shot==14&&walking)in.move=front.rot(2.42f)*(.08f+.92f*sq(std::sin(pi*(n-12)/82.f)));
+    if(shot==15&&n>=12)in.move=-front;
+    for(int k=0;k<2;k++){
+        if(battle.freeze<=0)clock+=tick;
+        battle.advance(in);
+        in.dash=in.special=false;
+        effects.update(tick);
+        for(auto& e:battle.events){audio.emit(e,h.pos);effects.emit(e);}
+        battle.events.clear();
+    }
+    photo.active=true;ui.photoSolo=true;
+    const float angle=sideView?1.523f:.52f;
+    const float height=.193f;
+    const P offset=lift(dir(pi+angle)*std::cos(height),std::sin(height));
+    const P target=lift(h.pos,1.201f);
+    const float distance=7.6f;
+    camera->Eye=xyz(target+offset*distance);
+    camera->At=xyz(-offset);camera->Up=xyz(Y);
+    camera->aperture_size=.11f;camera->focal_length=distance;
+    camera->fov=2*std::atan((shot>=12?2.16f:1.602f)/distance);
+    camera->zNearP=.1f;camera->zFarP=75.f;
+    camera->UpdateCamera();
+}
+
+void Presentation::measureMovement(){
+    const int shot=(frame-1)/120;
+    const int n=(frame-1)%120;
+    const Hero& h=battle.hero;
+    for(int k=0;k<2;k++){
+        auto f=actors.hero.footprint(actors.avatar.base,k);
+        footLog<<frame<<','<<shot<<','<<n<<','<<k<<','<<h.pos.x<<','<<h.pos.z<<','
+               <<h.velocity.x<<','<<h.velocity.z<<','<<actors.avatar.base.z.flat().angle()<<','
+               <<h.gaitCycle()<<','<<int(h.act)<<','<<f.clearance;
+        for(auto p:{f.hip,f.knee,f.ankle,f.heel,f.ball})footLog<<','<<p.x<<','<<p.y<<','<<p.z;
+        footLog<<'\n';
+        check(std::isfinite(f.clearance)&&f.clearance>=-.0001f,"boot above floor");
+        const auto& b=previousBoot[k];
+        if(shot<8&&n>=23&&n<93&&f.clearance<.015f&&b.clearance<.015f){
+            const bool rear=f.heel.y+b.heel.y<f.ball.y+b.ball.y;
+            bootDrift+=(rear?f.heel-b.heel:f.ball-b.ball).flat().len();
+            groundPairs++;
+        }
+        if((shot==13&&n>=48&&n<=51)||(shot==15&&n>74)){
+            check((f.ankle-b.ankle).len()<.0001f,"planted at hit-stop or blocked rim");
+        }
+        previousBoot[k]=f;
+    }
+    if(shot<8&&n==93){
+        check(groundPairs>(walkStudy?50:20),"sufficient contact samples");
+        check(bootDrift<.006f*groundPairs,"mean step drift below 6 mm");
+    }
+    if(shot==15&&n>74)check(h.groundSpeed.len()<.0001f,"blocked stride");
+    if(shot<8&&n==68){
+        check(h.velocity.len()>(walkStudy?1.86f:6.64f),"unobstructed movement");
+        check(dot(h.facing,V{0,-1})>.999f,"hold aim while moving");
+    }
+    if(!film&&(n==32||n==39||n==46||n==53||n==60||n==67))
+        snap="gait-"+std::to_string(shot)+"-"+std::to_string(n);
+    if(frame==frames)footLog.close();
+}
+}

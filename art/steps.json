@@ -1,0 +1,656 @@
+{
+  "Stride_F": {
+    "take": "Drive",
+    "recipe": {
+      "description": "Ashen Vow | run left",
+      "initial_phase": "land",
+      "dx_per_frame": 0,
+      "dz_per_frame": 0.15529411764705883,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [7, 7, -2],
+            "LeftLeg": [-44, 0, 2],
+            "LeftShin": [27, 0, 0],
+            "LeftFoot": [6, 2, 0],
+            "RightLeg": [12, 0, -1],
+            "RightShin": [46, 0, 0],
+            "RightFoot": [-1, -5, 0],
+            "RightToeBase": [-36, 0, 0],
+            "Spine1": [3, -5, 0],
+            "Spine2": [2, -6, 2],
+            "Chest": [-1, -6, 0],
+            "Head": [-9, 11, 0],
+            "LeftArm": [22, 0, -2],
+            "LeftForeArm": [-54, 0, 0],
+            "RightArm": [-24, 0, 3],
+            "RightForeArm": [-45, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": 0,
+          "stride_z": 2.64,
+          "tokens": [6]
+        }
+      ]
+    }
+  },
+  "Stride_FR": {
+    "take": "SweepR",
+    "recipe": {
+      "description": "Ashen Vow | advance right",
+      "initial_phase": "land",
+      "dx_per_frame": -0.09483550023529412,
+      "dz_per_frame": 0.09483550023529412,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [6, -19, 2],
+            "RightLeg": [-33, -2, -7],
+            "RightShin": [19, 0, 0],
+            "RightFoot": [4, -8, 2],
+            "LeftLeg": [11, 0, 6],
+            "LeftShin": [27, 0, 0],
+            "LeftFoot": [-7, -1, -2],
+            "LeftToeBase": [-36, 0, 0],
+            "Spine1": [4, 10, 1],
+            "Spine2": [3, 8, 2],
+            "Chest": [-1, 11, 0],
+            "Head": [-8, -10, -5],
+            "RightArm": [19, 0, 3],
+            "RightForeArm": [-49, 0, 0],
+            "LeftArm": [-21, 0, -1],
+            "LeftForeArm": [-40, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": -1.612203504,
+          "stride_z": 1.612203504,
+          "tokens": [6]
+        }
+      ]
+    }
+  },
+  "Stride_R": {
+    "take": "StrafeR",
+    "recipe": {
+      "description": "Ashen Vow | flank right",
+      "initial_phase": "land",
+      "dx_per_frame": -0.1188235294117647,
+      "dz_per_frame": 0,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [3, -16, 4],
+            "RightLeg": [-9, -10, -26],
+            "RightShin": [19, 0, 0],
+            "RightFoot": [-15, 4, -4],
+            "LeftLeg": [-2, 15, 18],
+            "LeftShin": [30, 0, 0],
+            "LeftFoot": [-5, 2, -3],
+            "LeftToeBase": [-23, 0, 0],
+            "Spine1": [3, 7, 0],
+            "Spine2": [4, 4, 2],
+            "Chest": [-2, 7, 0],
+            "Head": [-5, -1, -6],
+            "RightArm": [10, 0, 14],
+            "RightForeArm": [-43, 0, 0],
+            "LeftArm": [-17, 0, -9],
+            "LeftForeArm": [-59, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": -2.02,
+          "stride_z": 0,
+          "tokens": [6]
+        }
+      ]
+    }
+  },
+  "Stride_BR": {
+    "take": "EvadeR",
+    "recipe": {
+      "description": "Ashen Vow | cutback right",
+      "initial_phase": "land",
+      "dx_per_frame": -0.08526876117647059,
+      "dz_per_frame": -0.08526876117647059,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [-3, 15, 4],
+            "RightLeg": [-2, -2, -16],
+            "RightShin": [24, 0, 0],
+            "RightFoot": [-8, -20, -1],
+            "RightToeBase": [-12, 0, 0],
+            "LeftLeg": [-30, -2, 18],
+            "LeftShin": [33, 0, 0],
+            "LeftFoot": [-3, 4, 1],
+            "Spine1": [4, -7, 0],
+            "Spine2": [4, -4, 0],
+            "Chest": [1, -6, 0],
+            "Head": [-6, 3, -4],
+            "RightArm": [-27, 0, 1],
+            "RightForeArm": [-48, 0, 0],
+            "LeftArm": [10, 0, -1],
+            "LeftForeArm": [-53, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": -1.44956894,
+          "stride_z": -1.44956894,
+          "tokens": [6]
+        }
+      ]
+    }
+  },
+  "Stride_B": {
+    "take": "Retreat",
+    "recipe": {
+      "description": "Ashen Vow | backpedal, right leg lands",
+      "initial_phase": "retreat",
+      "dz_per_frame": -0.122,
+      "phases": {
+        "retreat": {
+          "hip_dx": 0,
+          "hip_dy": -0.105,
+          "joints": {
+            "Hips": [-3, -7, 3],
+            "RightLeg": [-2, 1, -1],
+            "RightShin": [27, 0, 0],
+            "RightFoot": [-8, -2, 0],
+            "RightToeBase": [-17, 0, 0],
+            "LeftLeg": [-43, 2, 2],
+            "LeftShin": [34, 0, 0],
+            "LeftFoot": [3, 2, 0],
+            "Spine1": [4, 3, -2],
+            "Spine2": [4, 2, -1],
+            "Chest": [1, 6, 0],
+            "Head": [-6, -4, 0],
+            "LeftArm": [18, 0, 0],
+            "LeftForeArm": [-49, 0, 0],
+            "RightArm": [-23, 0, 0],
+            "RightForeArm": [-48, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "retreat",
+          "stride_z": -2.06,
+          "tokens": [6]
+        }
+      ]
+    }
+  },
+  "Stride_BL": {
+    "take": "EvadeL",
+    "recipe": {
+      "description": "Ashen Vow | cutback left",
+      "initial_phase": "land",
+      "dx_per_frame": 0.08526876117647059,
+      "dz_per_frame": -0.08526876117647059,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [-3, -15, -4],
+            "LeftLeg": [-2, 2, 16],
+            "LeftShin": [24, 0, 0],
+            "LeftFoot": [-8, 20, 1],
+            "LeftToeBase": [-12, 0, 0],
+            "RightLeg": [-30, 2, -18],
+            "RightShin": [33, 0, 0],
+            "RightFoot": [-3, -4, -1],
+            "Spine1": [4, 7, 0],
+            "Spine2": [4, 4, 0],
+            "Chest": [1, 6, 0],
+            "Head": [-6, -3, 4],
+            "LeftArm": [-27, 0, -1],
+            "LeftForeArm": [-48, 0, 0],
+            "RightArm": [10, 0, 1],
+            "RightForeArm": [-53, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": 1.44956894,
+          "stride_z": -1.44956894,
+          "tokens": [6]
+        }
+      ]
+    }
+  },
+  "Stride_L": {
+    "take": "StrafeL",
+    "recipe": {
+      "description": "Ashen Vow | flank left",
+      "initial_phase": "land",
+      "dx_per_frame": 0.1188235294117647,
+      "dz_per_frame": 0,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [3, 16, -4],
+            "LeftLeg": [-9, 10, 26],
+            "LeftShin": [19, 0, 0],
+            "LeftFoot": [-15, -4, 4],
+            "RightLeg": [-2, -15, -18],
+            "RightShin": [30, 0, 0],
+            "RightFoot": [-5, -2, 3],
+            "RightToeBase": [-23, 0, 0],
+            "Spine1": [3, -7, 0],
+            "Spine2": [4, -4, -2],
+            "Chest": [-2, -7, 0],
+            "Head": [-5, 1, 6],
+            "LeftArm": [10, 0, -14],
+            "LeftForeArm": [-43, 0, 0],
+            "RightArm": [-17, 0, 9],
+            "RightForeArm": [-59, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": 2.02,
+          "stride_z": 0,
+          "tokens": [6]
+        }
+      ]
+    }
+  },
+  "Stride_FL": {
+    "take": "SweepL",
+    "recipe": {
+      "description": "Ashen Vow | advance left",
+      "initial_phase": "land",
+      "dx_per_frame": 0.09483550023529412,
+      "dz_per_frame": 0.09483550023529412,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [6, 19, -2],
+            "LeftLeg": [-33, 2, 7],
+            "LeftShin": [19, 0, 0],
+            "LeftFoot": [4, 8, -2],
+            "RightLeg": [11, 0, -6],
+            "RightShin": [27, 0, 0],
+            "RightFoot": [-7, 1, 2],
+            "RightToeBase": [-36, 0, 0],
+            "Spine1": [4, -10, -1],
+            "Spine2": [3, -8, -2],
+            "Chest": [-1, -11, 0],
+            "Head": [-8, 10, 5],
+            "LeftArm": [19, 0, -3],
+            "LeftForeArm": [-49, 0, 0],
+            "RightArm": [-21, 0, 1],
+            "RightForeArm": [-40, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": 1.612203504,
+          "stride_z": 1.612203504,
+          "tokens": [6]
+        }
+      ]
+    }
+  },
+  "Pace_F": {
+    "take": "Pace",
+    "recipe": {
+      "description": "Ashen Vow | walk run left",
+      "initial_phase": "land",
+      "dx_per_frame": 0,
+      "dz_per_frame": 0.04655172413793104,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [5, 5, -1],
+            "LeftLeg": [-29, 0, 1],
+            "LeftShin": [17, 0, 0],
+            "LeftFoot": [3, 1, 0],
+            "RightLeg": [8, 0, -1],
+            "RightShin": [29, 0, 0],
+            "RightFoot": [-1, -3, 0],
+            "RightToeBase": [-21, 0, 0],
+            "Spine1": [2, -3, 0],
+            "Spine2": [1, -4, 1],
+            "Chest": [-1, -4, 0],
+            "Head": [-6, 7, 0],
+            "LeftArm": [13, 0, -1],
+            "LeftForeArm": [-40, 0, 0],
+            "RightArm": [-14, 0, 2],
+            "RightForeArm": [-33, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": 0,
+          "stride_z": 1.35,
+          "tokens": [9]
+        }
+      ]
+    }
+  },
+  "Pace_FR": {
+    "take": "StepR",
+    "recipe": {
+      "description": "Ashen Vow | walk advance right",
+      "initial_phase": "land",
+      "dx_per_frame": -0.03072257131034483,
+      "dz_per_frame": 0.03072257131034483,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [5, -14, 2],
+            "RightLeg": [-21, -1, -5],
+            "RightShin": [12, 0, 0],
+            "RightFoot": [2, -4, 1],
+            "LeftLeg": [7, 0, 4],
+            "LeftShin": [17, 0, 0],
+            "LeftFoot": [-4, -1, -1],
+            "LeftToeBase": [-21, 0, 0],
+            "Spine1": [2, 6, 1],
+            "Spine2": [2, 5, 1],
+            "Chest": [-1, 7, 0],
+            "Head": [-5, -6, -3],
+            "RightArm": [11, 0, 2],
+            "RightForeArm": [-36, 0, 0],
+            "LeftArm": [-12, 0, -1],
+            "LeftForeArm": [-30, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": -0.8909545680000001,
+          "stride_z": 0.8909545680000001,
+          "tokens": [9]
+        }
+      ]
+    }
+  },
+  "Pace_R": {
+    "take": "GlideR",
+    "recipe": {
+      "description": "Ashen Vow | walk flank right",
+      "initial_phase": "land",
+      "dx_per_frame": -0.03793103448275863,
+      "dz_per_frame": 0,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [2, -12, 3],
+            "RightLeg": [-6, -6, -17],
+            "RightShin": [12, 0, 0],
+            "RightFoot": [-8, 2, -2],
+            "LeftLeg": [-1, 10, 12],
+            "LeftShin": [19, 0, 0],
+            "LeftFoot": [-3, 1, -2],
+            "LeftToeBase": [-13, 0, 0],
+            "Spine1": [2, 4, 0],
+            "Spine2": [2, 2, 1],
+            "Chest": [-1, 4, 0],
+            "Head": [-3, -1, -4],
+            "RightArm": [6, 0, 8],
+            "RightForeArm": [-32, 0, 0],
+            "LeftArm": [-10, 0, -5],
+            "LeftForeArm": [-44, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": -1.1,
+          "stride_z": 0,
+          "tokens": [9]
+        }
+      ]
+    }
+  },
+  "Pace_BR": {
+    "take": "YieldR",
+    "recipe": {
+      "description": "Ashen Vow | walk cutback right",
+      "initial_phase": "land",
+      "dx_per_frame": -0.027308952275862074,
+      "dz_per_frame": -0.027308952275862074,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [-2, 11, 3],
+            "RightLeg": [-1, -1, -10],
+            "RightShin": [15, 0, 0],
+            "RightFoot": [-4, -11, -1],
+            "RightToeBase": [-7, 0, 0],
+            "LeftLeg": [-19, -1, 12],
+            "LeftShin": [21, 0, 0],
+            "LeftFoot": [-2, 2, 1],
+            "Spine1": [2, -4, 0],
+            "Spine2": [2, -2, 0],
+            "Chest": [1, -4, 0],
+            "Head": [-4, 2, -2],
+            "RightArm": [-16, 0, 1],
+            "RightForeArm": [-36, 0, 0],
+            "LeftArm": [6, 0, -1],
+            "LeftForeArm": [-39, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": -0.7919596160000001,
+          "stride_z": -0.7919596160000001,
+          "tokens": [9]
+        }
+      ]
+    }
+  },
+  "Pace_B": {
+    "take": "Withdraw",
+    "recipe": {
+      "description": "Ashen Vow | walk back left",
+      "initial_phase": "land",
+      "dx_per_frame": 0,
+      "dz_per_frame": -0.04155172413793104,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [-2, -5, 2],
+            "RightLeg": [-1, 1, -1],
+            "RightShin": [17, 0, 0],
+            "RightFoot": [-4, -1, 0],
+            "RightToeBase": [-10, 0, 0],
+            "LeftLeg": [-28, 1, 1],
+            "LeftShin": [21, 0, 0],
+            "LeftFoot": [2, 1, 0],
+            "Spine1": [2, 2, -1],
+            "Spine2": [2, 1, -1],
+            "Chest": [1, 4, 0],
+            "Head": [-4, -2, 0],
+            "LeftArm": [10, 0, 0],
+            "LeftForeArm": [-36, 0, 0],
+            "RightArm": [-13, 0, 0],
+            "RightForeArm": [-36, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": 0,
+          "stride_z": -1.205,
+          "tokens": [9]
+        }
+      ]
+    }
+  },
+  "Pace_BL": {
+    "take": "YieldL",
+    "recipe": {
+      "description": "Ashen Vow | walk cutback left",
+      "initial_phase": "land",
+      "dx_per_frame": 0.027308952275862074,
+      "dz_per_frame": -0.027308952275862074,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [-2, -11, -3],
+            "LeftLeg": [-1, 1, 10],
+            "LeftShin": [15, 0, 0],
+            "LeftFoot": [-4, 11, 1],
+            "LeftToeBase": [-7, 0, 0],
+            "RightLeg": [-19, 1, -12],
+            "RightShin": [21, 0, 0],
+            "RightFoot": [-2, -2, -1],
+            "Spine1": [2, 4, 0],
+            "Spine2": [2, 2, 0],
+            "Chest": [1, 4, 0],
+            "Head": [-4, -2, 2],
+            "LeftArm": [-16, 0, -1],
+            "LeftForeArm": [-36, 0, 0],
+            "RightArm": [6, 0, 1],
+            "RightForeArm": [-39, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": 0.7919596160000001,
+          "stride_z": -0.7919596160000001,
+          "tokens": [9]
+        }
+      ]
+    }
+  },
+  "Pace_L": {
+    "take": "GlideL",
+    "recipe": {
+      "description": "Ashen Vow | walk flank left",
+      "initial_phase": "land",
+      "dx_per_frame": 0.03793103448275863,
+      "dz_per_frame": 0,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [2, 12, -3],
+            "LeftLeg": [-6, 7, 17],
+            "LeftShin": [12, 0, 0],
+            "LeftFoot": [-8, -2, 2],
+            "RightLeg": [-1, -10, -12],
+            "RightShin": [19, 0, 0],
+            "RightFoot": [-3, -1, 2],
+            "RightToeBase": [-13, 0, 0],
+            "Spine1": [2, -4, 0],
+            "Spine2": [2, -2, -1],
+            "Chest": [-1, -4, 0],
+            "Head": [-3, 1, 4],
+            "LeftArm": [6, 0, -8],
+            "LeftForeArm": [-32, 0, 0],
+            "RightArm": [-10, 0, 5],
+            "RightForeArm": [-44, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": 1.1,
+          "stride_z": 0,
+          "tokens": [9]
+        }
+      ]
+    }
+  },
+  "Pace_FL": {
+    "take": "StepL",
+    "recipe": {
+      "description": "Ashen Vow | walk advance left",
+      "initial_phase": "land",
+      "dx_per_frame": 0.03072257131034483,
+      "dz_per_frame": 0.03072257131034483,
+      "phases": {
+        "land": {
+          "hip_dx": 0,
+          "hip_dy": -0.085,
+          "joints": {
+            "Hips": [5, 14, -1],
+            "LeftLeg": [-21, 1, 5],
+            "LeftShin": [12, 0, 0],
+            "LeftFoot": [2, 4, -1],
+            "RightLeg": [7, 0, -4],
+            "RightShin": [17, 0, 0],
+            "RightFoot": [-4, 1, 1],
+            "RightToeBase": [-21, 0, 0],
+            "Spine1": [2, -6, -1],
+            "Spine2": [2, -5, -1],
+            "Chest": [-1, -7, 0],
+            "Head": [-5, 6, 3],
+            "LeftArm": [11, 0, -2],
+            "LeftForeArm": [-36, 0, 0],
+            "RightArm": [-12, 0, 1],
+            "RightForeArm": [-30, 0, 0]
+          }
+        }
+      },
+      "cycle": [
+        {
+          "phase": "land",
+          "stride_x": 0.8909545680000001,
+          "stride_z": 0.8909545680000001,
+          "tokens": [9]
+        }
+      ]
+    }
+  }
+}

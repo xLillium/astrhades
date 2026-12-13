@@ -8,7 +8,7 @@ if(MSVC AND CMAKE_CXX_CL_SHOWINCLUDES_PREFIX MATCHES "^Remarque.*inclusion du fi
 endif()
 
 enable_testing()
-add_executable(CombatTests tests/combat_tests.cpp src/combat.cpp src/motion.cpp src/journey.cpp src/descent.cpp src/powers.cpp src/opponents.cpp src/rituals.cpp src/archive.cpp)
+add_executable(CombatTests tests/combat_tests.cpp src/locomotion.cpp src/combat.cpp src/motion.cpp src/journey.cpp src/descent.cpp src/powers.cpp src/opponents.cpp src/rituals.cpp src/archive.cpp)
 target_compile_features(CombatTests PRIVATE cxx_std_17)
 if(MSVC)
     target_compile_options(CombatTests PRIVATE /utf-8 /EHsc)

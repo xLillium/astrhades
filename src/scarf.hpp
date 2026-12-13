@@ -13,12 +13,12 @@ class Scarf {
     };
     Strand cloth[2]{};
     Id item{};
-    P previous{};
+    P previous{},slipstream{};
     float last=-1;
 public:
     void build();
     Id object()const{return item;}
     void turn(float radians);
-    void draw(Frame collar,V wind,float run,float dash,float clock,bool display);
+    void draw(Frame collar,V wind,float dash,float clock,bool display);
 };
 }

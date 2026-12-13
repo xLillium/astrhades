@@ -1,0 +1,217 @@
+#include "locomotion.hpp"
+
+namespace vow::steps {
+Stride plan(V local,float speed,float run){
+    const float lateral=std::abs(local.x),side=sq(local.x);
+    const float forward=std::max(0.f,local.z),back=std::max(0.f,-local.z);
+    const float span=reach(speed)*length(run,local)/actorSize;
+    const float duty=mix(.515f-.016f*side,.226f+.033f*sq(back),run)-.044f*std::sin(pi*run)
+                     -.021f*sq(forward)*smooth((run-.025f)/.39f)*(1-run);
+    const float stagger=local.x*side*(.161f+.05f*local.z-.316f*smooth((back-.22f)/.44f));
+    // At walking speed there can be two planted feet. Plan enough width
+    // for the gather *before* contact, including the rear three-quarter arc.
+    const float gap=std::abs(2*stagger+.5f*span*local.z*(local.x>0?1:-1));
+    float gather=smooth((duty-.347f)/.124f)*(1-smooth((gap-.214f)/.117f));
+    float width=.133f+.095f*side*side;
+    width=mix(width,std::max(width,.084f+.25f*span*lateral),gather);
+    return {span,duty,{width,-stagger}};
+}
+
+float entryPhase(V local,float speed,float run,bool left){
+    // Find the closest position on the supporting foot's straight path.
+    // The first step can be short when moving across the resting stance.
+    const auto stride=plan(local,speed,run);
+    const V rest=left?V{-.233f,.245f}:V{.274f,-.176f};
+    const V along=rest-stride.lane*(left?-1.f:1.f)+V{0,.014f};
+    return std::clamp(.5f*stride.duty-dot(along,local)/stride.span,0.f,stride.duty*.61f);
+}
+
+void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display){
+    if(reset){
+        *this=Mixer{};
+        facing=pivot[0]=pivot[1]=heading;
+    }else if(dt<=0&&!display)return;
+    const V local=h.groundSpeed.rot(-heading);
+    const float rate=local.len();
+    const float change=wrapAngle(heading-facing);
+    facing=heading;
+    lag=display?0:std::clamp((lag-change)*std::exp(-14*dt),-.81f,.81f);
+    turn=mix(turn,dt>0?std::clamp(change/dt,-12.f,12.f):0.f,approach(14,dt));
+    // Filter the contributions, not the angle. A 180 degree reversal passes
+    // through both poses without choosing an arbitrary side to spin through.
+    if(rate>.08f||reset){
+        const V v=local.unit({0,1});
+        const auto b=neighbors(v);
+        const float a=reset||move<.01f?1.f:approach(23,dt);
+        for(int i=0;i<8;i++){
+            const float amount=i==b.from?1-b.fraction:i==b.to?b.fraction:0.f;
+            weight[i]=mix(weight[i],amount,a);
+        }
+        travel=mix(travel.rot(-change),v,a);
+    }
+    const float before=speed;
+    speed=mix(speed,rate,approach(rate>speed?25.f:17.f,dt));
+    brake=mix(brake,travel*((speed-before)/std::max(.001f,dt)),approach(12,dt));
+    run=runBlend(speed);
+    move=mix(move,smooth(rate/.239f),approach(rate>speed?26.f:15.f,dt));
+    if(move<.001f)move=0;
+    cycle=h.gaitCycle();
+
+    if(!dashing&&h.act==Act::Dash)for(auto& foot:feet)foot.takeoff=foot.local;
+    dashing=h.act==Act::Dash;
+    const bool active=rate>.149f||(travelling&&speed>.827f);
+    elapsed+=dt;
+    if(reset||display||h.act!=Act::Free||elapsed>.265f)transition=Transition::Steady;
+    if(!reset&&!display&&h.act==Act::Free&&active!=travelling){
+        transition=active?Transition::Launch:Transition::Brake;
+        elapsed=dt;
+        for(auto& foot:feet){
+            foot.from=foot.last;
+            foot.planted=false;
+        }
+        first=active?int(cycle>=.5f):int(feet[1].from.lift>feet[0].from.lift);
+    }
+    travelling=active;
+    if(display||move>.08f||h.act!=Act::Free||transition!=Transition::Steady){
+        stepping=-1;replant=0;
+        for(int k=0;k<2;k++){pivot[k]=heading;rise[k]=0;}
+        return;
+    }
+    const float lower=heading+lag;
+    if(stepping<0){
+        float r=wrapAngle(lower-pivot[0]),l=wrapAngle(lower-pivot[1]);
+        if(std::max(std::abs(r),std::abs(l))>.239f){
+            stepping=std::abs(std::abs(r)-std::abs(l))<.035f?(r>0?0:1):
+                     std::abs(r)>std::abs(l)?0:1;
+            replant=0;
+        }
+    }
+    if(stepping>=0){
+        const int lead=stepping;
+        replant=sat(replant+dt*(6.4f+std::abs(turn)*.48f));
+        pivot[lead]+=wrapAngle(lower-pivot[lead])*smooth(replant);
+        // Keep the trailing knee inside its range on a mouse flick.
+        float error=wrapAngle(lower-pivot[1-lead]);
+        pivot[1-lead]+=error-std::clamp(error,-.69f,.69f);
+        rise[lead]=.083f*std::sin(pi*replant);
+        if(replant>=1){stepping=-1;rise[lead]=0;}
+    }
+}
+
+Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float tilt,
+                   float warp,float size,bool lock){
+    const float s=k?-1.f:1.f;
+    float pivotYaw=wrapAngle(pivot[k]-facing);
+    guard.at=guard.at.rot(pivotYaw);
+    guard.yaw+=pivotYaw;guard.knee+=pivotYaw;
+    guard.lift+=rise[k];
+    auto& foot=feet[k];
+    auto finish=[&](Goal g){
+        foot.local=foot.last=g;
+        foot.last.at=h.pos+(g.at*size).rot(facing);
+        foot.last.yaw+=facing;
+        foot.last.knee+=facing;
+        return g;
+    };
+    auto transfer=[&](Goal dest,float u,float rise){
+        const auto& from=foot.from;
+        const V at=(from.at-h.pos).rot(-facing)/size;
+        const float remain=1-smooth(u);
+        const float arc=rise*std::sin(pi*sat(u))*smooth((at-dest.at).len()/.208f);
+        dest.at=mix(dest.at,at,remain);
+        dest.yaw+=wrapAngle(from.yaw-facing-dest.yaw)*remain;
+        dest.knee+=wrapAngle(from.knee-facing-dest.knee)*remain;
+        dest.tilt=mix(dest.tilt,from.tilt,remain);
+        dest.lift=mix(dest.lift,from.lift,remain)+arc;
+        return dest;
+    };
+    if(h.act==Act::Dash){
+        // The small airborne interval is keyed to the same clock as the
+        // burst of movement. Unfold the leading leg before the landing.
+        foot.planted=false;
+        const float u=h.progress();
+        const float air=std::sin(pi*sat(u));
+        const float extension=smooth((u-.29f)/.51f);
+        const float push=smooth(u/.28f)*(1-smooth((u-.68f)/.32f));
+        const Goal flight=k?Goal{{-.158f,.127f+.178f*extension},.045f,.24f-.37f*extension,
+                                  .19f*air+.06f*(1-extension),-.115f}:
+                            Goal{{.165f,-.351f-.041f*air},.127f,.574f,.168f*air,.20f};
+        Goal leap{mix(guard.at,flight.at,push),mix(guard.yaw,flight.yaw,push),
+                  mix(guard.tilt,flight.tilt,push),flight.lift,mix(guard.knee,flight.knee,push)};
+        if(u<.36f){
+            const auto& a=foot.takeoff;
+            const float w=smooth(u/.36f);
+            leap={mix(a.at,leap.at,w),mix(a.yaw,leap.yaw,w),mix(a.tilt,leap.tilt,w),
+                  mix(a.lift,leap.lift,w),mix(a.knee,leap.knee,w)};
+        }
+        return finish(leap);
+    }
+    if(transition==Transition::Brake){
+        const float u=(elapsed-(first==k?0.f:.093f))/.158f;
+        return finish(transfer(guard,u,first==k?.037f:.082f));
+    }
+    if(move==0){foot.planted=false;return finish(guard);}
+
+    const float t=frac(cycle-.5f*k);
+    const float lateral=std::abs(travel.x);
+    const float forward=std::max(0.f,travel.z),back=std::max(0.f,-travel.z);
+    const float side=sq(lateral);
+    const float amount=reach(speed);
+    const auto stride=plan(travel,speed,run);
+    const float span=stride.span,duty=stride.duty;
+    const float swing=sat((t-duty)/(1-duty));
+    const float air=std::sin(pi*swing);
+
+    // Zero horizontal ground velocity through load and release. Recover
+    // the recorded arc as the foot rises, and sweep back into the next plant.
+    const float cross=sat((swing-.023f)/.954f);
+    const float recover=smooth(cross)+.81f*sq(cross*(1-cross))*(1-2*cross);
+    const float advance=span*(.5f*duty-t+recover);
+    V predicted=stride.lane*s+travel*advance-V{0,.014f};
+    predicted=mix(predicted,sample,.34f*air*air*amount);
+    // Gather under the hips on a side step. The airborne leg stays in its
+    // own lane as it passes the supporting knee.
+    predicted.x+=s*air*smooth(air/.45f)*side*std::clamp(.146f-s*predicted.x,-.126f,.214f);
+    const float knee=travel.x*(.288f+.579f*travel.z-.274f*back)+s*(.153f+.27f*lateral);
+    const float yaw=travel.x*(.324f+.477f*travel.z-.243f*back)+s*.134f*lateral;
+    const float up=std::max(0.f,air*(1+(forward-back)*(.5f-swing)*1.13f));
+    const float high=mix(.077f+.025f*forward,.152f+.175f*forward,run);
+    const float lift=amount*(up*high*.74f+air*std::clamp(height,0.f,.44f)*.26f)*(1+.69f*sq(1-air));
+    const float land=(.21f*back+.065f*lateral-.125f*forward)*(1-smooth(t/(duty*.47f)));
+    const float push=(.072f+.269f*forward-.158f*back)*smooth((t-duty*.57f)/(.43f*duty));
+    const float pitch=amount*mix(land+push,(.21f*back+.065f*lateral-.125f*forward),smooth(swing))+
+                      air*(.44f*forward*(1-swing)+.18f*back*swing+.31f*tilt);
+
+    Goal result{mix(guard.at,predicted,move),mix(guard.yaw,yaw,move),
+                mix(guard.tilt,pitch,move),mix(guard.lift,lift,move),mix(guard.knee,knee,move)};
+    // A boot is pinned in chamber coordinates, independent of aim and of the
+    // local space of either clip. Release gradually on a redirect or lunge.
+    const bool launch=transition==Transition::Launch;
+    const float grip=lock?warp*(launch?1.f:smooth((move-.22f)/.58f)):0.f;
+    if(grip<=0||swing>=.57f)foot.planted=false;
+    else if(!foot.planted&&t<duty&&(launch||move>.78f)){
+        const bool start=launch&&first==k&&elapsed<.106f;
+        foot.ground=start?foot.from.at:h.pos+(result.at*size).rot(facing);
+        foot.yaw=start?foot.from.yaw:facing+result.yaw;
+        foot.planted=true;
+        foot.released=false;
+    }
+    if(foot.planted){
+        if(t>=duty)foot.released=true;
+        if(!foot.released){
+            const V at=(foot.ground-h.pos).rot(-facing)/size;
+            const float error=(at-result.at).len();
+            const float w=1-smooth((error-.30f)/.415f);
+            foot.offset=(at-result.at)*w;
+            foot.twist=wrapAngle(foot.yaw-facing-result.yaw)*w;
+        }
+        // Carry only the correction into the swing. Continuing to pull at
+        // the old world anchor would store motion and then snap the toe free.
+        const float pin=grip*(1-smooth(swing/.57f));
+        result.at+=foot.offset*pin;
+        result.yaw+=foot.twist*pin;
+    }
+    if(launch&&k!=first&&elapsed<.109f)result=transfer(result,elapsed/.109f,.063f);
+    return finish(result);
+}
+}

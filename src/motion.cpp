@@ -149,15 +149,27 @@ Stance stroke(Arm arm,int combo,float p,Stance ready){
 }
 }
 
-Pose sample(const Hero& h,Arm weapon,float moving,float run,float cycle,float breath,float loss){
+Pose sample(const Hero& h,Arm weapon,float moving,float run,float cycle,float breath,float loss,V direction){
     const bool spear=weapon==Arm::Meridian,paired=weapon==Arm::Talons;
     Stance guard=spear?staff:paired?talons:sword;
-    const float step=std::sin(cycle*tau);
+    // The opposite shoulder follows the stepping foot. A retreat keeps
+    // the arms close to guard, with a shorter diagonal counter-swing.
+    const float beat=cycle*tau;
+    const float lead=smooth((direction.z+.85f)/1.85f);
+    const float stride=std::cos(beat+.31f)*direction.z;
+    const float cross=.56f*std::sin(beat-.09f)*direction.x;
+    const float step=(stride+cross)*(.54f+.46f*lead);
+    const float weight=std::cos(beat*2-.42f);
     Stance jog;
     if(spear)jog={27,{-43,26,-23,64,33,-21,-10},{6,27,6,83,-81,-10,-2}};
     else if(paired)jog=talonRun;
     else jog={12,carry,{-2,27,15,69,2,-5,2}};
-    jog.turn+=step*(paired?4:7);
+    jog=mix(guard,jog,.16f+.84f*lead);
+    jog.turn+=step*(paired?4:7)-direction.x*(spear?3:6);
+    jog.right.bank+=std::max(0.f,direction.x)*5;
+    jog.left.bank-=std::min(0.f,direction.x)*7;
+    jog.right.bend+=weight*(spear?1.f:2.f);
+    jog.left.bend+=weight*(spear?1.f:2.f);
     jog.right.lift-=step*(spear?3:paired?9:6);
     jog.left.lift+=step*(spear?3:paired?7:18);
     if(paired){
@@ -219,7 +231,7 @@ float Facing::advance(const Hero& h,float dt,bool reset){
 }
 
 Pose Playback::advance(const Hero& h,Arm weapon,float moving,float run,float cycle,float breath,
-                       float loss,float dt,bool reset){
+                       float loss,float dt,bool reset,V direction){
     // Keep a cancelled stroke's pose, not its animation clock. Fade only the
     // angular difference from the start of the new action. Its contact point
     // still arrives on the simulation tick even with an attack-speed gift.
@@ -232,7 +244,7 @@ Pose Playback::advance(const Hero& h,Arm weapon,float moving,float run,float cyc
         skipReturn=weapon==Arm::Talons&&h.act==Act::Free&&(act==Act::Dash||act==Act::Cast);
         Hero first=h;first.time=0;
         if(skipReturn)first.comboTime=0;
-        const auto start=sample(first,weapon,moving,run,cycle,breath,loss);
+        const auto start=sample(first,weapon,moving,run,cycle,breath,loss,direction);
         offset.stance=value.stance-start.stance;
         offset.stance.turn=wrapAngle(offset.stance.turn*rad)/rad;
         previous=value.stance;
@@ -244,7 +256,7 @@ Pose Playback::advance(const Hero& h,Arm weapon,float moving,float run,float cyc
     arm=weapon;act=h.act;combo=h.combo;
     Hero current=h;
     if(skipReturn)current.comboTime=0;
-    value=sample(current,weapon,moving,run,cycle,breath,loss);
+    value=sample(current,weapon,moving,run,cycle,breath,loss,direction);
     if(elapsed<interval){
         const float amount=1-smooth(elapsed/interval);
         if(weapon==Arm::Talons&&h.act!=Act::Free){

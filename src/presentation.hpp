@@ -1,6 +1,7 @@
 #pragma once
 #include <WickedEngine.h>
 #include <string>
+#include <fstream>
 #include "temple.hpp"
 #include "actors.hpp"
 #include "armory_view.hpp"
@@ -34,6 +35,13 @@ struct Presentation final : wi::RenderPath3D {
     int checkpointID=-1,savedUrns=-1,lastRoom=0;
     qa::Pilot pilot;
     bool roster=false,inspectHero=false,heroReel=false,talonReel=false,poses=false;
+    bool footwork=false,sideView=false,walkStudy=false;
+    std::ofstream footLog;
+    Footprint previousBoot[2]{};
+    int groundPairs=0;
+    float bootDrift=0;
+    void studyMovement();
+    void measureMovement();
     float clock=0;
     bool test=false, windowless=false, done=false, failed=false, hideCursor=false;
     int frames=140, frame=0;

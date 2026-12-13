@@ -44,6 +44,16 @@ static void armsInMotion(){
             ++samples;
             return std::array<Frame,2>{a,b};
         };
+        // The combat carry varies with direction even as the legs share a
+        // phase. Check continuous blends, including directly over the back.
+        for(int slice=0;slice<32;slice++)for(float speed:{.41f,1.96f,4.2f,6.75f}){
+            const V travel=dir(slice*tau/32);
+            const float run=runBlend(speed);
+            for(int i=0;i<36;i++){
+                const float t=i/36.f;
+                validate(sample({},weapon,steps::reach(speed),run,t,std::sin(t*tau),0,travel));
+            }
+        }
         auto neutral=sample({},weapon,0,0,0,0,0);
         auto [guard,second]=validate(neutral);
         if(weapon==Arm::Dawnfire)CHECK(guard.z.x<-.5f&&guard.z.y>.38f&&guard.z.z>.36f);

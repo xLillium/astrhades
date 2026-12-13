@@ -1,6 +1,7 @@
 // Optional offline asset step. The game itself has no glTF importer dependency.
 #include <WickedEngine.h>
 #include "ModelImporter.h"
+#include "../src/steps.hpp"
 #include <cstdio>
 #include <filesystem>
 #include <memory>
@@ -12,7 +13,7 @@ using namespace wi::scene;
 
 bool valid(Scene& s){
     if(s.objects.GetCount()!=1||s.armatures.GetCount()!=1||s.humanoids.GetCount()!=1||
-       s.meshes.GetCount()!=1||s.materials.GetCount()!=1||s.animations.GetCount()!=5)return false;
+       s.meshes.GetCount()!=1||s.materials.GetCount()!=1||s.animations.GetCount()!=21)return false;
     auto& mesh=s.meshes[0];
     if(!mesh.IsSkinned()||mesh.vertex_positions.empty()||mesh.vertex_positions.size()!=mesh.vertex_tangents.size()||
        s.armatures[0].boneCollection.size()!=66||!s.Entity_FindByName("mixamorig:Head"))return false;
@@ -21,7 +22,11 @@ bool valid(Scene& s){
         auto* clip=s.animations.GetComponent(s.Entity_FindByName(label));
         if(!clip||clip->channels.size()!=192||clip->end<=0)return false;
     }
-    std::printf("%zu triangles, %zu vertices, 66 joints, 5 animation takes\n",
+    for(auto& ring:vow::steps::takes)for(auto label:ring){
+        auto* clip=s.animations.GetComponent(s.Entity_FindByName(label));
+        if(!clip||clip->channels.size()!=53||clip->end<=0)return false;
+    }
+    std::printf("%zu triangles, %zu vertices, 66 joints, 21 animation takes\n",
                 mesh.indices.size()/3,mesh.vertex_positions.size());
     return true;
 }

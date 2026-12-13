@@ -115,10 +115,26 @@ void Battle::act(const Input& in,float dt){
     if(h.act==Act::Dash)h.velocity={};
     const V before=h.pos;
     h.pos=room.resolve(h.pos+displacement+(h.velocity+h.knock)*dt,heroRadius,h.act==Act::Dash);
-    float oldWalk=h.walk;
-    float travel=std::clamp(dot(h.pos-before,h.velocity.unit()),0.f,h.velocity.len()*dt);
-    h.walk+=strideAngle(travel,h.velocity.len());
-    if(int(h.walk/pi)!=int(oldWalk/pi))play(Cue::Foot,h.pos,h.facing);
+    // Separate actual walking from the lunge, dash and external impulses.
+    // Tangential motion survives contact with the rim, pushing into it does not.
+    const V delta=h.pos-before-displacement-h.knock*dt;
+    const float intended=h.velocity.len();
+    const float distance=dot(delta,h.velocity)>0?std::min(delta.len(),intended*dt):0;
+    h.groundSpeed=delta.unit()*(distance/dt);
+    if(distance<.00005f)h.stationary+=dt;
+    else{
+        const V local=delta.unit().rot(-h.facing.angle());
+        if(h.stationary>.16f){
+            // Begin on the boot already ahead in the staggered idle stance.
+            h.leftLead=dot(local,V{-.507f,.421f})>0;
+            const float launch=movement.len()*walkSpeed*speed;
+            h.walk=steps::entryPhase(local,launch,runBlend(launch),h.leftLead)*tau;
+        }
+        h.stationary=0;
+        const int support=int(h.walk/pi);
+        h.walk+=strideAngle(distance,distance/dt,local);
+        if(int(h.walk/pi)!=support)play(Cue::Foot,h.pos,h.groundSpeed.unit(),h.gaitCycle()>=.5f);
+    }
     if(h.act==Act::Dash)shatterUrns(h.pos,.86f);
     h.knock*=std::exp(-11*dt);
     if(h.act==Act::Swing && h.progress()>.116f && h.progress()<=.566f){

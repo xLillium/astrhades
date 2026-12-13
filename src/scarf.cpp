@@ -96,9 +96,19 @@ void Scarf::turn(float radians){
     for(auto& band:cloth)for(float& a:band.angle)a=wrapAngle(a+radians);
 }
 
-void Scarf::draw(Frame collar,V wind,float run,float dash,float clock,bool display){
+void Scarf::draw(Frame collar,V wind,float dash,float clock,bool display){
     float dt=clock-last;
     bool reset=last<0||dt<0||dt>.15f||(previous-collar.o).len2()>12;
+    if(reset||display)slipstream=lift(wind);
+    else if(dt>0){
+        const P trail=(previous-collar.o)/dt;
+        const float h=std::clamp(trail.y,-2.f,2.f);
+        // Let pressure linger after a brake. The collar's movement adds
+        // smaller waves from the shoulder roll, landing and recoil.
+        V drift=mix(wind,trail.flat(),.29f);
+        if(drift.len2()>100)drift=drift.unit()*10;
+        slipstream=mix(slipstream,lift(drift,h),approach(17,dt));
+    }
     previous=collar.o;last=clock;
     auto& o=*stage().objects.GetComponent(item);
     o.SetForeground(false);
@@ -106,8 +116,11 @@ void Scarf::draw(Frame collar,V wind,float run,float dash,float clock,bool displ
     o.rimHighlightFalloff=3.1f;
     place(item,move(collar.o));
     V back=-collar.z.flat().unit();
-    const float flow=display?1.f:std::max(run,dash);
-    const float bend=std::clamp(wrapAngle(wind.angle()-back.angle()),-1.94f,1.94f);
+    const float flow=display?1.f:std::max(dash,sat(slipstream.flat().len()/6.f));
+    V localWind=slipstream.flat().unit().rot(-back.angle());
+    const float reverse=display?0:smooth(-localWind.z);
+    const float bend=display?std::clamp(wrapAngle(wind.angle()-back.angle()),-1.94f,1.94f):
+                     std::atan2(localWind.x,std::max(.19f,localWind.z));
     for(int k=0;k<2;k++){
         auto& band=cloth[k];
         const float side=k?-1.f:1.f;
@@ -117,8 +130,12 @@ void Scarf::draw(Frame collar,V wind,float run,float dash,float clock,bool displ
         for(int i=0;i<nodes;i++){
             const float f=float(i)/links,phase=clock*(display?3.81f:5.74f)-6.4f*f+1.936f*k;
             const float sweep=smooth(f*3.73f+.12f);
-            float bearing=back.angle()+sweep*(bend*flow+side*.22f+.302f*std::sin(phase));
-            float drop=display?(-.15f-.36f*k):(-.623f+.575f*run+.209f*dash-.213f*k);
+            // A tailwind splits around the two shoulders. Crossing directly
+            // backwards can no longer flip both ribbons by a half turn.
+            float spread=side*(.22f+reverse*flow*(.83f+.48f*sweep));
+            float bearing=back.angle()+sweep*(bend*flow*(1-.66f*reverse)+spread+.302f*std::sin(phase));
+            float drop=display?(-.15f-.36f*k):(-.623f+.575f*flow+.209f*dash-.213f*k);
+            if(!display)drop+=.157f*slipstream.y-.21f*reverse*flow;
             drop+=.364f*std::sin(phase+.722f)+.131f*std::sin(phase*1.72f);
             float follow=reset?1.f:approach(54.f/(1+5*f),dt);
             float a=band.angle[i]+=wrapAngle(bearing-band.angle[i])*follow;
