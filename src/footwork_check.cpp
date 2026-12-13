@@ -250,6 +250,78 @@ static void comboScan(Presentation& game,std::ofstream& file){
     }
 }
 
+// Start and settle against real acceleration and collision resolution.
+// Track the heavier part of contact separately from a rolling heel/toe.
+static void startScan(Presentation& game){
+    auto& rig=game.actors.hero;
+    std::ofstream out("start-scan.csv");
+    game.check(out.good(),"write launch and braking matrix");
+    out<<"hz,speed,angle,frames,samples,drift,start,brake,air,gap,knees,toe,peakTime,accel,anchor,hips,hipRate\n";
+    for(int hz:{30,60,120})for(float speed:{.41f,.84f,1.23f,1.9575f,2.85f,4.2f,5.5f,6.75f})for(int i=0;i<32;i++){
+        Battle b;
+        b.practice(game.ui.profile().arm);
+        auto& h=b.hero;
+        const V front={0,-1};
+        const V d=front.rot(tau*i/32.f);
+        const int frames=hz*3/2;
+        const float dt=1.f/hz;
+        Footprint last[2]{};
+        int samples=0,air=0;
+        float drift=0,start=0,brake=0,gap=1,knees=1,toe=0,peakTime=0,accel=0,anchor=0,hips=0,hipRate=0;
+        P change[2]{};
+        for(int frame=0;frame<frames;++frame){
+            Input cmd;
+            cmd.aim=front;
+            float t=frame*dt;
+            const bool moving=frame>=hz/10&&frame<hz*9/10;
+            cmd.move=moving?d*(speed/6.75f):V{};
+            for(int n=0;n<120/hz;n++)b.advance(cmd);
+            const auto pose=rig.animate(h,b.arm,t,0,false);
+            Footprint feet[2]{};
+            float support=10;
+            for(int k=0;k<2;k++){
+                const auto& q=last[k];
+                auto& p=feet[k];
+                p=rig.footprint(pose.base,k);
+                const P delta=p.ankle-q.ankle;
+                if(frame>1)accel=std::max(accel,(delta-change[k]).len()*hz*hz);
+                change[k]=delta;
+                if(frame>0){
+                    const bool heel=p.heel.y+q.heel.y<p.ball.y+q.ball.y;
+                    float dist=(heel?p.heel-q.heel:p.ball-q.ball).flat().len();
+                    if(p.clearance<.015f&&q.clearance<.015f){
+                        support=std::min(support,dist);
+                        toe=std::max(toe,dist);
+                        if(p.clearance<.006f&&q.clearance<.006f){
+                            drift+=dist;
+                            ++samples;
+                            if(dist>std::max(start,brake))peakTime=t;
+                            auto& peak=moving?start:brake;
+                            peak=std::max(peak,dist);
+                        }
+                    }
+                    hips=std::max(hips,std::abs(p.hip.y-q.hip.y)*hz);
+                    hipRate=std::max(hipRate,(p.hip-q.hip).len()*hz);
+                }
+                last[k]=p;
+            }
+            if(support<10)anchor=std::max(anchor,support);
+            for(auto r:{feet[0].heel,feet[0].ball})for(auto l:{feet[1].heel,feet[1].ball})
+                gap=std::min(gap,(r-l).len());
+            knees=std::min(knees,(feet[0].knee-feet[1].knee).len());
+            if(std::min(feet[0].clearance,feet[1].clearance)>.015f)++air;
+        }
+        game.check(samples>frames/4&&drift*hz<.09f*samples,"start and stop tread stability");
+        game.check(gap>.195f&&knees>.30f,"separated boots and knees during gather");
+        game.check(start<.027f&&brake<.018f&&toe<.048f,"no snap on launch or braking");
+        game.check(hips<3.15f&&(speed>2.85f||air==0),"grounded walk and bounded hip rise");
+        game.check(last[0].clearance<.006f&&last[1].clearance<.006f,"return to a planted stance");
+        out<<hz<<','<<speed<<','<<i<<','<<frames<<','<<samples<<','<<drift*1000/std::max(1,samples)
+           <<','<<start*1000<<','<<brake*1000<<','<<air<<','<<gap<<','<<knees<<','<<toe*1000
+           <<','<<peakTime<<','<<accel<<','<<anchor*1000<<','<<hips<<','<<hipRate<<'\n';
+    }
+}
+
 // Use the normal combat integrator in an empty chamber. The dolly follows
 // position only, so the floor and both boots stay visible during a turn.
 void Presentation::studyMovement(){
@@ -265,6 +337,7 @@ void Presentation::studyMovement(){
             else if(comboStudy)comboScan(*this,result);
             else{
                 turnScan(*this);
+                startScan(*this);
                 result<<"rate,speed,slice,frames,ground,air,low,high,drift,peak,gap,extension,hipAcc,bootAcc,flex\n";
                 for(int rate:{30,60,120})for(float speed:{.41f,.84f,1.23f,1.96f,2.85f,4.2f,5.5f,6.75f})
                     for(int i=0;i<32;i++)audit(*this,result,rate,speed,i);

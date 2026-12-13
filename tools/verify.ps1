@@ -140,6 +140,9 @@ foreach ($case in @(
         $turns = Join-Path $bin 'pivot-scan.csv'
         if ((Get-Content -LiteralPath $turns).Count -ne 307) { throw 'Incomplete turn scan' }
         Copy-Item -LiteralPath $turns -Destination (Join-Path $target 'motion-pivots.csv')
+        $starts = Join-Path $bin 'start-scan.csv'
+        if ((Get-Content -LiteralPath $starts).Count -ne 769) { throw 'Incomplete acceleration scan' }
+        Copy-Item -LiteralPath $starts -Destination (Join-Path $target 'motion-starts.csv')
     }
     if ($case.Rows) {
         $scan = Join-Path $bin 'footwork-scan.csv'

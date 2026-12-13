@@ -7,7 +7,7 @@
 namespace vow {
 // Combat runs independently from rendering. Times are seconds, positions are metres in XZ.
 constexpr int waves=lastChamber;
-constexpr float tickRate=120, tick=1.f/tickRate;
+constexpr float tickRate=120, tick=1.f/tickRate, movementResponse=33.f;
 constexpr float dashTime=.16667f, dashRefill=1.08f, lanceRefill=2.85f;
 constexpr float heroRadius=.39f;
 constexpr int maxHealth=100;
@@ -63,7 +63,7 @@ struct Hero {
     float comboTime=0,walk=0,hit=0;
     V groundSpeed{},impact{};
     float stationary=1;
-    bool leftLead=false;
+    bool leftLead=false,braking=false;
     float gaitCycle()const{return frac(walk/tau+(leftLead?.5f:0.f));}
     int combo=0,serial=0;
     bool struck=false,evaded=false;

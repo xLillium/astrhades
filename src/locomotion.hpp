@@ -17,6 +17,7 @@ struct Contact {
     float twist=0;
     bool released=false;
     Goal last{},from{},local{},takeoff{};
+    P velocity{},carry{};
     Goal entry{};
     V contact{};
     float contactYaw=0;
@@ -34,7 +35,7 @@ struct Mixer {
     enum class Transition { Steady,Launch,Brake,Recoil };
     Transition transition=Transition::Steady;
     bool travelling=false,dashing=false;
-    float elapsed=0,lastHit=0,touchdown=1,compression=0;
+    float elapsed=0,lastHit=0,touchdown=1,compression=0,frameTime=0;
     int first=0;
     int attackSerial=-1,brace=1;
     Contact feet[2]{};

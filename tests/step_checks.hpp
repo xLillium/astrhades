@@ -18,6 +18,7 @@ static void directionalMovement(){
     for(int slice=0;slice<8;slice++){
         Battle b=exercise();
         const V v=dir(slice*pi/4);
+        const bool leftSupport=slice<=3;
         Input in;in.aim={0,1};in.move=v;
         int contacts=0;
         for(int i=0;i<96;i++){
@@ -26,7 +27,7 @@ static void directionalMovement(){
             b.advance(in);
             const auto& h=b.hero;
             CHECK(dot(h.facing,in.aim)>.999f);
-            CHECK(h.leftLead==(dot(v,V{-.507f,.421f})>0));
+            CHECK(h.leftLead==leftSupport&&!h.braking);
             const int current=int(h.walk/pi);
             bool heard=false;
             for(const auto& e:b.events)if(e.type==Cue::Foot){
@@ -46,13 +47,15 @@ static void directionalMovement(){
         step(b,11,in);
         CHECK(dot(b.hero.groundSpeed,v)<-5);
         CHECK(b.hero.walk>held&&b.hero.walk-held<pi);
-        in.move={};step(b,55,in);
+        in.move={};step(b,1,in);
+        CHECK(b.hero.braking&&b.hero.groundSpeed.len()>1);
+        step(b,54,in);
         CHECK(b.hero.groundSpeed.len()<.001f&&b.hero.stationary>.16f);
         in.move=-v;step(b,2,in);
         const float initial=entryPhase(-v,6.75f,1,b.hero.leftLead);
         const float change=b.hero.walk/tau-initial;
         CHECK(change>0&&change<.055f);
-        CHECK(b.hero.leftLead!=(dot(v,V{-.507f,.421f})>0));
+        CHECK(b.hero.leftLead!=leftSupport&&!b.hero.braking);
     }
     // The impact originates in world space. A player turning throughout
     // recovery must not also turn the source of the impulse.

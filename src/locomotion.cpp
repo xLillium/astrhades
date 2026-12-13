@@ -18,15 +18,19 @@ Stride plan(V local,float speed,float run){
 }
 
 float entryPhase(V local,float speed,float run,bool left){
-    // Find the closest position on the supporting foot's straight path.
-    // The first step can be short when moving across the resting stance.
+    // Choose a point in the contact window where a boot at rest can
+    // support the projected motion until toe-off. Solve for how far the
+    // hip can travel before it would pull that ankle out of reach.
     const auto stride=plan(local,speed,run);
-    const V rest=left?V{-.233f,.245f}:V{.274f,-.176f};
-    const V along=rest-stride.lane*(left?-1.f:1.f)+V{0,.014f};
-    return std::clamp(.5f*stride.duty-dot(along,local)/stride.span,0.f,stride.duty*.61f);
+    const V leg=ready(int(left)).at-V{left?-.117f:.117f,0};
+    const float along=dot(leg,local);
+    const float room=along+std::sqrt(std::max(.01f,sq(.391f)-leg.len2()+sq(along)));
+    const float phase=1-room/(stride.span*stride.duty);
+    return stride.duty*std::clamp(phase+.023f,.356f,.815f);
 }
 
 void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display){
+    frameTime=dt;
     if(reset){
         *this=Mixer{};
         facing=pivot[0]=pivot[1]=heading;
@@ -60,7 +64,8 @@ void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display
     speed=mix(speed,rate,approach(rate>speed?25.f:17.f,dt));
     brake=mix(brake,travel*((speed-before)/std::max(.001f,dt)),approach(12,dt));
     run=runBlend(speed);
-    move=mix(move,smooth(rate/.239f),approach(rate>speed?26.f:15.f,dt));
+    const bool stop=h.braking&&h.act==Act::Free;
+    move=mix(move,stop?0.f:smooth(rate/.239f),approach(!stop&&rate>speed?26.f:15.f,dt));
     if(move<.001f)move=0;
     cycle=h.gaitCycle();
 
@@ -83,7 +88,7 @@ void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display
     dashing=h.act==Act::Dash;
     touchdown=dashing?1.f:std::min(touchdown+dt,1.f);
     compression=smooth(touchdown/.043f)*(1-smooth((touchdown-.043f)/.117f));
-    const bool active=rate>.149f||(travelling&&speed>.827f);
+    const bool active=!stop&&(rate>.053f||(travelling&&speed>.827f));
     elapsed+=dt;
     if(reset||display||h.act!=Act::Free||elapsed>.265f)transition=Transition::Steady;
     if(!reset&&!display&&h.act==Act::Free&&active!=travelling){
@@ -91,6 +96,7 @@ void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display
         elapsed=dt;
         for(auto& foot:feet){
             foot.from=foot.last;
+            foot.carry=foot.velocity;
             foot.planted=false;
         }
         first=active?int(cycle>=.5f):int(feet[1].from.lift>feet[0].from.lift);
@@ -161,10 +167,13 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
     guard.lift+=rise[k];
     auto& foot=feet[k];
     auto finish=[&](Goal g){
+        const auto previous=foot.last;
         foot.local=foot.last=g;
         foot.last.at=h.pos+(g.at*size).rot(facing);
         foot.last.yaw+=facing;
         foot.last.knee+=facing;
+        if(frameTime>.0001f)
+            foot.velocity=lift((foot.last.at-previous.at)/size,g.lift-previous.lift)/frameTime;
         return g;
     };
     auto transfer=[&](Goal dest,float u,float rise){
@@ -230,10 +239,43 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
         return finish(goal);
     }
     if(transition==Transition::Brake){
-        const float u=(elapsed-(first==k?0.f:.093f))/.158f;
-        return finish(transfer(guard,u,first==k?.037f:.082f));
+        // The outstanding run velocity is still decaying. Preserve the
+        // loaded foot in the room while the freer boot lands, then gather.
+        const bool lead=first==k;
+        const float u=sat((elapsed-(lead?0.f:.124f))/(lead?.124f:.133f));
+        Goal g=transfer(guard,sat((u-.086f)/.828f),0);
+        const float distance=(foot.from.at-h.pos-(guard.at*size).rot(facing)).len();
+        float arc=(lead?.079f:.065f)*std::sin(pi*u)*smooth(distance/.114f);
+        if(lead){
+            // Carry momentum from swing into the catch. This cubic starts
+            // at the incoming velocity and reaches zero velocity on landing.
+            const float air=smooth((foot.from.lift-.018f)/.089f);
+            const float fade=sq(1-sat(elapsed/.104f));
+            const P offset=foot.carry*(air*elapsed*fade*std::min(1.f,12.f/std::max(.01f,foot.carry.len())));
+            g.at+=offset.flat().rot(-facing);
+            g.lift=std::max(0.f,g.lift+offset.y);
+            arc*=1-.88f*air*(1-smooth((u-.367f)/.46f));
+        }else{
+            // Both boots can be off the ground when the command ends.
+            // Land the lower one on its own side of the projected stop,
+            // leaving a lane for the other boot to pass. The residual
+            // distance is the geometric tail of the fixed velocity filter.
+            const float coast=tick/std::expm1(movementResponse*tick);
+            const V at=(foot.from.at-h.pos-h.groundSpeed*coast).rot(-facing)/size;
+            V safe=at;
+            safe.x=s*std::max(.052f,s*safe.x);
+            const V hip{s*.104f,0};
+            if((safe-hip).len2()>sq(.351f))safe=hip+(safe-hip).unit()*.351f;
+            const float catchUp=smooth(foot.from.lift/.025f)*smooth(elapsed/.052f);
+            g.at+=(safe-at)*(catchUp*(1-smooth(sat((u-.086f)/.828f))));
+            g.lift*=1-smooth(elapsed/.069f);
+            g.lift+=.029f*smooth(foot.from.lift/.025f)*smooth((safe-at).len()/.119f)*
+                    std::sin(pi*sat(elapsed/.061f));
+        }
+        g.lift+=arc;
+        return finish(g);
     }
-    if(move==0){foot.planted=false;return finish(guard);}
+    if(move==0||(!travelling&&move<.07f&&h.act==Act::Free)){foot.planted=false;return finish(guard);}
 
     const float t=frac(cycle-.5f*k);
     const float lateral=std::abs(travel.x);
@@ -270,6 +312,16 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
     // A boot is pinned in chamber coordinates, independent of aim and of the
     // local space of either clip. Release gradually on a redirect or lunge.
     const bool launch=transition==Transition::Launch;
+    if(launch&&k==first&&elapsed<.19f){
+        // A sprint can outrun the blended walking phase during acceleration.
+        // Roll off the starting foot before the leg reaches full extension.
+        V ankle=(foot.from.at-h.pos).rot(-facing)/size;
+        float stretch=(ankle-V{s*.111f,0}).len();
+        float free=smooth((h.groundSpeed.len()-2.86f)/1.07f)*smooth((stretch-.288f)/.169f);
+        float peel=free*(1-smooth(swing/.36f))*(1-smooth((elapsed-.123f)/.067f));
+        result.lift=std::max(result.lift,.079f*peel);
+        result.tilt=mix(result.tilt,.263f,peel);
+    }
     const float hold=h.act==Act::Swing?smooth((h.progress()-.306f)/.168f):warp;
     const float grip=lock?hold*(launch?1.f:smooth((move-.22f)/.58f)):0.f;
     if(grip<=0||swing>=.57f)foot.planted=false;
@@ -281,17 +333,19 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
         foot.released=false;
     }
     if(foot.planted){
-        if(t>=duty)foot.released=true;
+        // The procedural swing can start while the toe still carries
+        // weight, especially as an opening walk becomes a run.
+        if(t>=duty&&result.lift>.015f)foot.released=true;
         if(!foot.released){
             const V at=(foot.ground-h.pos).rot(-facing)/size;
             const float error=(at-result.at).len();
-            const float w=1-smooth((error-.30f)/.415f);
+            const float w=1-smooth((error-.33f)/.415f);
             foot.offset=(at-result.at)*w;
             foot.twist=wrapAngle(foot.yaw-facing-result.yaw)*w;
         }
         // Carry only the correction into the swing. Continuing to pull at
         // the old world anchor would store motion and then snap the toe free.
-        const float pin=grip*(1-smooth(swing/.57f));
+        const float pin=grip*(1-smooth((swing-.049f)/.521f));
         result.at+=foot.offset*pin;
         result.yaw+=foot.twist*pin;
     }

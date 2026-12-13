@@ -111,7 +111,7 @@ void Battle::act(const Input& in,float dt){
             trauma=std::max(trauma,.26f);
         }
     } else h.facing=h.seek;
-    h.velocity=mix(h.velocity,movement*(walkSpeed*speed),approach(33,dt));
+    h.velocity=mix(h.velocity,movement*(walkSpeed*speed),approach(movementResponse,dt));
     if(h.act==Act::Dash)h.velocity={};
     const V before=h.pos;
     h.pos=room.resolve(h.pos+displacement+(h.velocity+h.knock)*dt,heroRadius,h.act==Act::Dash);
@@ -121,12 +121,14 @@ void Battle::act(const Input& in,float dt){
     const float intended=h.velocity.len();
     const float distance=dot(delta,h.velocity)>0?std::min(delta.len(),intended*dt):0;
     h.groundSpeed=delta.unit()*(distance/dt);
+    h.braking=movement.len2()<.0001f||distance<.00005f;
     if(distance<.00005f)h.stationary+=dt;
     else{
         const V local=delta.unit().rot(-h.facing.angle());
         if(h.stationary>.16f){
-            // Begin on the boot already ahead in the staggered idle stance.
-            h.leftLead=dot(local,V{-.507f,.421f})>0;
+            // Free the outside boot on a lateral start. The slight forward
+            // stagger decides which leg carries the first stride near centre.
+            h.leftLead=dot(local,V{1,.644f})>0;
             const float launch=movement.len()*walkSpeed*speed;
             h.walk=steps::entryPhase(local,launch,runBlend(launch),h.leftLead)*tau;
         }
