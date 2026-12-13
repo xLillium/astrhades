@@ -2,6 +2,7 @@
 #include "combat.hpp"
 #include "fx.hpp"
 #include "particles.hpp"
+#include "fragments.hpp"
 
 namespace vow {
 struct Mote {
@@ -18,6 +19,7 @@ struct Pulse {
 struct Effects {
     Dice dice,footDust{0x9acf98f1u};
     ImpactParticles particles;
+    Fragments fragments;
     Signal pendingStep{};
     bool footfall=false;
     std::vector<Mote> motes;
@@ -26,8 +28,8 @@ struct Effects {
     int active=0;
     void build();
     void reset();
-    void emit(const Signal& signal);
-    void update(float dt);
+    void emit(const Signal& signal,bool reduced=false);
+    void update(float dt,const Chamber& room);
     void groundContact(const P (&boots)[2],int realm,bool mild);
     void draw(const Battle& world,bool mild,bool photo,bool solo);
     void magic(const Battle& world,bool mild);

@@ -739,7 +739,7 @@ void Presentation::galleryInput(){
     }
     if(page>=41){
         for(const auto& e:b.events)if(e.type==Cue::Hurt||e.type==Cue::Impact||e.type==Cue::Vortex||e.type==Cue::Blossom)effects.emit(e);
-        for(int i=0;i<15;i++)effects.update(tick);
+        for(int i=0;i<15;i++)effects.update(tick,b.room);
     }
     if(page==23||page==24){
         b.arm=page==23?Arm::Talons:Arm::Meridian;

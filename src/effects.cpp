@@ -272,11 +272,13 @@ void comet(const Bolt& b){
 }
 }
 void Effects::build(){
+    fragments.build();
     if(!particles.build())wi::backlog::post("GPU impact atlases unavailable, using mesh effects alone.",wi::backlog::LogLevel::Warning);
     motes.reserve(1200);pulses.reserve(100);
     for(auto& id:lamps)id=lamp({},0xffffff,0,4,.63f);
 }
 void Effects::reset(){
+    fragments.reset();
     particles.reset();
     motes.clear();pulses.clear();footfall=false;
 }
@@ -287,7 +289,7 @@ void Effects::light(P pos,Hue h,float power,float radius){
     l.color=xyz(linear(h));l.intensity=power;l.range=radius;
     place(id,move(pos));
 }
-void Effects::emit(const Signal& s){
+void Effects::emit(const Signal& s,bool reduced){
     int n=0;
     float life=.58f;
     Ink tint=gleam;
@@ -337,7 +339,7 @@ void Effects::emit(const Signal& s){
         n=25;tint=s.type==Cue::Protect?ice:sea;life=.87f;break;
     case Cue::Heal:n=s.value>=4?19:3;tint=sea;life=.68f;break;
     case Cue::Collect:n=4;tint=gleam;life=.658f;break;
-    case Cue::Crush:n=18;tint=gleam;life=.54f;break;
+    case Cue::Crush:n=reduced?4:9;tint=gleam;life=.54f;height=.607f;break;
     case Cue::Blink:n=27;tint=ice;life=.56f;spread=1.81f;break;
     case Cue::Accept:n=22;tint=color(patron(giftInfo(Gift(s.value)).house).color,1,2);life=.78f;break;
     case Cue::Shower:case Cue::Knives:n=7;tint=gleam;life=.27f;break;
@@ -345,6 +347,7 @@ void Effects::emit(const Signal& s){
     default:return;
     }
     particles.emit(s,height);
+    fragments.burst(s,reduced);
     pulses.push_back({s,0,life});
     if(motes.size()>=1024)return;
     for(int i=0;i<n&&motes.size()<1024;++i){
@@ -412,7 +415,8 @@ void Effects::groundContact(const P (&boots)[2],int realm,bool mild){
     }
 }
 
-void Effects::update(float dt){
+void Effects::update(float dt,const Chamber& room){
+    fragments.advance(dt,room);
     particles.advance(dt);
     for(auto& m:motes){
         m.age+=dt;

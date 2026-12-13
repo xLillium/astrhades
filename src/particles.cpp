@@ -95,6 +95,7 @@ void ImpactParticles::emit(const Signal& e,float height){
     case Cue::Impact:burst(center,honey,e.size>1?30:14);break;
     case Cue::Parry:case Cue::LanceHit:burst(center,aqua,23);break;
     case Cue::WardBreak:burst(center,{255,191,92,217},39,3);break;
+    case Cue::Crush:burst(center,honey,8,7);break;
     case Cue::Wall:burst(center,honey,29,12);break;
     case Cue::Hurt:burst(center,{255,29,82,182},17);break;
     case Cue::Smash:burst(lift(e.pos,.1f),honey,16,11);break;

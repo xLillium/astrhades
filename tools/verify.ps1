@@ -43,9 +43,13 @@ function Invoke-AshenCheck {
     if ($output -notmatch 'Audio 55/55 clips' -or $output -notmatch 'music frames [1-9]') {
         throw "Audio did not play during $Name"
     }
-    if ($Name -in @('hero','tour','rematches','soak','practice') -and
+    if ($Name -in @('hero','tour','rematches','soak','practice','breakage') -and
         $output -notmatch 'GPU particle peaks [1-9][0-9]* sparks / [1-9][0-9]* dust') {
         throw "No live GPU particles during $Name"
+    }
+    if ($Name -in @('hero','tour','rematches','soak','breakage') -and
+        $output -notmatch 'Fragments [1-9][0-9]* cast / [1-9][0-9]* peak / [1-9][0-9]* contacts / [1-9][0-9]* at rest') {
+        throw "Missing rigid fragment contacts during $Name"
     }
     if ($output -match 'Rig ([0-9]+) poses / max wrist ([0-9.]+) deg / support gap ([0-9.eE+-]+) mm / low point ([0-9.eE+-]+) m / boot clearance ([0-9.eE+-]+) mm') {
         $culture = [Globalization.CultureInfo]::InvariantCulture
@@ -57,7 +61,7 @@ function Invoke-AshenCheck {
             throw "Unexpected rig movement during $Name. See $log"
         }
         Write-Output $Matches[0]
-    } elseif ($Name -like 'motion-*' -or $Name -in @('hero','poses','tour','rematches','soak','practice')) {
+    } elseif ($Name -like 'motion-*' -or $Name -in @('hero','poses','tour','rematches','soak','practice','breakage')) {
         throw "Missing rig measurements for $Name"
     }
 }
@@ -115,6 +119,8 @@ Invoke-AshenCheck 'defeat' '--idle --width=1280 --height=720' 'Wave 1 kills 0 hp
 Invoke-AshenCheck 'input' '--inputs' 'Passed [1-9][0-9]+ live checks'
 Invoke-AshenCheck 'practice' '--practice --ultra --width=1440 --height=810' 'Passed [1-9][0-9]{3,} live checks'
 foreach ($name in @('practice','walking','backpedal','slow-dash','free','practice-pad')) { Test-AshenFrame $name }
+Invoke-AshenCheck 'breakage' '--breakage --ultra --width=1440 --height=810' 'Passed [1-9][0-9]{2,} live checks'
+foreach ($name in @('impact-0-8','impact-0-48','impact-0-51','impact-1-48','impact-2-70')) { Test-AshenFrame $name }
 # Exercise the packaged rig without any source clips or offline tools.
 $study = '--footwork --trace-only --fast --width=1120 --height=630'
 foreach ($case in @(

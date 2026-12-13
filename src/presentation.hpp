@@ -37,7 +37,9 @@ struct Presentation final : wi::RenderPath3D {
     int checkpointID=-1,savedUrns=-1,lastRoom=0;
     qa::Pilot pilot;
     bool roster=false,inspectHero=false,heroReel=false,talonReel=false,poses=false;
-    bool movementReel=false;
+    bool movementReel=false,breakage=false;
+    void studyBreakage();
+    void measureBreakage();
     void movementTake();
     void measureTake();
     bool footwork=false,sideView=false,walkStudy=false,reactions=false,dashStudy=false,comboStudy=false,floorTest=false;

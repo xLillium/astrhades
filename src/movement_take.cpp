@@ -74,7 +74,7 @@ void Presentation::movementTake(){
         battle.advance(action);
         action.dash=action.special=false;
         if(battle.freeze<=0)clock+=tick;
-        effects.update(tick*(battle.freeze>0?.29f:1));
+        effects.update(tick*(battle.freeze>0?.29f:1),battle.room);
         for(auto& e:battle.events){audio.emit(e,h.pos);effects.emit(e);}
         battle.events.clear();
     }

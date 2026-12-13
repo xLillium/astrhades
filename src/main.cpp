@@ -114,7 +114,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
     if(game.test)std::ofstream("run.txt")<<"Starting DirectX 12 and Wicked Engine\n";
     const bool brief=arg("--reactions")||arg("--dashes")||arg("--combos");
     game.frames=option(line,L"--frames=",arg("--movement-reel")?1218:arg("--footwork")?(brief?480:1920):arg("--poses")?720:arg("--hero")?830:arg("--tour")?33000:arg("--menus")?360:arg("--idle")?1200:
-                      arg("--soak")?120000:arg("--practice")?480:arg("--inputs")?671:(arg("--film")||arg("--rehearse"))?34000:arg("--gallery")?1558:140);
+                      arg("--soak")?120000:(arg("--practice")||arg("--breakage"))?480:arg("--inputs")?671:(arg("--film")||arg("--rehearse"))?34000:arg("--gallery")?1558:140);
     std::wstring options(line);
     auto seedArg=options.find(L"--seed=");
     if(seedArg!=std::wstring::npos)game.forcedSeed=wcstoul(options.c_str()+seedArg+7,nullptr,0);
@@ -225,6 +225,9 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
             <<" m / boot clearance "<<rig.soleHeight*1000<<" mm\n";
         const auto& particles=game.effects.particles.peak;
         out<<"GPU particle peaks "<<particles.lit<<" sparks / "<<particles.soft<<" dust\n";
+        const auto& chips=game.effects.fragments.stats;
+        out<<"Fragments "<<chips.count<<" cast / "<<chips.peak<<" peak / "<<chips.bounces
+           <<" contacts / "<<chips.slept<<" at rest\n";
         if(game.film)out<<"Video starts at "<<Presentation::firstVideoFrame<<"\n";
         if(game.tour&&game.battle.heat==3&&(game.inspected&504)==504)
             out<<"Ember III verified all three rematch warnings and attacks\n";

@@ -70,7 +70,8 @@ void Presentation::Load(){
     view.update(*camera,battle,GetAspect(),0,0,0,false,true);
     const auto arg=wi::arguments::HasArgument;
     if(test){
-        footwork=movementReel||arg("--footwork");
+        breakage=arg("--breakage");
+        footwork=breakage||movementReel||arg("--footwork");
         sideView=arg("--side");
         walkStudy=arg("--walk");
         reactions=arg("--reactions");
@@ -303,9 +304,9 @@ void Presentation::Update(float dt){
             pending.attackPressed=pending.dash=pending.special=pending.invoke=false;
             boundary();
             accumulator-=tick;
-            effects.update(tick*(battle.freeze>0?.29f:1));
+            effects.update(tick*(battle.freeze>0?.29f:1),battle.room);
             for(auto& e:battle.events){
-                effects.emit(e);
+                effects.emit(e,option.gentle);
                 feedback.emit(e);
                 audio.emit(e,battle.hero.pos);
             }
@@ -340,7 +341,8 @@ void Presentation::Update(float dt){
     }
     if(ui.screen==Screen::Photo){
         if(!photo.active)setDepthOfFieldEnabled(true);
-        if(footwork)studyMovement();
+        if(breakage)studyBreakage();
+        else if(footwork)studyMovement();
         else if(poses)studyPose();
         else photo.show(*camera,battle,device,GetAspect(),real,ui.lens);
     }else if(photo.active){
@@ -360,6 +362,9 @@ void Presentation::Update(float dt){
     }
     const bool visible=!ui.overTitle()&&!(photo.active&&ui.photoSolo);
     effects.particles.submit(battle.hero,option.mild,visible);
+    effects.fragments.submit(visible);
+    if(test&&(tour||soak||inspectHero||movementReel||breakage))
+        check(effects.fragments.valid(visible),"fragment visibility, rigid transform and floor contact");
     audio.update(ui,battle,real);
     if(test)testCapture();
     device.finish();
@@ -438,6 +443,7 @@ void Presentation::testCapture(){
         if(armory.arm==int(Arm::Talons))check(visible(actors.otherTip),"second Talon within Armory viewport");
     }
     if(floorTest)checkPractice();
+    else if(breakage)measureBreakage();
     else if(footwork)measureMovement();
     else if(talonReel){
         const int n=frame-firstVideoFrame;
