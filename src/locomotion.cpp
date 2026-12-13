@@ -89,23 +89,34 @@ void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display
         for(int k=0;k<2;k++){pivot[k]=heading;rise[k]=0;}
         return;
     }
-    const float lower=heading+lag;
     if(stepping<0){
-        float r=wrapAngle(lower-pivot[0]),l=wrapAngle(lower-pivot[1]);
+        float r=wrapAngle(heading-pivot[0]),l=wrapAngle(heading-pivot[1]);
         if(std::max(std::abs(r),std::abs(l))>.239f){
             stepping=std::abs(std::abs(r)-std::abs(l))<.035f?(r>0?0:1):
                      std::abs(r)>std::abs(l)?0:1;
             replant=0;
+            startYaw=pivot[stepping];
+            arc=0;
         }
     }
     if(stepping>=0){
         const int lead=stepping;
-        replant=sat(replant+dt*(6.4f+std::abs(turn)*.48f));
-        pivot[lead]+=wrapAngle(lower-pivot[lead])*smooth(replant);
-        // Keep the trailing knee inside its range on a mouse flick.
-        float error=wrapAngle(lower-pivot[1-lead]);
-        pivot[1-lead]+=error-std::clamp(error,-.69f,.69f);
-        rise[lead]=.083f*std::sin(pi*replant);
+        // The support is immovable. Move one boot to a bounded spot on
+        // the turn, updating the landing target early in its flight.
+        const float support=wrapAngle(pivot[1-lead]-startYaw);
+        const float forward=turn*std::min(.048f,dt>0?std::abs(change/dt)*.004f:0.f);
+        const float target=heading+forward;
+        // Select the branch relative to the stationary leg. Relative to
+        // the airborne boot the target can be exactly a half-turn away.
+        const float delta=wrapAngle(target-pivot[1-lead]);
+        const float goal=support+std::clamp(delta,-1.61f,1.61f);
+        arc=mix(arc,std::clamp(goal,-2.775f,2.775f),1-smooth((replant-.28f)/.5f));
+        const float shortStep=7.8f+std::min(4.7f,.36f*std::abs(turn));
+        const float rate=std::min(shortStep,21.6f/std::max(.1f,std::abs(arc)));
+        replant=sat(replant+dt*rate);
+        pivot[lead]=wrapAngle(startYaw+arc*smooth(replant));
+        const float flight=mix(smooth(replant),replant,.773f);
+        rise[lead]=(.032f+.058f*smooth(std::abs(arc)/1.22f))*std::sin(pi*flight);
         if(replant>=1){stepping=-1;rise[lead]=0;}
     }
 }
@@ -114,8 +125,18 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
                    float warp,float size,bool lock){
     const float s=k?-1.f:1.f;
     float pivotYaw=wrapAngle(pivot[k]-facing);
-    guard.at=guard.at.rot(pivotYaw);
-    guard.yaw+=pivotYaw;guard.knee+=pivotYaw;
+    const V stance=guard.at;
+    guard.at=stance.rot(pivotYaw);
+    if(k==stepping){
+        // Gather at the knee while the boot crosses. A circular path
+        // would force the tip through a much longer arc on a quick turn.
+        const V from=stance.rot(startYaw-facing);
+        const V to=stance.rot(startYaw+arc-facing);
+        guard.at=mix(guard.at,mix(from,to,smooth(replant)),.79f);
+    }
+    guard.yaw+=pivotYaw;
+    const float centre=pivotOffset();
+    guard.knee+=std::clamp(centre,-.92f,.92f)+.67f*wrapAngle(pivotYaw-centre);
     guard.lift+=rise[k];
     auto& foot=feet[k];
     auto finish=[&](Goal g){

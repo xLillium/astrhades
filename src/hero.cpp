@@ -357,9 +357,12 @@ void HeroRig::plant(Pose& pose,const Hero& h,float loss,float rotation,float piv
         pole[k]=lift(dir(g.knee),0)+lift(bend.flat())*(1.23f*movement.move);
     }
     // Keep the greaves apart during an oblique gather or a rapid retarget.
-    const V right=dir(rotation).right();
+    // During a pivot use the leg frame. The torso can
+    // already be on the other side of a planted pair of feet.
+    const V ahead=dir(rotation+movement.pivotOffset());
+    const V right=ahead.right();
     const V between=(foot[0]-foot[1]).flat();
-    const float close=1-smooth((std::abs(dot(between,dir(rotation)))-.223f)/.124f);
+    const float close=1-smooth((std::abs(dot(between,ahead))-.223f)/.124f);
     const float space=.155f-dot(between,right);
     if(space>0&&close>0){
         const float movable=sat(.5f+7.f*(goals[0].lift-goals[1].lift));
@@ -380,7 +383,10 @@ void HeroRig::plant(Pose& pose,const Hero& h,float loss,float rotation,float piv
             const float length=horizontal.len();
             const float span=bind[shin[k]].position.y+bind[ankle[k]].position.y-.009f;
             const float reach=std::sqrt(std::max(.065f,span*span-sq(foot[k].y-start.y)));
-            const float limit=mix(.437f,reach-.008f,smooth(goals[k].lift/.044f));
+            // The stance leg must be able to stay across the hip during a
+            // reversing turn. Absorb the extra reach with a lower pelvis.
+            const float pivotRoom=.086f*smooth(std::abs(movement.pivotOffset()));
+            const float limit=mix(.437f+pivotRoom,reach-.008f,smooth(goals[k].lift/.044f));
             const float cushion=.027f+.05f*smooth(goals[k].lift/.088f);
             if(length>limit-cushion){
                 const float d=length-limit+cushion;
@@ -488,6 +494,11 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     pose[hip].position.x-=.019f*hit.torso.x;
     pose[hip].position.z+=.016f*hit.torso.z;
     pose[hip].position.x+=ground*(.027f-.054f*wind);
+    if(movement.stepping>=0){
+        const float weight=movement.rise[movement.stepping];
+        pose[hip].position.y-=weight*.157f;
+        pose[hip].position.x+=weight*(movement.stepping?.201f:-.201f);
+    }
     if(loss>0)pose[hip].position=mix(pose[hip].position,P{-.012f,.52f,-.027f},loss);
     // Use the fitted curl for both Talons through every pose and interruption.
     for(int k=0;k<2;k++){
@@ -505,7 +516,9 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     // the direction of travel. A finisher turns through a complete revolution.
     const float turn=action.stance.turn*pi/180.f;
     float waist=heading(world[thigh[0]].o-world[thigh[1]].o);
-    float stance=mix(.286f,.81f*waist+.146f*v.x,moving)+movement.lag*.81f;
+    const float bearing=std::clamp(movement.pivotOffset(),-1.11f,1.11f);
+    const float follow=mix(movement.lag*.81f,bearing,ground*.774f);
+    float stance=mix(.286f,.81f*waist+.146f*v.x,moving)+follow;
     // A dash can interrupt the fastest part of a turn. Inherit the world
     // heading of the hips until the feet have cleared the floor.
     if(reset||display||spin)unwind=0;
@@ -530,7 +543,8 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     float sternum=heading(world[arm[0].upper].o-world[arm[1].upper].o);
     float twist=wrapAngle(turn-sternum);
     const float acceleration=std::clamp(movement.brake.z*.0019f,-.062f,.062f);
-    const float lean=.083f*ground+(.108f+.066f*v.z)*running+(.164f+.356f*burst.z)*dash+.17f*wind+.114f*landing+.247f*hit.torso.z+.56f*loss+acceleration;
+    const float lean=.083f*ground+(.108f+.066f*v.z)*running+(.164f+.356f*burst.z)*dash+
+                     .17f*wind+.114f*landing+.247f*hit.torso.z+.56f*loss+acceleration;
     const float bank=-.094f*v.x*moving-.005f*movement.turn-std::clamp(movement.brake.x*.0018f,-.059f,.059f)
                      -.201f*hit.torso.x+.063f*loss-burst.x*(.308f*dash-.105f*landing);
     turnBranch(spine,roll(bank)*pitch(lean*.53f)*yaw(twist*.52f));

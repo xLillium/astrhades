@@ -69,6 +69,60 @@ void audit(Presentation& game,std::ofstream& file,int rate,float speed,int slice
         <<hipAcceleration<<','<<ankleAcceleration<<','<<flex*180/pi<<'\n';
 }
 
+// Pivot under cursor snaps, continuous turns, and a reversal before
+// contact. Check world-space support on the skinned heel and forefoot.
+void turnScan(Presentation& game){
+    auto& rig=game.actors.hero;
+    std::ofstream out("pivot-scan.csv");
+    game.check(out.good(),"write pivot matrix");
+    out<<"hz,mode,angle,frames,support,gap,knees,yawRate,hipRate,error,lift,roll\n";
+    for(int hz:{30,60,90,120,144,240})for(int mode=0;mode<3;mode++)for(int slice=-8;slice<=8;slice++){
+        Hero h;
+        const float arc=slice*pi/8,dt=1.f/hz;
+        const float start=-2.63f;
+        float drift=0,gap=10,knees=10,yawRate=0,hipRate=0,error=0,lift=0,roll=0;
+        float initial[2]{},previous[2]{},hips=0;
+        Footprint last[2]{};
+        for(int i=0;i<=hz;i++){
+            const float t=i*dt;
+            const float angle=arc*(mode==0?float(i>0):mode==1?smooth(t/.288f):
+                smooth(t/.087f)-1.5f*smooth((t-.123f)/.196f));
+            h.seek=h.facing=dir(start+angle);
+            auto pose=rig.animate(h,Arm::Dawnfire,t,0,false);
+            Footprint feet[]={rig.footprint(pose.base,0),rig.footprint(pose.base,1)};
+            gap=std::min(gap,(feet[0].ankle-feet[1].ankle).len());
+            knees=std::min(knees,(feet[0].knee-feet[1].knee).len());
+            lift=std::max(lift,std::min(feet[0].clearance,feet[1].clearance));
+            const V across=(feet[0].hip-feet[1].hip).flat();
+            const float pelvis=std::atan2(-across.z,across.x);
+            if(i)hipRate=std::max(hipRate,std::abs(wrapAngle(pelvis-hips))*hz);
+            hips=pelvis;
+            float anchor=10;
+            for(int k=0;k<2;k++){
+                const auto& f=feet[k];
+                const float yaw=(f.ball-f.heel).flat().angle();
+                if(i==0)initial[k]=yaw;
+                else{
+                    yawRate=std::max(yawRate,std::abs(wrapAngle(yaw-previous[k]))*hz);
+                    const auto& b=last[k];
+                    const float step=std::min((f.heel-b.heel).flat().len(),(f.ball-b.ball).flat().len());
+                    if(std::max(b.clearance,f.clearance)<.015f)roll=std::max(roll,step);
+                    anchor=std::min(anchor,step);
+                }
+                if(i==hz)error=std::max(error,std::abs(wrapAngle(yaw-initial[k]-angle)));
+                previous[k]=yaw;last[k]=f;
+            }
+            if(i)drift=std::max(drift,anchor);
+        }
+        out<<hz<<','<<mode<<','<<slice<<','<<hz+1<<','<<drift<<','<<gap<<','<<knees<<','
+           <<yawRate<<','<<hipRate<<','<<error<<','<<lift<<','<<roll<<'\n';
+        game.check(lift<.01f&&drift<.008f&&roll<.012f,"one stable pivot support");
+        game.check(gap>.22f&&knees>.18f,"turn keeps legs separated");
+        game.check(error<.26f,"complete the turn");
+        game.check(hipRate<24&&yawRate<40,"bounded turn speed");
+    }
+}
+
 // Defeat can interrupt any tick of a turn. Inspect the entire mesh on
 // each mount, including the pommel and both ends of a two-handed prop.
 void impactScan(Presentation& game,std::ofstream& file){
@@ -140,6 +194,7 @@ void Presentation::studyMovement(){
             check(result.good(),"write rig matrix");
             if(reactions)impactScan(*this,result);
             else{
+                turnScan(*this);
                 result<<"rate,speed,slice,frames,ground,air,low,high,drift,peak,gap,extension,hipAcc,bootAcc,flex\n";
                 for(int rate:{30,60,120})for(float speed:{.41f,.84f,1.23f,1.96f,2.85f,4.2f,5.5f,6.75f})
                     for(int i=0;i<32;i++)audit(*this,result,rate,speed,i);
@@ -292,7 +347,8 @@ void Presentation::measureMovement(){
         }
         if(n>=34&&n<=38)check(std::min(actors.boots[0].y,actors.boots[1].y)<.022f,"dodge finds floor");
     }
-    const bool pose=dashStudy?(n==22||n==25||n==27||n==29||n==32||n==34||n==36||n==39):
+    const bool pose=shot==11?(n>=15&&n<43):
+                    dashStudy?(n==22||n==25||n==27||n==29||n==32||n==34||n==36||n==39):
                     reactions?(n==30||n==34||n==37||n==41||n==44||n==48||n==51||n==56||n==63||n==86):
                               (n==32||n==39||n==46||n==53||n==60||n==67);
     if(!film&&!wi::arguments::HasArgument("--trace-only")&&pose)

@@ -22,6 +22,7 @@ struct Mixer {
     // The leg that opens a pivot moves first. The other catches up on the
     // next beat, even if the pointer has already stopped.
     float pivot[2]{},rise[2]{},replant=0;
+    float startYaw=0,arc=0;
     int stepping=-1;
     enum class Transition { Steady,Launch,Brake,Recoil };
     Transition transition=Transition::Steady;
@@ -29,6 +30,9 @@ struct Mixer {
     float elapsed=0,lastHit=0,touchdown=1,compression=0;
     int first=0;
     Contact feet[2]{};
+    float pivotOffset()const{
+        return wrapAngle(pivot[0]+.5f*wrapAngle(pivot[1]-pivot[0])-facing);
+    }
     void advance(const Hero& h,float heading,float dt,bool reset,bool display);
     Goal target(const Hero& h,int side,Goal guard,V sample,float height,float tilt,
                 float warp,float size,bool lock);

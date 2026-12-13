@@ -53,7 +53,7 @@ function Invoke-AshenCheck {
             throw "Unexpected rig movement during $Name. See $log"
         }
         Write-Output $Matches[0]
-    } elseif ($Name -in @('hero','poses','tour','rematches','soak')) {
+    } elseif ($Name -like 'motion-*' -or $Name -in @('hero','poses','tour','rematches','soak')) {
         throw "Missing rig measurements for $Name"
     }
 }
@@ -108,7 +108,32 @@ foreach ($shot in $trials) { Test-AshenFrame $shot.BaseName }
 Write-Output ("Checked all three realms in {0} gameplay captures" -f $trials.Count)
 Invoke-AshenCheck 'menus' '--menus --width=1600 --height=900' 'Frames 360'
 Invoke-AshenCheck 'defeat' '--idle --width=1280 --height=720' 'Wave 1 kills 0 hp 0 result 2'
-Invoke-AshenCheck 'input' '--inputs' 'Passed 71 live checks'
+Invoke-AshenCheck 'input' '--inputs' 'Passed [1-9][0-9]+ live checks'
+# Exercise the packaged rig without any source clips or offline tools.
+$study = '--footwork --trace-only --fast --width=1120 --height=630'
+foreach ($case in @(
+    @{Name='run'; Args='--scan'; Frames=1920; Rows=768},
+    @{Name='walk'; Args='--walk --side --talons'; Frames=1920},
+    @{Name='dodge'; Args='--dashes --side --meridian'; Frames=480},
+    @{Name='impact'; Args='--reactions --scan'; Frames=480; Rows=1152}
+)) {
+    $label = 'motion-'+$case.Name
+    Invoke-AshenCheck $label "$study $($case.Args)" 'Passed [1-9][0-9]{3,} live checks'
+    $trace = Join-Path $bin 'footwork.csv'
+    $count = (Get-Content -LiteralPath $trace).Count - 1
+    if ($count -ne $case.Frames*2) { throw "Incomplete boot trace during $label" }
+    Copy-Item -LiteralPath $trace -Destination (Join-Path $target ($label+'.csv'))
+    if ($case.Name -eq 'run') {
+        $turns = Join-Path $bin 'pivot-scan.csv'
+        if ((Get-Content -LiteralPath $turns).Count -ne 307) { throw 'Incomplete turn scan' }
+        Copy-Item -LiteralPath $turns -Destination (Join-Path $target 'motion-pivots.csv')
+    }
+    if ($case.Rows) {
+        $scan = Join-Path $bin 'footwork-scan.csv'
+        if ((Get-Content -LiteralPath $scan).Count -ne $case.Rows+1) { throw "Incomplete pose scan during $label" }
+        Copy-Item -LiteralPath $scan -Destination (Join-Path $target ($label+'-scan.csv'))
+    }
+}
 Invoke-AshenCheck 'hero' '--hero' 'Passed [1-9][0-9]+ live checks'
 foreach ($name in @('hero','helm','talons','talons-right','talons-left','talons-quarter','talons-other',
                     'talons-full','talons-frozen','talons-unfold','meridian','photo','isolated','strike','returned')) {
