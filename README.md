@@ -123,11 +123,26 @@ At half health the guardian takes shelter behind a shield. Hunt down the guards 
 
 Use the **scroll wheel** to zoom, **F11** for fullscreen, **H** to toggle hints and **F12** to save a PNG. Options include separate effects and music levels, camera shake, reduced motion and reduced flashes. [Printable controls and quick start](How%20to%20play.txt)
 
+## Try the new footwork · 0.3.0 source build
+
+<p align="center">
+  <a href="docs/media/footwork.gif"><img src="docs/media/footwork.gif" width="544" alt="The hero backs across the Cinderworks with Dawnfire, then strafes and dodges with the Rose Talons in the Drowned Halls"></a><br>
+  <sub>Captured in Wicked Engine · Dawnfire and Rose Talons · <a href="docs/hero-verification.md">Motion tests and capture notes</a></sub>
+</p>
+
+The download above is **v0.2.0**. [Build the current source](docs/building.md) for the new [rigged hero](assets/characters/hero/README.md), live Armory, Practice and Photo Mode.
+
+1. Open **Armory** and press **F3**. Practice leaves your current descent untouched.
+2. Aim at a brazier and press **F** to lock that direction. Back away diagonally. Hold **Ctrl** to walk, then release it to run. Watch the boots gather under the hips, the shoulders turn against the stride and the head stay on target.
+3. Keep moving and tap **Space**. Hold **Tab** to see the landing at quarter speed. Press **1**, **2** or **3** to recenter with a different loadout.
+4. Press **F2** during a combo and drag to orbit the frozen hero. Press **F2** again to resume. [Practice controls and controller equivalents](docs/field-guide.md#try-the-practice-floor)
+
 ## Inside the game
 
-The **0.3.0 source build** adds a [rigged hero](assets/characters/hero/README.md), a live Armory and [Photo Mode](docs/field-guide.md#inspect-your-hero). In the Armory, hover over the **Rose Talons**, press **H** for full view and **Space** to play the combo. Hold **Shift** for quarter speed. Press **F2** mid-spin and drag to see both trails from the side. The **0.2.0** download and footage above show the previous build.
-
 - [Combat](src/combat.cpp) advances at 120 Hz. The [animation mixer](src/hero.cpp) follows the same clock, solves the grip and passes the blade tip to [Wicked's trail renderer](src/trails.cpp). The [guardian attacks](src/rituals.cpp) use the same positions for warnings and damage.
+- [Footwork](src/locomotion.cpp) blends eight walking and eight running takes against actual travel. Heel and toe samples place the boots on the floor. [Pursuing enemies](src/pursuit.hpp) plant their feet after collision resolution and react to the direction of a hit.
+- The [upper body](src/posture.cpp) responds to each footfall. A change of direction travels from the hips through the spine, collarbones and elbows. Stop for a few seconds and the hero shifts weight and looks around.
+- [GPU emitters](src/particles.cpp) add sparks and dust at the point of contact. Break an urn and the [bronze and clay pieces](src/fragments.cpp) tumble, bounce and settle on their edges.
 - [Room generation](src/journey.cpp) shuffles floor plans, enemy packs and rewards from separate random streams. [The run state](src/descent.cpp) tracks choices and [the archive](src/archive.cpp) saves checkpoints separately from the player profile.
 - [Wicked Engine](src/presentation.cpp) renders the [courts](src/courts.cpp), [landmarks](src/landmarks.cpp) and [characters](src/actors.cpp) with shadows, reflections, volumetric light and bloom. Balanced adds ambient occlusion and 2× MSAA. Ultra runs at native resolution with 4× MSAA and screen-space global illumination.
 - [The mixer](src/audio.cpp) blends five synchronized musical parts with each realm’s ambience. The [original score](tools/score.py) and [new arrangements](tools/descent_score.py) are synthesized offline.

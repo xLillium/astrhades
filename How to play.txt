@@ -13,6 +13,7 @@ first chamber and look for the gates at the far end of the floor.
 
                             KEYBOARD AND MOUSE             XINPUT CONTROLLER
 Move                        WASD, ZQSD or arrows           Left stick
+Walk                        Hold Ctrl while moving         Tilt stick gently
 Aim                         Mouse                          Right stick or auto
 Three-hit combo             Hold left click                Hold X or RB
 Dash                        Space or Shift                 A, B or LB
@@ -50,6 +51,25 @@ THE ARMORY
   The arrow keys, 1-3 and the D-pad change the preview. Enter, F12 or A
   saves a PNG in the screenshots folder. Press H, Y, Esc or B to return
   to the cards, where you can equip your selection.
+
+
+PRACTICE
+
+  In the Armory, point to a card and press F3, or click the left stick.
+  Try any loadout in an empty chamber with a close camera. The equipped
+  weapon, upgrades and any saved descent stay as you left them.
+
+  Aim toward the bottom of the screen and tap F to lock that direction.
+  Hold Ctrl + W to walk backwards, then add A or D for a diagonal.
+  Release Ctrl to run. Use the usual combo, dash and Sunlance inputs.
+
+  Lock or release facing    F                              Click left stick
+  Quarter speed             Hold Tab                       Hold LT
+  Switch and recenter       1 / 2 / 3                      D-pad left / right
+  Return to the center      R                              D-pad up
+  Hide or show guides       H                              D-pad down
+  Enter Photo Mode          F2                             Click right stick
+  Back to the Armory        Esc or F3                      Start or View
 
 
 PHOTO MODE
@@ -137,7 +157,8 @@ Mouse wheel            Camera distance
 H                      Toggle HUD hints
 F12                    Save a PNG in the screenshots folder
 
-OPTIONS includes separate music and effects levels, camera shake, reduced
-motion and reduced flashes. The game runs offline. Designed for Windows 10
+OPTIONS includes separate music, effects, camera shake and controller
+rumble levels, plus reduced motion and reduced flashes. Set rumble to 0%
+to disable it. The game runs offline. Designed for Windows 10
 or 11 x64, a DirectX 12 GPU, a CPU with AVX, F16C and FMA3, and the Microsoft
 Visual C++ x64 runtime. Engine and dependency notices are in licenses.

@@ -24,7 +24,26 @@ Hold **Shift** or **LT** during a preview for quarter speed. Press **F2** or **L
 
 **Full view** centers the hero under the eclipse. Press **H** or **Y** to hide the cards and drag anywhere to turn. Left and right, **1–3** and the D-pad switch previews without equipping them. Press **Enter**, **F12** or **A** to save a PNG. Press **H**, **Y**, **Esc** or **B** to return to the cards.
 
-**Photo Mode** freezes combat during a fight or at the exits. Press **F2** or click the right stick. You can also enter from the pause screen. Saving creates a PNG without the photo controls in the `screenshots` folder next to `Play.bat`.
+### Try the practice floor
+
+Highlight a weapon in the Armory and press **F3**, click **Practice** or press the left stick. The camera follows close behind the action in an empty chamber. You can switch weapons here without changing your equipped weapon or your saved descent.
+
+Try a retreat first. Point near the bottom of the screen and press **F**. Hold **Ctrl + W** to walk away from the camera, add **A** or **D** for a diagonal, then release **Ctrl** to run. The hero keeps watching the same direction. Hold **A** or **D** alone and tap **Space** to dodge sideways. Hold the left mouse button to chain strikes while moving. During the third strike, try a dash at quarter speed to see how the shoulders settle over the landing. On a controller, aim with the right stick and click the left stick to lock facing. Tilt the left stick gently to walk.
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Lock or release facing | F | Click left stick |
+| Watch at quarter speed | Hold Tab | Hold LT |
+| Change weapon and recenter | 1–3 | D-pad left or right |
+| Recenter | R | D-pad up |
+| Hide or show the overlay and aim ring | H | D-pad down |
+| Return to the preview | Esc or F3 | Start or View |
+
+During a descent, **Ctrl** still lets you walk. Aim with the mouse or right stick. **F**, **Tab** and **R** return to their normal functions. Under **Options**, you can set controller rumble and camera shake independently. Set either to zero to disable it. Reduced motion also suppresses the impact kick and dash look-ahead.
+
+### Photo Mode
+
+Press **F2** or click the right stick to freeze a fight, a practice session or the scene at the exits. You can also enter from the pause screen. Saving creates a PNG without the photo controls in the `screenshots` folder next to `Play.bat`.
 
 | Action | Keyboard and mouse | Controller |
 | --- | --- | --- |

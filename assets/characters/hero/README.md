@@ -1,6 +1,6 @@
 # The hero of Ashen Vow
 
-The winged helm, red scarf and solar clasps come from the game's original portrait and cover art. A four-view turnaround generated through fal was used to make the mesh with Tripo, then Meshy supplied a Mixamo-compatible skeleton and five motion takes. The game attaches each weapon to the animated gloves at runtime.
+The winged helm, red scarf and solar clasps come from the game's original portrait and cover art. A four-view turnaround generated through fal was used to make the mesh with Tripo, then Meshy supplied a Mixamo-compatible skeleton and five motion takes. Sixteen additional walk and run cycles were generated with MotionBricks and retargeted to the same body. The game attaches each weapon to the animated gloves at runtime.
 
 ![The Rose Talons combo in the live Armory, ending with both forearms crossed](../../../docs/media/rose-talons.gif)
 
@@ -14,8 +14,8 @@ The winged helm, red scarf and solar clasps come from the game's original portra
 ## Inspect the hero
 
 1. Open a copy of the scene in [Wicked Editor](https://wickedengine.net/downloads.html). Frame the mesh in the viewport. The source GLB uses metres, +Y up, +Z forward. Wicked's glTF importer mirrors the forward axis.
-2. In the Animation window, play one take at a time. The runtime samples **Idle**, **Walk (Alt)**, **Run** and **Attack**. The second walk named **Walk** remains available for comparison. Keep the 30 Hz linear key grid and Mixamo joint names when exporting.
-3. For the finished character, open **Armory** in the game. The editor scene contains the body and short scarf. The long streamers, glowing lenses, three weapons, lights and strike trails are runtime attachments.
+2. In the Animation window, play one take at a time. **Pace_B** and **Stride_B** are the walking and running retreats. Compare them with **Stride_BL** and **Stride_BR**. The mixer uses sixteen directional clips, **Idle** and **Attack**. The source takes **Walk**, **Walk (Alt)** and **Run** remain available for comparison. Keep the 30 Hz linear key grid and Mixamo joint names when exporting.
+3. For the finished character, open **Armory** in the game. The editor scene contains the body and short scarf. The long streamers, glowing lenses, three weapons, lights and strike trails are runtime attachments. Press **F3** to enter [Practice](../../../docs/field-guide.md#try-the-practice-floor) and try the full rig with a close camera.
 
 The [Editor manual](https://wickedengine.net/WickedEditor-Manual.pdf) covers scene import, animation controls, PBR materials, environment probes and humanoid settings.
 
@@ -41,9 +41,13 @@ The 120 Hz gameplay simulation owns position, attack timing, invulnerability and
 | Rose Talons | Matching reverse grips, one glove near the visor and one across the chest. A falling cut, a rising reply and a two-level spiral finish in a crossed pose. |
 | Meridian | Two hands on the same shaft, two lunges and a turning sweep |
 
-The arms follow shoulder, elbow and wrist rotations. Each glove has its own attachment offset measured from the closed finger pose. The two-handed solve adjusts the elbows after the imported collarbones move. An interrupted action blends its remaining rotation into the next pose. The visual turn follows rapid changes of aim without changing the combat clock.
+The arms follow shoulder, elbow and wrist rotations. Each glove has its own attachment offset measured from the closed finger pose. The two-handed solve adjusts the elbows after the imported collarbones move. During an interrupted spin, the hips, spine, neck and head carry their remaining rotation into the next pose. The turn slows continuously while the dash or cast starts on its usual tick. The visual turn follows rapid changes of aim without changing the combat clock.
 
-The standing pose staggers the boots and transfers weight across the lead step. During movement the mixer synchronizes stride and footsteps with ground speed. It samples the skinned tread vertices of each boot to keep the feet above the floor.
+The [upper-body layer](../../../src/posture.cpp) follows the hero's change in velocity in the room. A planted step turns the hips and the opposite shoulder in sequence. Three spinal joints share the twist. The collarbones move separately, the arms take time to settle and the neck turns toward a new aim. On a pause or a frozen frame the layer holds its pose. After a quiet moment the hero shifts weight and relaxes the arms.
+
+The [footwork planner](../../../src/locomotion.cpp) blends neighboring directions relative to aim, then mixes the walk and run cycles by speed. Travel uses the distance the hero actually covered after collision resolution. Pushing against the edge stalls the stride. A sharp turn at rest replants one boot at a time. A dodge uses the travel direction for the legs and preserves the aimed heading for the upper body.
+
+During a combo, the incoming support leg absorbs the lunge and the free boot steps through. The hips accelerate separately from the shoulder turn on a finisher. The leg solver samples the skinned heel and forefoot, compensates for boot roll and lowers the pelvis when either leg approaches full reach. The floor is planar in these chambers. Foot contacts use that plane.
 
 For the Talons, the mixer applies a separate set of local rotations to the fifteen finger joints on each glove. The [rose profile](../../../src/talons.hpp) places the bright lip on local −X. In the ready pose both lips face the hero's forward axis, with the tips at different depths. The hand paths open sideways before dropping into a run, dash or cast.
 
@@ -56,4 +60,5 @@ The [0.3.0 verification report](../../../docs/hero-verification.md) records the 
 - Run `build\CombatTests.exe` to check grips, mirrored orientation, joint angles, cancellations, hit-stop, camera-relative turns and stride timing without a GPU.
 - Run `bin\AshenVow.exe --qa --poses --ultra` to save 53 in-engine pose studies, including the front and profile of the crossed finish, in `screenshots`. These use controlled poses.
 - Run `bin\AshenVow.exe --qa --hero` to drive the actual Armory, slow the previews, start a fight and save a photo. Other renderer checks include `--tour --talons` and `--tour --meridian`.
+- Run `bin\AshenVow.exe --qa --practice` for the live controls and checkpoint check. Use `--qa --footwork --scan --trace-only` for the speed, direction and planted-turn sweeps. Add `--body` to check the shoulder line and helmet across all three loadouts. Use `--combos`, `--dashes` or `--reactions` for the action scans. [Build and test instructions](../../../docs/building.md) cover the clip pipeline.
 - Read `bin\run.txt` after a check. The rig line reports the largest angle between the wrist and forearm axes, the largest separation between the support socket and the shaft centreline, the lowest weapon endpoint and the minimum height of the boot tread in the model's coordinate system.
