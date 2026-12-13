@@ -2,7 +2,7 @@
 
 [Practice controls](field-guide.md#try-the-practice-floor) · [Character and source clips](../assets/characters/hero/README.md) · [Reproduce the checks](building.md#package-and-verify) · [Public v0.2.0 report](verification.md)
 
-This report covers the local Windows x64 candidate built from `842a07f` on December 13, 2026. Tests ran on a Ryzen 7 3800X and a GeForce RTX 2080 Ti using Wicked Engine 0.72.157 and DirectX 12.
+The [v0.3.0 Windows game](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-Windows-x64.zip) was built from [842a07f](https://github.com/xLillium/astrhades/commit/842a07f6f66512e01c811704a9dac8b5b5e4bf7d) on December 13, 2026. Later commits updated documentation, capture tools and verification scripts. Tests ran on a Ryzen 7 3800X and a GeForce RTX 2080 Ti using Wicked Engine 0.72.157 and DirectX 12.
 
 ## Try it in a minute
 
@@ -132,3 +132,19 @@ These routes used seed 37031, hidden windows, a fixed simulation step, no vertic
 Changing graphics quality or resizing the window can still cause a short hitch. The 99th percentile was 78.11 ms during menu testing with live graphics changes and 40.81 ms in the input test with a resize.
 
 **ZIP SHA-256** `35fc7dda641a79534b1be3348e80052a769836ecd987b3c0ac5b8a434894214c`
+
+## Recording
+
+The [complete descent](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-gameplay.mp4) ran from a fresh extraction of this ZIP at 1920 × 1080 on Ultra. The scripted pilot used Dawnfire on seed 37031, collected 15 gifts and finished chamber 12 with 89 kills and 158 health. [Play the recorded route](field-guide.md#play-the-recorded-route) lists each choice.
+
+The game exported the DX12 swap chain and a cue sheet from the same simulation. The recorder skipped 18 startup frames and mixed 1,988 sound events with the score and environmental audio offline. The video plays back at 60 fps. Encoding ran alongside the game, so the capture is excluded from the frame interval table.
+
+| MP4 | Video frames | Duration | Contents |
+| --- | ---: | ---: | --- |
+| [Trailer](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-showcase.mp4) | 2,880 | 0:48 | Nineteen shots from the other four recordings and a closing illustration |
+| [Full run](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-gameplay.mp4) | 14,353 | 3:59 | Title through victory, including gates, blessings and both travelers |
+| [Armory](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Hero.mp4) | 1,440 | 0:24 | Three combo previews, a fight and a Photo Mode orbit |
+| [Footwork](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Footwork.mp4) | 1,200 | 0:20 | Directional movement and two staged encounters, with selected moments at half speed |
+| [Rose Talons](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Talons.mp4) | 1,080 | 0:18 | A turn, a quarter-speed combo and a look at the crossed finish |
+
+All five MP4s decoded end to end as 1080p60 H.264 with stereo AAC. The [README loop](media/living-armory.gif) contains 102 frames at 20 fps. [Recreate the videos and GIF](building.md#recreate-the-release-videos) · [SHA-256 checksums](https://github.com/xLillium/astrhades/releases/download/v0.3.0/SHA256SUMS.txt)

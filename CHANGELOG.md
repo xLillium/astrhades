@@ -1,19 +1,74 @@
 # Ashen Vow · Release history
 
-## 0.3.0 · Unreleased
+## [v0.3.0 · The Living Armory](https://github.com/xLillium/astrhades/releases/tag/v0.3.0) · 13 December 2026
 
-The hero from the title painting now fights in all twelve chambers. Visit the **Armory**, hover over the Rose Talons and press **Space**. Hold **Shift** during the spin to watch the two trails separate, then drag the model to see how the arms cross on the return.
+**[Download the Windows x64 game · 104 MiB](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-Windows-x64.zip)** &nbsp;·&nbsp; [48-second trailer](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-showcase.mp4) &nbsp;·&nbsp; [Full run · 3:59](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-gameplay.mp4) &nbsp;·&nbsp; [Checksums](https://github.com/xLillium/astrhades/releases/download/v0.3.0/SHA256SUMS.txt)
 
-- **Three distinct stances.** Dawnfire rises across the chest and drops into a lower carry while running. The Rose Talons frame the visor and flare outward. Both hands follow Meridian through its lunges and turning sweep. The [hero guide](assets/characters/hero/README.md) includes the in-game combo loop.
-- **Backpedal and strafe.** Eight walking and eight running takes give each direction its own stride. Hold Ctrl to walk or tilt the left stick gently. The hero keeps facing the target through a retreating dodge. A quick turn at rest moves one foot at a time.
-- **Practice from the Armory.** Press F3 or click the left stick to try a loadout in an empty chamber without spending a run. Lock your aim, slow the action to quarter speed, switch between all three weapons and inspect any frame. [Try the practice floor](docs/field-guide.md#try-the-practice-floor)
-- **Follow the impact.** Dash out of a spin and the shoulders finish turning as the feet catch the landing. The hero steps through a combo, braces on a hit and settles onto one knee in defeat. Hounds and giants plant their feet as they pursue you. A launch carries the enemy off the ground before the body absorbs the landing.
-- **Weight and feedback.** The hips lead each stride, the shoulders turn against them, and the hands settle as you slow down. Both scarf tails follow the turn. The camera looks ahead. Adjust controller rumble and camera shake independently in Options.
-- **Sparks, dust and debris.** Soft particles appear where boots touch down. Urns shed pieces of black glaze and bronze. Armor breaks into tumbling plates that settle against the floor. Reduced Motion limits debris.
-- **Photo Mode.** Press **F2** during combat to freeze the action. Orbit, zoom, adjust focus or press **I** to isolate the hero. **F12** saves a clean image. Return to the same moment with **F2** or **Esc**.
-- **Rendering.** Performance, Balanced and Ultra adjust shadows, reflections and scene resolution. Ultra adds screen-space indirect lighting and 4× MSAA. The interface stays at the window’s native resolution.
+Open the **Armory**, hover over the Rose Talons and press **Space**. Hold **Shift** as the hero turns, then press **F2** when the two trails cross. Drag the scene around. You can follow the movement from the foot taking the weight all the way up to the scarf catching up behind the helm.
 
-[Camera and controller inputs](docs/field-guide.md#inspect-your-hero) · [Build from source](docs/building.md) · [Windows test results](docs/hero-verification.md)
+That same hero now fights in all twelve chambers of **Ashen Vow**.
+
+<p align="center">
+  <img width="100%" src="docs/media/living-armory.gif" alt="The Rose Talons spin, Thessa's tidal wall and Avar's eclipse ray in Ashen Vow v0.3.0">
+</p>
+
+**First launch** · Extract the whole ZIP, open **Ashen Vow** and double-click **`Play.bat`**. Choose **Begin** for a descent or **Armory → Practice** to try all three loadouts. The game runs offline. GitHub’s *Source code* archives are for developers.
+
+### Movement you can feel
+
+- **Back away without losing your aim.** Eight walks and eight runs blend with your actual travel, including both backward diagonals. The boots gather when you stop. Turn in place and the hero steps around the planted foot.
+- **Change direction mid-combo.** The hips lead, the chest turns against the stride and the head follows your aim. Dash out of a spin and the shoulders finish the turn while the legs catch the landing.
+- **Read the hit.** The hero braces toward an impact and drops to one knee in defeat. Pursuing enemies plant their feet after a collision. A launched enemy leaves the floor and absorbs the landing.
+- **Hear the footfalls.** Steps and landings trigger sound and dust together. A perfect dodge, a heavy hit and a dash have different controller pulses. Adjust rumble and camera shake separately in **Options**.
+
+### Three ways to move
+
+<p align="center">
+  <a href="docs/media/dawnfire.webp"><img width="32.5%" src="docs/media/dawnfire.webp" alt="Dawnfire against a charging hound"></a>
+  <a href="docs/media/talons.webp"><img width="32.5%" src="docs/media/talons.webp" alt="The crossed finish of the Rose Talons"></a>
+  <a href="docs/media/meridian.webp"><img width="32.5%" src="docs/media/meridian.webp" alt="Meridian in the Cinderworks"></a>
+</p>
+
+| Loadout | Look for it in motion |
+| --- | --- |
+| **Dawnfire** | The sword rests across the chest, drops as you run and rises into the first swing. |
+| **Rose Talons** | The two blades frame the visor, separate through the spin and cross on the return. |
+| **Meridian** | Both hands travel with the spear through the lunge and the wide finishing sweep. |
+
+[Armory and Photo Mode · 24s](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Hero.mp4) &nbsp;·&nbsp; [Footwork · 20s](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Footwork.mp4) &nbsp;·&nbsp; [Rose Talons · 18s](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Talons.mp4) &nbsp;·&nbsp; [How the hero was built](assets/characters/hero/README.md)
+
+### Try it in a minute
+
+1. **Enter Practice** with **F3** or a left-stick click in the Armory. Your current descent and equipment stay intact.
+2. **Lock facing** by pointing toward the bottom edge and pressing **F**. Hold **Ctrl + W**, add **A** or **D** and release **Ctrl** to break into a run. Tap **Space** to dodge. Hold **Tab** to watch the landing at quarter speed.
+3. **Switch weapons** with **1–3**. Each change brings you back to the middle of the chamber.
+4. **Enter Photo Mode** with **F2** during Practice or combat. Orbit, zoom, adjust focus or press **I** to isolate the hero. **F12** saves a clean PNG in `screenshots` next to the launcher. **F2** resumes the action.
+
+[Keyboard and controller guide](docs/field-guide.md#inspect-your-hero) · [Follow all 15 choices in the recorded run](docs/field-guide.md#play-the-recorded-route)
+
+### The arena reacts
+
+- Sparks and soft dust come from Wicked Engine’s GPU emitters. Bronze plates and broken pottery tumble, bounce and settle. **Reduced Motion** limits debris, impact kick and dash look-ahead.
+- The camera follows a dash and eases back into position. **Photo Mode** lets you move in close while the fight stays frozen.
+- **Performance**, **Balanced** and **Ultra** trade scene resolution, shadows and reflections against frame time. Ultra adds screen-space indirect lighting and 4× MSAA. The HUD stays at native resolution on every preset.
+
+### Upgrading and compatibility
+
+**Coming from v0.2.0?** Extract to a fresh folder. Progress lives in `%LOCALAPPDATA%\AshenVow`. **Continue** resumed a saved Cinder Court run with Dawnfire and Afterimage after a visit to Practice. That upgrade test covered one first-chamber save. Graphics and control preferences stay with each installation in `bin\preferences.txt`.
+
+Windows 10 or 11 x64, DirectX 12 and a CPU with AVX, F16C and FMA3 are required. The game is unsigned. Compare the ZIP with [SHA256SUMS.txt](https://github.com/xLillium/astrhades/releases/download/v0.3.0/SHA256SUMS.txt) before launching. If Windows reports a missing runtime, install the [Microsoft x64 Redistributable](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
+<details>
+<summary><strong>Verification, known limits and source changes</strong></summary>
+
+- In a steady backward run at 60 Hz, mean horizontal movement of the boot near the floor fell from **11.90 to 1.42 mm per sampled frame** against the earlier rig prototype. This comparison excludes starts, stops and attacks. Quick redirects during a strike can still show some movement.
+- The combat suite passed **3,170,230 checks**. The packaged game passed twelve launch checks, a complete Ember III run and six back-to-back runs across all three loadouts, with three wins and three defeats.
+- XInput was simulated. Physical controller vibration still needs a hands-on check. Resizing the window or switching graphics quality can briefly interrupt smooth playback.
+- All five videos are **1080p60** with stereo sound. The full run uses a scripted pilot. The close-ups include staged encounters, slow motion and Photo Mode.
+
+[Measurements and test method](docs/hero-verification.md) · [Build and reproduce](docs/building.md) · [Full source comparison](https://github.com/xLillium/astrhades/compare/v0.2.0...v0.3.0)
+
+</details>
 
 ## [v0.2.0 · The Descent](https://github.com/xLillium/astrhades/releases/tag/v0.2.0) · 12 December 2026
 

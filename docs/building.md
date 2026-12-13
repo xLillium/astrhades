@@ -1,6 +1,6 @@
-# Building Ashen Vow · The Descent
+# Building Ashen Vow · The Living Armory
 
-For the ready-to-play game, [download the Windows ZIP](https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-Windows-x64.zip) and follow the [quick start](../README.md#play). To work on combat, room generation or saves, [run the simulation tests](../README.md#run-the-combat-tests) with a standalone C++17 compiler.
+For the ready-to-play game, [download the Windows ZIP](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-Windows-x64.zip) and follow the [quick start](../README.md#play). To work on combat, room generation or saves, [run the simulation tests](../README.md#run-the-combat-tests) with a standalone C++17 compiler.
 
 The game uses C++17, MSVC x64, CMake 3.20 or newer, Ninja, a Windows SDK and the static Release build of [Wicked Engine 0.72.157](https://github.com/turanszkij/WickedEngine/tree/42f03d3b89adf2afe6087555b8d96e6399a24dd2). The game repository includes its runtime artwork, textures and sound. You can build and play without Python.
 
@@ -102,7 +102,7 @@ if ($game.ExitCode -ne 0) { throw 'See bin\run.txt' }
 [Packaging](../tools/package.ps1) writes the following files under `release\v0.3.0`.
 
 - `AshenVow-Descent-Windows-x64.zip` contains the game, launcher, controls, runtime assets, precompiled DX12 shaders, compiler DLL and notices. It leaves out personal saves, preferences, logs, test captures and shader dependency metadata.
-- `SHA256SUMS.txt` covers the ZIP and any recorded videos in the same folder. Run the package script again after recording to update the checksums.
+- `SHA256SUMS.txt` covers the ZIP and any recorded videos in the same folder. After recording, run `.\tools\package.ps1 -ChecksumsOnly` to refresh the list while preserving the verified ZIP.
 
 [Verification](../tools/verify.ps1) extracts the ZIP into a new directory under `build`, compares the executable hash and launches the game from outside the extracted folder. The test needs working DirectX 12 and audio devices. The optional `-LaunchChecks 12` starts twelve fresh processes before the playthrough, cycling through four resolutions. Each must produce a new, correctly sized image with **Begin** selected. Driver caches stay intact. Use `-Soak` for a full Ember III descent and six consecutive outcomes in one process.
 
@@ -202,15 +202,22 @@ ffmpeg.exe -i .\release\v0.3.0\AshenVow-Talons.mp4 `
   -c:a aac -ac 2 -ar 48000 -b:a 192k -movflags +faststart .\build\Rose-Talons.mp4
 ```
 
-From the repository root on Windows with Python, NumPy and FFmpeg on the path, run the commands below in order. The first command captures the game’s swap chain and writes timing data to `bin\take.tsv`. The second command reads those cues and the full recording, so keep both from the same take.
+### Recreate the release videos
+
+On Windows, start in the repository root with a built game, Python, NumPy, FFmpeg and ffprobe on the path. Package the game first. Each recording writes an MP4 to the release folder and a matching cue sheet under `bin`. Keep each pair together and let each command finish before starting the next one.
 
 ```powershell
-python tools/record.py --width=1920 --height=1080
+python tools/record.py --ultra --width=1920 --height=1080
+python tools/record.py --hero --width=1920 --height=1080
+python tools/record.py --talons --width=1920 --height=1080
+python tools/record.py --footwork --width=1920 --height=1080
 python tools/showcase.py
-.\tools\package.ps1
+.\tools\package.ps1 -ChecksumsOnly
 ```
 
-The output files are `AshenVow-Descent-gameplay.mp4` and `AshenVow-Descent-showcase.mp4` under `release\v0.3.0`. The [edit list](../tools/showcase.py) uses the game’s audio cues to find gates, guardian encounters and rewards on the Dawnfire route through seed 37031. Review the cuts after changing the pilot or combat timing.
+The first command streams the entire descent from the DX12 swap chain. The [edit list](../tools/showcase.py) intercuts it with the three close-ups and remixes the game's sound cues over a continuous score. All five videos go to `release\v0.3.0`. The editor checks the frame rate and frame count of each source against its cue sheet. Pass `--cues <directory>` to read archived cue sheets from another folder.
+
+Run `python tools/showcase.py --readme-loop` to regenerate [the README GIF](media/living-armory.gif). The Armory and two guardian shots each use their own palette. Review the [recording notes](hero-verification.md#recording) and the cut points after changing combat or pilot timing.
 
 ## Optional production tools
 
@@ -226,4 +233,4 @@ The generators below overwrite their own assets. You can play and build the game
 | [bake_footwork.py](../tools/bake_footwork.py) | Retarget, align and pack the directional cycles | MotionBricks environment and baker, Python, NumPy, SciPy |
 | [footwork_report.py](../tools/footwork_report.py) | Summarize boot contacts, posture, combos and interruptions | Python standard library |
 | [record.py](../tools/record.py) | Game capture and stereo mix | Windows, built game, Python, NumPy, FFmpeg |
-| [showcase.py](../tools/showcase.py) | 48-second gameplay edit with synchronized sound | Full recording and cue sheet, Python, NumPy, FFmpeg |
+| [showcase.py](../tools/showcase.py) | 48-second trailer and gameplay GIF | Four recordings with cue sheets, Python, NumPy, FFmpeg and ffprobe |

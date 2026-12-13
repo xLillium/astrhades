@@ -1,6 +1,6 @@
 # A field guide to the Descent
 
-[Quick start](../README.md#play) · [Controls](../README.md#controls) · [Video route](#play-the-recorded-route) · [Builds](#three-builds-to-try) · [Bonds](#bonds) · [Travelers](#the-travelers) · [Reliquary](#the-reliquary) · [Ember Oaths](#ember-oaths)
+[Quick start](../README.md#play) · [Controls](../README.md#controls) · [Practice](#try-the-practice-floor) · [Photo Mode](#photo-mode) · [Video route](#play-the-recorded-route) · [Builds](#three-builds-to-try) · [Bonds](#bonds) · [Travelers](#the-travelers) · [Reliquary](#the-reliquary) · [Ember Oaths](#ember-oaths)
 
 Choose any of the three weapons in the Armory. Your first blessing comes before the first fight. Take a moment to read the cards. Time stops while you choose.
 
@@ -16,13 +16,20 @@ You start with two dashes. Press dash while moving to follow your movement, or w
 
 ## Inspect your hero
 
-The 0.3 build adds a live Armory and a battle camera. On the title screen, open **Armory** and hover over the cards to compare weapons. Press **Space** to play all three strikes. Drag on the left to turn the hero, scroll for a closer look and right-click to reset the view. Click a weapon or press **1–3** to take it on your next descent. Backing out keeps your last selection. A saved descent always keeps its original weapon.
+On the title screen, open **Armory** and hover over the cards to compare weapons. Press **Space** to play all three strikes. Drag on the left to turn the hero, scroll for a closer look and right-click to reset the view. Click a weapon or press **1–3** to take it on your next descent. Backing out keeps your last selection. A saved descent always keeps its original weapon.
 
 On a controller, move between cards with the D-pad. Use the right stick to turn or zoom and click it to reset. Press **X** to preview a combo, **A** to equip or **B** to return.
 
 Hold **Shift** or **LT** during a preview for quarter speed. Press **F2** or **LB** to freeze or resume at any point. You can turn the hero with both trails suspended in the air. Try pausing the Rose Talons halfway through the spin, then again just as the forearms cross.
 
 **Full view** centers the hero under the eclipse. Press **H** or **Y** to hide the cards and drag anywhere to turn. Left and right, **1–3** and the D-pad switch previews without equipping them. Press **Enter**, **F12** or **A** to save a PNG. Press **H**, **Y**, **Esc** or **B** to return to the cards.
+
+<p align="center">
+  <a href="media/dawnfire.webp"><img width="32.5%" src="media/dawnfire.webp" alt="Dawnfire leaves a turquoise trail in the Cinderworks"></a>
+  <a href="media/talons.webp"><img width="32.5%" src="media/talons.webp" alt="The Rose Talons cross at the end of the combo"></a>
+  <a href="media/meridian.webp"><img width="32.5%" src="media/meridian.webp" alt="Meridian in Photo Mode with portrait focus"></a><br>
+  <sub>In-game photographs · <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Hero.mp4">All three loadouts</a> · <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Talons.mp4">Rose Talons in slow motion</a></sub>
+</p>
 
 ### Try the practice floor
 
@@ -195,7 +202,7 @@ Start a new run on **Oathbound** with **Dawnfire** and **Sunfall**. In the folde
 
 Look for **0x000090A7** on the map. This route turns a simple sword combo into a returning blade, a ring of knives and a burst of fire. Halfway through, Nema’s fish unlock two bonds thanks to the patrons you’ve already met.
 
-[Download the full run with sound](https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-gameplay.mp4) · [Watch the 48-second cut](https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-showcase.mp4) · [How to set a seed](building.md#reproduce-a-run)
+[Download the full run with sound](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-gameplay.mp4) · [Watch the 48-second cut](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-showcase.mp4) · [How to set a seed](building.md#reproduce-a-run)
 
 <details>
 <summary>Follow all 15 picks, including the three well blessings and boss rewards</summary>

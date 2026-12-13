@@ -73,7 +73,7 @@ The continuous gameplay recording follows a [different route through seed 37031]
 
 The [recorder](../tools/record.py) reads the DirectX swap chain and mixes the score, ambience and 2,032 sound cues offline from the game’s audio files. The [showcase](../tools/showcase.py) combines 17 excerpts with 411 synchronized cues. Both files decoded end to end with continuous 60 fps timestamps. The full recording has 11 fades lasting 0.27 to 0.30 seconds, each matched to a gate crossing in the cue sheet. The showcase includes one of those crossings. Both stereo tracks peak at −0.6 dBFS after encoding.
 
-The README embeds a six-second [gameplay GIF](media/descent.gif) directly below the banner and download links. Its 108 frames cover all three realms. You can also view the [higher-resolution animated WebP](media/descent.webp) or a [still frame](media/undertow.webp).
+The [v0.2.0 README](https://github.com/xLillium/astrhades/blob/v0.2.0/README.md) embedded a six-second [gameplay GIF](media/descent.gif) directly below the banner and download links. Its 108 frames cover all three realms. You can also view the [higher-resolution animated WebP](media/descent.webp) or a [still frame](media/undertow.webp).
 
 ## Archive integrity
 

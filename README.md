@@ -1,8 +1,8 @@
 <p align="center">
-  <a href="https://github.com/xLillium/astrhades/releases/tag/v0.2.0"><img width="100%" src="docs/media/cover.webp" alt="Ashen Vow — a winged helm, a scarlet cloak and a temple beneath a burning eclipse"></a>
+  <a href="https://github.com/xLillium/astrhades/releases/tag/v0.3.0"><img width="100%" src="docs/media/cover.webp" alt="Ashen Vow — a winged helm, a scarlet cloak and a temple beneath a burning eclipse"></a>
 </p>
 
-<h1 align="center">The Descent</h1>
+<h1 align="center">The Living Armory</h1>
 
 <p align="center">
   <strong>Twelve chambers. Three guardians. One way back to daylight.</strong><br>
@@ -10,32 +10,32 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-Windows-x64.zip"><img src="docs/media/windows.svg" width="262" alt="Download Ashen Vow v0.2.0 for Windows x64, 90.2 MiB ZIP"></a>
+  <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-Windows-x64.zip"><img src="docs/media/windows.svg" width="262" alt="Download Ashen Vow v0.3.0 for Windows x64, 104 MiB ZIP"></a>
   &nbsp;
-  <a href="https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-showcase.mp4"><img src="docs/media/video.svg" width="214" alt="Download the 48-second gameplay trailer with sound, 900p60 MP4"></a>
+  <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-showcase.mp4"><img src="docs/media/video.svg" width="214" alt="Download the 48-second gameplay trailer with sound, 1080p60 MP4"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/xLillium/astrhades/releases/tag/v0.2.0"><strong>v0.2.0 patch notes</strong></a> &nbsp;·&nbsp;
-  Windows x64 &nbsp;·&nbsp; DirectX 12 &nbsp;·&nbsp; 90.2 MiB &nbsp;·&nbsp;
+  <a href="https://github.com/xLillium/astrhades/releases/tag/v0.3.0"><strong>v0.3.0 patch notes</strong></a> &nbsp;·&nbsp;
+  Windows x64 &nbsp;·&nbsp; DirectX 12 &nbsp;·&nbsp; 104 MiB &nbsp;·&nbsp;
   <a href="#controls">Controls</a> &nbsp;·&nbsp;
   <a href="docs/field-guide.md">Field guide</a> &nbsp;·&nbsp;
   <a href="docs/building.md">Build</a>
 </p>
 
 <p align="center">
-  <img width="100%" src="docs/media/descent.gif" alt="Dawnfire in combat across the lava-lit Cinderworks, the turquoise Drowned Halls and the Eclipse Gardens">
+  <img width="100%" src="docs/media/living-armory.gif" alt="The Rose Talons spin beneath the eclipse, then Dawnfire faces Thessa’s rising tide and Avar’s rotating beam">
   <br>
-  <sub><a href="https://raw.githubusercontent.com/xLillium/astrhades/master/docs/media/descent.gif">Open gameplay GIF</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-showcase.mp4">48-second trailer</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-gameplay.mp4">Full run with sound · 3:59 · 1080p60</a> &nbsp;◆&nbsp; <a href="docs/verification.md#recording">Capture notes</a></sub>
+  <sub><a href="https://raw.githubusercontent.com/xLillium/astrhades/master/docs/media/living-armory.gif">Open gameplay GIF</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-showcase.mp4">48-second trailer</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-gameplay.mp4">Full run with sound · 3:59 · 1080p60</a> &nbsp;◆&nbsp; <a href="docs/hero-verification.md#recording">Capture notes</a></sub>
 </p>
 
 ## Play
 
-1. Download the [Windows game ZIP](https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-Windows-x64.zip) and **extract the whole folder**.
+1. Download the [Windows game ZIP](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-Windows-x64.zip) and **extract the whole folder**.
 2. Open **Ashen Vow** and double-click **`Play.bat`**. The game runs offline. Keep `assets` and `bin` together.
 3. Choose **Begin** for the winged sword, or visit the **Armory** to try the twin blades or spear. Pick a blessing, clear the room and walk up to a gate. Press **F** to enter or click a sign to walk there.
 
-**Returning from [The Last Seal](https://github.com/xLillium/astrhades/releases/tag/v0.1.0)?** Extract The Descent to a fresh folder. The original four waves have grown into a branching run. After each fight on the way to Avar, choose a power and decide where to take it. [Read what changed](CHANGELOG.md).
+**Updating from v0.2.0?** Extract the game to a fresh folder. Progress lives in `%LOCALAPPDATA%\AshenVow`. Choose **Continue** to resume a descent. Preferences stay with each installation. [Save upgrade test](docs/hero-verification.md#upgrading-from-v020) · [What changed](CHANGELOG.md)
 
 <details>
 <summary>System requirements, saves and troubleshooting</summary>
@@ -45,10 +45,24 @@
 - On the first launch, give the graphics driver time to prepare the scene. The ZIP includes the shader cache. You can also launch `bin\AshenVow.exe` directly.
 - **Pause → Save & Leave** keeps the room checkpoint. **Continue** starts an unfinished fight from its entrance. Starting over replaces the checkpoint and forfeits unbanked Cinders.
 - Progress and backups live in `%LOCALAPPDATA%\AshenVow`. Copy the whole folder to move a save. Preferences live in `bin\preferences.txt`.
-- The build is unsigned. Compare the output of `Get-FileHash .\AshenVow-Descent-Windows-x64.zip` in PowerShell with [SHA256SUMS.txt](https://github.com/xLillium/astrhades/releases/download/v0.2.0/SHA256SUMS.txt).
+- The build is unsigned. Compare the output of `Get-FileHash .\AshenVow-Descent-Windows-x64.zip` in PowerShell with [SHA256SUMS.txt](https://github.com/xLillium/astrhades/releases/download/v0.3.0/SHA256SUMS.txt).
 - GitHub’s **Source code** downloads are for developers. See [building from source](docs/building.md) for the engine revision and compiler setup.
 
 </details>
+
+## Step onto the practice floor
+
+The [rigged hero](assets/characters/hero/README.md) now moves the same way in the Armory and out in the chambers. Preview a loadout, then try it in **Practice**. You can experiment here without changing your equipment or your saved descent.
+
+<p align="center">
+  <a href="docs/media/footwork.gif"><img src="docs/media/footwork.gif" width="544" alt="The hero backs across the Cinderworks with Dawnfire, then strafes and dodges with the Rose Talons in the Drowned Halls"></a><br>
+  <sub><a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Footwork.mp4">Footwork · 20s</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Hero.mp4">Armory and Photo Mode · 24s</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Talons.mp4">Rose Talons · 18s</a></sub>
+</p>
+
+1. Open **Armory**, hover over the Rose Talons and press **Space** to preview the combo. Press **F3** or click the left stick for **Practice**.
+2. Point at the bottom of the screen and press **F** to lock your facing. Hold **Ctrl + W**, add **A** or **D**, then release **Ctrl**. Watch the hero backpedal into a run while keeping the visor on target.
+3. Hold **Tab** for quarter speed. Try dashing out of the third strike. Switch loadouts with **1–3** and compare the landings.
+4. Press **F2** to freeze the action. Drag to orbit, scroll to zoom, then press **F12** for a clean PNG in `screenshots`. **F2** resumes play. [Practice controls](docs/field-guide.md#try-the-practice-floor) · [Photo Mode](docs/field-guide.md#photo-mode)
 
 ## Choose the next room
 
@@ -57,7 +71,7 @@ You're at full health when the first two gates open. Why take the healing room? 
 Clear either chamber and the power on its sign will be one of your first three choices.
 
 <p align="center">
-  <a href="docs/media/fork.webp"><img width="49%" src="docs/media/fork.webp" alt="Two open gates offer a Refuge in Ashen Causeway or an Elite Hunt in Furnace Row"></a>
+  <a href="docs/media/gates.webp"><img width="49%" src="docs/media/gates.webp" alt="Two open gates offer a Refuge in Ashen Causeway or an Elite Hunt in Furnace Row"></a>
   <a href="docs/media/route.webp"><img width="49%" src="docs/media/route.webp" alt="The map shows the entire route, completed chambers and rewards ahead"></a>
 </p>
 
@@ -85,8 +99,8 @@ Open **Tab** to inspect your build, **C** for [all six bonds](docs/field-guide.m
 ## Survive the guardians
 
 <p align="center">
-  <a href="docs/media/cinderworks.webp"><img width="32.5%" src="docs/media/cinderworks.webp" alt="Flaming braziers and the lava river of the Cinderworks"></a>
-  <a href="docs/media/undertow.webp"><img width="32.5%" src="docs/media/undertow.webp" alt="Thessa sends a wall of water across the Drowned Halls"></a>
+  <a href="docs/media/cinderworks.webp"><img width="32.5%" src="docs/media/cinderworks.webp" alt="Bront splits the floor of the Cinderworks along the line of his charge"></a>
+  <a href="docs/media/tidal-wall.webp"><img width="32.5%" src="docs/media/tidal-wall.webp" alt="Thessa sends a wall of water across the Drowned Halls"></a>
   <a href="docs/media/eclipse.webp"><img width="32.5%" src="docs/media/eclipse.webp" alt="Avar sweeps the Eclipse Gardens with a rotating beam"></a>
 </p>
 
@@ -103,6 +117,7 @@ At half health the guardian takes shelter behind a shield. Hunt down the guards 
 | Action | Keyboard and mouse | Xbox / XInput |
 | :--- | :--- | :--- |
 | Move | WASD, ZQSD or arrows | Left stick |
+| Walk | Hold Ctrl while moving | Tilt left stick gently |
 | Aim | Mouse | Right stick, release for auto-aim |
 | Three-hit combo | Hold left click | Hold X or RB |
 | Dash | Space or Shift | A, B or LB |
@@ -114,6 +129,8 @@ At half health the guardian takes shelter behind a shield. Hunt down the guards 
 | Walk to a sign | Click or 1 / 2 | D-pad left / right |
 | Build, map, bonds | Tab, M, C | View, then LB / RB |
 | Collection from the journal or Reliquary | G | Y |
+| Practice from the Armory | F3 | Click left stick |
+| Photo Mode during play | F2 | Click right stick |
 | Pause | Esc or P | Start |
 | New run after a win or loss | R | Y |
 
@@ -121,21 +138,7 @@ At half health the guardian takes shelter behind a shield. Hunt down the guards 
 
 **Slam a foe into stone.** Put a wall or pillar behind a lighter enemy, then hit it with your finisher, dash strike or Sunlance. A solid impact adds 34 base damage and 5 invocation charge.
 
-Use the **scroll wheel** to zoom, **F11** for fullscreen, **H** to toggle hints and **F12** to save a PNG. Options include separate effects and music levels, camera shake, reduced motion and reduced flashes. [Printable controls and quick start](How%20to%20play.txt)
-
-## Try the new footwork · 0.3.0 source build
-
-<p align="center">
-  <a href="docs/media/footwork.gif"><img src="docs/media/footwork.gif" width="544" alt="The hero backs across the Cinderworks with Dawnfire, then strafes and dodges with the Rose Talons in the Drowned Halls"></a><br>
-  <sub>Captured in Wicked Engine · Dawnfire and Rose Talons · <a href="docs/hero-verification.md">Motion tests and capture notes</a></sub>
-</p>
-
-The download above is **v0.2.0**. [Build the current source](docs/building.md) for the new [rigged hero](assets/characters/hero/README.md), live Armory, Practice and Photo Mode.
-
-1. Open **Armory** and press **F3**. Practice leaves your current descent untouched.
-2. Aim at a brazier and press **F** to lock that direction. Back away diagonally. Hold **Ctrl** to walk, then release it to run. Watch the boots gather under the hips, the shoulders turn against the stride and the head stay on target.
-3. Keep moving and tap **Space**. Hold **Tab** to see the landing at quarter speed. Press **1**, **2** or **3** to recenter with a different loadout.
-4. Press **F2** during a combo and drag to orbit the frozen hero. Press **F2** again to resume. [Practice controls and controller equivalents](docs/field-guide.md#try-the-practice-floor)
+Use the **scroll wheel** to zoom, **F11** for fullscreen, **H** to toggle hints and **F12** to save a PNG. Options include separate effects and music levels, camera shake, controller rumble, reduced motion and reduced flashes. [Printable controls and quick start](How%20to%20play.txt)
 
 ## Inside the game
 
@@ -158,7 +161,7 @@ cmake --build build/tests --config Release
 ctest --test-dir build/tests -C Release --output-on-failure
 ```
 
-[Build the Windows game](docs/building.md) · [Hero build verification](docs/hero-verification.md) · [v0.2.0 verification](docs/verification.md) · [Release history](CHANGELOG.md) · [Title screen](docs/media/title-descent.webp) · [Report a bug](https://github.com/xLillium/astrhades/issues/new)
+[Build the Windows game](docs/building.md) · [v0.3.0 test results](docs/hero-verification.md) · [v0.2.0 test results](docs/verification.md) · [Release history](CHANGELOG.md) · [Title screen](docs/media/title-descent.webp) · [Report a bug](https://github.com/xLillium/astrhades/issues/new)
 
 <p align="center">
   <sub>Created in <a href="https://t3.codes">T3 Code</a> &nbsp;◆&nbsp; Powered by <a href="https://github.com/turanszkij/WickedEngine">Wicked Engine</a></sub>
