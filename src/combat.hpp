@@ -70,7 +70,7 @@ struct Hero {
     float attackBuffer=0,dashBuffer=0,specialBuffer=0,invocationBuffer=0;
     float dashStrike=0,phantom=0,precision=0;
     bool riposte=false,flourish=false,counter=false;
-    V dashFrom{};
+    V dashFrom{},dashTo{},dashExit{};
     float progress()const{return sat(time/duration);}
 };
 struct Foe {

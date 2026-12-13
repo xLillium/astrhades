@@ -54,16 +54,18 @@ bool HeroRig::load(){
     std::copy_n(sc.armatures[0].boneCollection.begin(),count,bones.begin());
     auto find=[&](std::string name){return index(sc.Entity_FindByName("mixamorig:"+name));};
     hip=find("Hips");spine=find("Spine");chest=find("Spine2");neck=find("Neck");head=find("Head");
-    if(hip!=0||spine<0||chest<0||neck<0||head<0)return false;
+    ribs=find("Spine1");
+    if(hip!=0||spine<0||ribs<0||chest<0||neck<0||head<0)return false;
     for(int i=0;i<2;++i){
         std::string side=i?"Left":"Right";
         thigh[i]=find(side+"UpLeg");
         shin[i]=find(side+"Leg");
         ankle[i]=find(side+"Foot");
         toe[i]=find(side+"ToeBase");
+        clavicle[i]=find(side+"Shoulder");
         arm[i]={find(side+"Arm"),find(side+"ForeArm"),find(side+"Hand")};
         if(thigh[i]<0||shin[i]<0||ankle[i]<0||toe[i]<0||
-           arm[i].upper<0||arm[i].lower<0||arm[i].wrist<0)return false;
+           clavicle[i]<0||arm[i].upper<0||arm[i].lower<0||arm[i].wrist<0)return false;
     }
     for(int i=0;i<count;++i){
         const auto* t=sc.transforms.GetComponent(bones[i]);
@@ -136,6 +138,14 @@ bool HeroRig::load(){
     for(int ring=0;ring<2;ring++)for(int i=0;i<8;i++){
         auto& clip=gait[ring][i];
         if(!read(steps::takes[ring][i],clip)||clip.keys.size()!=(ring?19:31))return false;
+        // Separate the direction of the take from its changing pelvic
+        // twist. Each clip has a different natural facing on a diagonal.
+        for(size_t n=0;n+1<clip.keys.size();++n){
+            const auto& p=clip.keys[n];
+            const P line=p[thigh[0]].position-p[thigh[1]].position;
+            clip.midline+=dir(heading((facing*rotation(p[hip].rotation)).vec(line)));
+        }
+        clip.midline=clip.midline.unit({0,1});
         for(int j=0;j<count;j++){
             const auto& a=clip.keys.front()[j];
             const auto& b=clip.keys.back()[j];
@@ -202,10 +212,11 @@ void HeroRig::Clip::sample(Pose& dst,float phase,float weight)const{
         p.rotation=weight>=1?q:slerp(p.rotation,q,weight);
     }
 }
-void HeroRig::sampleGait(Pose& pose)const{
-    if(movement.move<=0)return;
+float HeroRig::sampleGait(Pose& pose)const{
+    if(movement.move<=0)return 0;
     Pose locomotion=bind;
     float sum=0;
+    V midline{};
     for(int ring=0;ring<2;ring++){
         float mixSpeed=ring?movement.run:1-movement.run;
         if(mixSpeed<=.0001f)continue;
@@ -213,6 +224,7 @@ void HeroRig::sampleGait(Pose& pose)const{
             const float w=movement.weight[i]*mixSpeed;
             if(w<.0001f)continue;
             sum+=w;
+            midline+=gait[ring][i].midline*w;
             gait[ring][i].sample(locomotion,movement.cycle,w/sum);
         }
     }
@@ -221,6 +233,7 @@ void HeroRig::sampleGait(Pose& pose)const{
         pose[i].position=mix(pose[i].position,locomotion[i].position,w);
         pose[i].rotation=slerp(pose[i].rotation,locomotion[i].rotation,w);
     }
+    return midline.angle();
 }
 void HeroRig::forwardPose(const Pose& pose){
     for(int i=0;i<count;++i){
@@ -470,19 +483,21 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     const V burst=h.dashDir.rot(-headingAngle).unit({0,1});
     const float landing=movement.compression;
     const float moving=movement.move,running=movement.run,cycle=movement.cycle;
-    const float gaitWeight=moving*steps::reach(movement.speed);
     float breath=std::sin(3.2f*clock);
 
-    auto action=playback.advance(h,weapon,gaitWeight,running,cycle,breath,loss,dt,reset,v);
     Pose pose=idle.keys[0];
     idle.sample(pose,frac(clock*.25f),display?.23f:.39f);
-    sampleGait(pose);
+    const float midline=sampleGait(pose);
+    const auto weight=body.advance(h,weapon,movement,headingAngle,clock,loss,dt,reset,display,midline);
+    auto action=playback.advance(h,weapon,weight.carry,weight.run,cycle,breath,loss,dt,reset,weight.direction);
+    action.stance=action.stance+weight.arms;
+    action.open=sat(action.open+weight.open);
     // Absorb the landing with the pelvis and let the hips rise between
     // supports. Keep some of the recorded asymmetry and lateral transfer.
     const float compression=.5f+.5f*std::cos((cycle-mix(.238f,.134f,running))*2*tau);
-    const float body=mix(.844f,.852f,running)-mix(.026f,.044f,running)*compression;
+    const float height=mix(.844f,.852f,running)-mix(.026f,.044f,running)*compression;
     const float lateral=sq(sq(v.x));
-    pose[hip].position.y=mix(pose[hip].position.y,body-.021f*lateral-.016f*sq(std::max(0.f,v.z))*(1-running),moving*.913f);
+    pose[hip].position.y=mix(pose[hip].position.y,height-.021f*lateral-.016f*sq(std::max(0.f,v.z))*(1-running),moving*.913f);
     pose[hip].position.x*=1-.40f*moving;
     pose[hip].position.z*=1-.49f*moving;
     // Map the lunge and recovery to the actual hit window. Combo speed, cancels
@@ -502,10 +517,11 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     pose[hip].position.z+=.016f*hit.torso.z;
     pose[hip].position.x+=ground*(.027f-.054f*wind);
     if(movement.stepping>=0){
-        const float weight=movement.rise[movement.stepping];
-        pose[hip].position.y-=weight*.157f;
-        pose[hip].position.x+=weight*(movement.stepping?.201f:-.201f);
+        const float lift=movement.rise[movement.stepping];
+        pose[hip].position.y-=lift*.157f;
+        pose[hip].position.x+=lift*(movement.stepping?.201f:-.201f);
     }
+    pose[hip].position+=facing.vec(weight.shift);
     if(loss>0)pose[hip].position=mix(pose[hip].position,P{-.012f,.52f,-.027f},loss);
     // Use the fitted curl for both Talons through every pose and interruption.
     for(int k=0;k<2;k++){
@@ -519,13 +535,14 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
         }
     }
     forwardPose(pose);
-    // Stabilize the shoulder line against cursor changes while the hips follow
-    // the direction of travel. A finisher turns through a complete revolution.
-    const float turn=action.stance.turn*pi/180.f;
+    // Let the pelvis lead, followed by the ribs and the shoulder blades.
+    // The animation can lag the aim without moving the gameplay heading.
+    const float turn=action.stance.turn*pi/180.f+weight.ribs;
     float waist=heading(world[thigh[0]].o-world[thigh[1]].o);
     const float bearing=std::clamp(movement.pivotOffset(),-1.11f,1.11f);
     const float follow=mix(movement.lag*.81f,bearing,ground*.774f);
-    float stance=mix(.286f,.81f*waist+.146f*v.x,moving)+follow;
+    const float pelvis=weight.alignment+.23f*wrapAngle(waist-midline)*sq(moving);
+    float stance=pelvis+follow+weight.pelvis;
     // A dash can interrupt the fastest part of a turn. Inherit the world
     // heading of the hips until the feet have cleared the floor.
     if(reset||display||spin)unwind=0;
@@ -556,16 +573,35 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     float twist=wrapAngle(turn-sternum);
     const float acceleration=std::clamp(movement.brake.z*.0019f,-.062f,.062f);
     const float lean=.083f*ground+(.108f+.066f*v.z)*running+(.164f+.356f*burst.z)*dash+
-                     .17f*wind+.114f*landing+.247f*hit.torso.z+.56f*loss+acceleration;
+                     .17f*wind+.114f*landing+.247f*hit.torso.z+.56f*loss+acceleration+weight.lean;
     const float bank=-.094f*v.x*moving-.005f*movement.turn-std::clamp(movement.brake.x*.0018f,-.059f,.059f)
-                     -.201f*hit.torso.x+.063f*loss-burst.x*(.308f*dash-.105f*landing);
-    turnBranch(spine,roll(bank)*pitch(lean*.53f)*yaw(twist*.52f));
-    turnBranch(chest,pitch(lean*.47f)*yaw(twist*.48f));
-    float look=spin?spinAngle:wrapAngle(turn)*.15f+.038f*std::sin(clock*1.7f);
+                     -.201f*hit.torso.x+.063f*loss-burst.x*(.308f*dash-.105f*landing)+weight.bank;
+    turnBranch(spine,roll(bank*.59f)*pitch(lean*.34f)*yaw(twist*.29f));
+    turnBranch(ribs,roll(bank*.34f)*pitch(lean*.36f)*yaw(twist*.36f));
+    turnBranch(chest,roll(bank*.07f)*pitch(lean*.30f)*yaw(twist*.35f));
+    // The retargeted retreats carry a large backward pitch. Balance the
+    // seated armor over the hips using the actual shoulder line. Damp the
+    // shift in the chest on reversals without delaying a cut or a hit.
+    const P center=(world[arm[0].upper].o+world[arm[1].upper].o)*.5f;
+    const P axis=center-world[hip].o;
+    const P measured{std::atan2(axis.z,axis.y),std::atan2(-axis.x,axis.y),0};
+    const float align=body.amount*(1-loss);
+    const P correction=P{.107f-.062f*v.z-.033f*running,.047f*v.x,0}*(moving*align);
+    const auto target=body.balance.follow(measured+correction,53,dt,
+        reset||display||h.act!=Act::Free||h.hit>0||loss>0);
+    const P offset=(target-measured)*(axis.len()/std::max(.1f,(center-world[spine].o).len()));
+    turnBranch(spine,roll(offset.y)*pitch(offset.x));
+    for(int k=0;k<2;k++){
+        const float side=k?-1.f:1.f;
+        turnBranch(clavicle[k],yaw(turn)*roll(side*weight.shoulder[k])*
+                   yaw(side*weight.reach[k]-turn));
+    }
+    float look=spin?spinAngle:wrapAngle(turn)*.15f+.038f*std::sin(clock*1.7f)+weight.look;
     float gaze=turn+std::clamp(wrapAngle(look-turn),-1.14f,1.14f);
-    Frame helm=roll(-.204f*hit.gaze.x-.085f*burst.x*dash)*yaw(gaze+.118f*hit.gaze.x)*
+    turnBranch(neck,roll(-bank*.35f)*yaw(wrapAngle(gaze-turn)*.395f)*pitch(-lean*.33f));
+    Frame helm=roll(-.204f*hit.gaze.x-.085f*burst.x*dash+weight.tilt)*yaw(gaze+.118f*hit.gaze.x)*
               pitch((display?.023f:-.063f)+(.082f+.083f*burst.z)*dash+.083f*landing+.1f*wind+.234f*hit.gaze.z+
-                    .885f*loss+.016f*breath)*axes(rest[head]);
+                    .885f*loss+.016f*breath+weight.nod)*axes(rest[head]);
     turnBranch(head,helm*inverseAxes(world[head]));
 
     // Drive the real shoulder, elbow and glove as one chain. Keep the
@@ -573,7 +609,7 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     motion::Chain chains[2];
     for(int k=0;k<2;k++){
         auto [upper,lower,wrist]=arm[k];
-        chains[k]=motion::build(k?action.stance.left:action.stance.right,k,turn,world[upper].o,
+        chains[k]=motion::build(k?action.stance.left:action.stance.right,k,turn+weight.armLag,world[upper].o,
               (rest[lower].o-rest[upper].o).len(),(rest[wrist].o-rest[lower].o).len(),weapon);
     }
     motion::connect(chains[0],chains[1],action.support);

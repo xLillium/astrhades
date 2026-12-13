@@ -347,8 +347,21 @@ void seat(Chain& c,P axis,float strength){
     float d=std::clamp((wrist-shoulder).len(),.14f,a+b-.0004f);
     P pole=(c.upper.y-along*dot(c.upper.y,along)).unit();
     float mid=(a*a-b*b+d*d)/(2*d);
-    P elbow=shoulder+along*mid+pole*std::sqrt(std::max(0.f,a*a-mid*mid));
+    const float radius=std::sqrt(std::max(0.f,a*a-mid*mid));
+    const P centre=shoulder+along*mid;
+    P elbow=centre+pole*radius;
     c.hand.o=shoulder+along*d;
+    // Both grip points are fixed. The elbow still has a circular locus
+    // around the shoulder-to-wrist axis. Let it follow the glove a little
+    // on a hard change of direction instead of taking it all at the wrist.
+    const float bend=dot(c.hand.y,(c.hand.o-elbow).unit());
+    const P tangent=cross(along,pole);
+    const float follow=smooth((.93969f-bend)/.078f);
+    if(follow>0){
+        const float arc=std::clamp(-dot(c.hand.y,tangent)*1.58f,-.312f,.312f)*follow;
+        const P relaxed=centre+(pole*std::cos(arc)+tangent*std::sin(arc))*radius;
+        if(dot(c.hand.y,(c.hand.o-relaxed).unit())>bend)elbow=relaxed;
+    }
     c.upper=redirect(c.upper,c.upper.y,(elbow-shoulder).unit());
     c.forearm=redirect(c.forearm,c.forearm.y,(c.hand.o-elbow).unit());
     c.forearm.o=elbow;

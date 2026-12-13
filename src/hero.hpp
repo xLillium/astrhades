@@ -3,6 +3,7 @@
 #include "geometry.hpp"
 #include "motion.hpp"
 #include "locomotion.hpp"
+#include "posture.hpp"
 
 namespace vow {
 
@@ -24,6 +25,7 @@ struct Footprint {
     float clearance=0;
 };
 class HeroRig {
+    friend struct PoseProbe; // read-only measurements in the renderer tests
     static constexpr int count=66;
     struct Joint {
         P position{};
@@ -32,6 +34,7 @@ class HeroRig {
     using Pose=std::array<Joint,count>;
     struct Clip {
         std::vector<Pose> keys;
+        V midline{};
         void sample(Pose& dst,float phase,float weight)const;
     };
     struct ArmChain {int upper,lower,wrist;};
@@ -52,13 +55,15 @@ class HeroRig {
     Clip gait[2][8];
     steps::Mixer movement;
     V pivotPoint[2][2]{};
-    void sampleGait(Pose& pose)const;
+    float sampleGait(Pose& pose)const;
     std::array<XMFLOAT4,count> talonCurl{};
-    int hip=0,spine=0,chest=0,neck=0,head=0;
+    int hip=0,spine=0,ribs=0,chest=0,neck=0,head=0;
+    int clavicle[2]{};
     int thigh[2]{},shin[2]{},ankle[2]{},toe[2]{};
     ArmChain arm[2]{};
     motion::Playback playback;
     motion::Facing orientation;
+    motion::UpperBody body;
     float lastTime=-1,lastLower=0,unwind=0;
     bool wasSpin=false;
     P previousPosition{};

@@ -1,6 +1,16 @@
 #include "locomotion.hpp"
 
 namespace vow::steps {
+// A retreat across the stance can put both ankles behind the hip on
+// touchdown. Read the stick in flight and open space for that next step.
+static V landingOffset(int k,V exit){
+    const V d=exit.unit();
+    const float s=k?-1.f:1.f;
+    const float cross=sq(dot(d,V{.639f,.769f}));
+    const float open=smooth((cross-.31f)/.66f)*smooth((exit.len()-.55f)/.34f);
+    return (V{.212f*s,.218f*d.z-.045f*s}-ready(k).at)*open;
+}
+
 Stride plan(V local,float speed,float run){
     const float lateral=std::abs(local.x),side=sq(local.x);
     const float forward=std::max(0.f,local.z),back=std::max(0.f,-local.z);
@@ -69,6 +79,25 @@ void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display
     if(move<.001f)move=0;
     cycle=h.gaitCycle();
 
+    const bool landing=dashing&&h.act!=Act::Dash;
+    if(landing){
+        // The free action retains the previous action's clock. A cancel
+        // resets it on the transition tick. The first draw can be one
+        // to several simulation ticks after the landing.
+        touchdown=std::min(dt,h.act==Act::Free?std::max(tick,h.time-h.duration):h.time+tick);
+        // A render interval can span the last displacement and several
+        // following ticks. Recover the exact landing instead of pinning
+        // the airborne position from the previous rendered frame.
+        for(int k=0;k<2;k++){
+            auto& boot=feet[k];
+            boot.last=ready(k);
+            boot.last.at+=landingOffset(k,h.dashExit.rot(-heading));
+            boot.last.at=h.dashTo+(boot.last.at*actorSize).rot(heading);
+            boot.last.yaw+=heading;boot.last.knee+=heading;
+            boot.velocity={};
+        }
+    }
+
     if(h.act!=Act::Swing)attackSerial=-1;
     else if(attackSerial!=h.serial){
         attackSerial=h.serial;
@@ -84,22 +113,22 @@ void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display
     }
 
     if(!dashing&&h.act==Act::Dash)for(auto& foot:feet)foot.takeoff=foot.local;
-    if(dashing&&h.act!=Act::Dash)touchdown=0;
     dashing=h.act==Act::Dash;
-    touchdown=dashing?1.f:std::min(touchdown+dt,1.f);
+    if(dashing)touchdown=1;
+    else if(!landing)touchdown=std::min(touchdown+dt,1.f);
     compression=smooth(touchdown/.043f)*(1-smooth((touchdown-.043f)/.117f));
     const bool active=!stop&&(rate>.053f||(travelling&&speed>.827f));
     elapsed+=dt;
     if(reset||display||h.act!=Act::Free||elapsed>.265f)transition=Transition::Steady;
-    if(!reset&&!display&&h.act==Act::Free&&active!=travelling){
+    if(!reset&&!display&&h.act==Act::Free&&(active!=travelling||landing)){
         transition=active?Transition::Launch:Transition::Brake;
-        elapsed=dt;
+        elapsed=landing?touchdown:dt;
         for(auto& foot:feet){
             foot.from=foot.last;
             foot.carry=foot.velocity;
             foot.planted=false;
         }
-        first=active?int(cycle>=.5f):int(feet[1].from.lift>feet[0].from.lift);
+        first=active?int(cycle>=.5f):landing?int(!h.leftLead):int(feet[1].from.lift>feet[0].from.lift);
     }
     // A stationary hit needs a catch step. Keep the unweighted boot back
     // for a beat, then recover it into the stance. Any command can take over.
@@ -216,6 +245,7 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
         flight.lift+=air*(.068f*(1-ahead)-.046f*extension*ahead);
         Goal leap{mix(guard.at,flight.at,push),mix(guard.yaw,flight.yaw,push),
                   mix(guard.tilt,flight.tilt,push),flight.lift,mix(guard.knee,flight.knee,push)};
+        leap.at+=landingOffset(k,h.dashExit.rot(-facing))*smooth((u-.537f)/.45f);
         if(u<.36f){
             const auto& a=foot.takeoff;
             const float w=smooth(u/.36f);
@@ -319,6 +349,7 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
         float stretch=(ankle-V{s*.111f,0}).len();
         float free=smooth((h.groundSpeed.len()-2.86f)/1.07f)*smooth((stretch-.288f)/.169f);
         float peel=free*(1-smooth(swing/.36f))*(1-smooth((elapsed-.123f)/.067f));
+        peel*=smooth((touchdown-.078f)/.047f);
         result.lift=std::max(result.lift,.079f*peel);
         result.tilt=mix(result.tilt,.263f,peel);
     }

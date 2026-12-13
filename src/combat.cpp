@@ -48,6 +48,7 @@ void Battle::act(const Input& in,float dt){
     if(in.aim.len2()>.035f) h.seek=in.aim.unit();
     else if(movement.len2()>.04f)h.seek=movement.unit();
     h.time+=dt;
+    const bool landed=h.act==Act::Dash&&h.time>=h.duration;
     if(h.act!=Act::Free&&h.time>=h.duration){
         if(h.act==Act::Dash)dashEnd();
         h.act=Act::Free;
@@ -88,6 +89,7 @@ void Battle::act(const Input& in,float dt){
     float speed=h.stagger>0?.31f:1;
     if(h.act==Act::Dash){
         float p=h.progress();
+        h.dashExit=mix(h.dashExit,movement,approach(56.f,dt));
         speed=0;
         float next=sat((h.time+dt)/dashTime);
         displacement=h.dashDir*((1.30f-.30f*(p+next))*(next-p)*4.06f);
@@ -122,10 +124,26 @@ void Battle::act(const Input& in,float dt){
     const float distance=dot(delta,h.velocity)>0?std::min(delta.len(),intended*dt):0;
     h.groundSpeed=delta.unit()*(distance/dt);
     h.braking=movement.len2()<.0001f||distance<.00005f;
+    if(landed){
+        // A sprint lands over the leading boot. At a slower gather the
+        // outside foot needs to open first. Keep sound and dust in sync.
+        const V out=h.groundSpeed.unit(h.dashDir).rot(-h.seek.angle());
+        const bool gather=movement.len2()<=sq(.65f)&&!h.braking;
+        h.leftLead=dot(out,gather?V{1,.644f}:V{-.507f,.421f})>0;
+        h.walk=.05f*tau;
+        play(Cue::Foot,h.dashTo,h.dashDir,int(h.leftLead),1.54f);
+    }
     if(distance<.00005f)h.stationary+=dt;
     else{
         const V local=delta.unit().rot(-h.facing.angle());
-        if(h.stationary>.16f){
+        if(landed){
+            // A fast exit compresses at the start of the stride. At walk
+            // speed move the support window ahead so the toes leave in
+            // time, before the next slow step would exhaust the reach.
+            const float launch=movement.len()*walkSpeed*speed;
+            const float phase=steps::entryPhase(local,launch,runBlend(launch),h.leftLead);
+            h.walk=mix(phase,.05f,smooth((launch-4.33f)/1.82f))*tau;
+        }else if(h.stationary>.16f){
             // Free the outside boot on a lateral start. The slight forward
             // stagger decides which leg carries the first stride near centre.
             h.leftLead=dot(local,V{1,.644f})>0;

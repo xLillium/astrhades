@@ -280,6 +280,7 @@ void Battle::lanceHit(Bolt& b,Foe& e){
 }
 void Battle::dashStart(){
     hero.dashFrom=hero.pos;
+    hero.dashExit={};
     if(has(Gift::VoltStep))chain(hero.pos,-1,1,36,7);
     if(has(Gift::Avalanche)){
         // Each knife chooses a target at launch, with a bias toward the dash lane.
@@ -296,8 +297,7 @@ void Battle::dashEnd(){
     auto& h=hero;
     h.pos=room.resolve(h.pos,heroRadius);
     h.dashStrike=.19f;
-    const bool left=dot(h.dashDir.rot(-h.seek.angle()),V{-.507f,.421f})>0;
-    play(Cue::Foot,h.pos,h.dashDir,int(left),1.54f);
+    h.dashTo=h.pos;
     if(has(Gift::IceStep))blast(h.pos,2.58f,32,House::Rime);
     if(has(Gift::Scorch)){
         auto* slot=&fires[0];

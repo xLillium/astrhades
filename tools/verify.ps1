@@ -126,7 +126,8 @@ $study = '--footwork --trace-only --fast --width=1120 --height=630'
 foreach ($case in @(
     @{Name='run'; Args='--scan'; Frames=1920; Rows=768},
     @{Name='walk'; Args='--walk --side --talons'; Frames=1920},
-    @{Name='dodge'; Args='--dashes --side --meridian'; Frames=480},
+    @{Name='dodge'; Args='--dashes --side --meridian --scan'; Frames=480; Rows=1344},
+    @{Name='body'; Args='--body --scan --talons'; Frames=1920; Rows=12960},
     @{Name='combo'; Args='--combos --scan'; Frames=480; Rows=918},
     @{Name='impact'; Args='--reactions --scan'; Frames=480; Rows=1152}
 )) {

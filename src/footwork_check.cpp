@@ -1,6 +1,97 @@
 #include "presentation.hpp"
 
 namespace vow {
+// Read the posed joints after FK, the contact solve and hand attachment.
+// Remove the actor transform so moving the entire body cannot masquerade
+// as arm swing or a change of weight.
+struct PoseProbe {
+    struct FrameSample {
+        float hip,shoulders,bank,lean;
+        P left,right,head,chest;
+    };
+    static FrameSample measure(const HeroRig& rig){
+        const auto& m=rig.world;
+        const P hips=m[rig.thigh[0]].o-m[rig.thigh[1]].o;
+        const P base=m[rig.hip].o;
+        const P right=m[rig.arm[0].upper].o,left=m[rig.arm[1].upper].o;
+        const P shoulder=right-left;
+        const P spine=(right+left)*.5f-base;
+        return {std::atan2(-hips.z,hips.x),std::atan2(-shoulder.z,shoulder.x),
+                std::atan2(shoulder.y,shoulder.flat().len()),std::atan2(spine.z,spine.y),
+                m[rig.arm[1].wrist].o-left,m[rig.arm[0].wrist].o-right,
+                m[rig.head].o-base,spine};
+    }
+};
+
+static void postureScan(Presentation& game,std::ofstream& file){
+    auto& rig=game.actors.hero;
+    file<<"arm,shot,frame,cycle,speed,yaw,hip,shoulder,bank,lean,wrist";
+    for(auto part:{"left","right","head","chest","look","prop","second"})
+        for(char axis:{'X','Y','Z'})file<<','<<part<<axis;
+    file<<"\n";
+    for(Arm arm:{Arm::Dawnfire,Arm::Talons,Arm::Meridian})for(int i=-1;i<=19;i++){
+        Battle b;
+        b.practice(arm);
+        auto& h=b.hero;
+        const V front={0,-1},d=front.rot(tau*(i%8)/8.f);
+        h.pos=-d*(i<8?1.56f:5.5f);
+        h.facing=h.seek=front;
+        RigMetrics metrics;
+        float lo=20,hi=-20,peakHead=0,peakHand=0,peakLean=0;
+        P hand{},second{},head{};
+        double hips=0,shoulders=0,together=0;
+        int samples=0;
+        for(int frame=0;frame<(i<0?720:180);frame++){
+            Input in;
+            in.aim=front;
+            if(frame>=24&&frame<122&&i>=0)in.move=d*(i<8?.29f:1.f);
+            if(i==16){
+                in.move={};in.aim=front.rot(1.63f*smooth((frame-40)/5.f)-2.87f*smooth((frame-91)/12.f));
+            }
+            if(i==17&&frame>=64)in.move=frame<121?-d:V{};
+            if(i==18&&frame>=42&&frame<113)in.attack=true;
+            if(i==19)in.dash=frame==50;
+            b.advance(in);
+            in.dash=false;
+            b.advance(in);
+            b.events.clear();
+            const auto pose=rig.animate(h,arm,frame/60.f,0,false);
+            RigMetrics now;
+            rig.measure(now);
+            metrics.alignment=std::min(metrics.alignment,now.alignment);
+            metrics.soleHeight=std::min(metrics.soleHeight,now.soleHeight);
+            const auto p=PoseProbe::measure(rig);
+            const float degree=180/pi;
+            if(frame>0){
+                peakHead=std::max(peakHead,(p.head-head).len());
+                peakHand=std::max({peakHand,(pose.primary.o-hand).len(),(pose.secondary.o-second).len()});
+            }
+            hand=pose.primary.o;second=pose.secondary.o;head=p.head;
+            if(i<0||(frame>=42&&frame<121)){
+                lo=std::min(lo,p.shoulders);
+                hi=std::max(hi,p.shoulders);
+                peakLean=std::max(peakLean,std::abs(p.lean));
+                hips+=p.hip;shoulders+=p.shoulders;together+=p.hip*p.shoulders;
+                ++samples;
+            }
+            file<<int(arm)<<','<<i<<','<<frame<<','<<h.gaitCycle()<<','<<h.groundSpeed.len()<<','
+                <<pose.base.z.flat().angle()*degree<<','<<p.hip*degree<<','<<p.shoulders*degree
+                <<','<<p.bank*degree<<','<<p.lean*degree<<','<<std::acos(now.alignment)*degree;
+            for(P v:{p.left,p.right,p.head,p.chest,pose.head.z,pose.primary.o,pose.secondary.o})
+                file<<','<<v.x<<','<<v.y<<','<<v.z;
+            file<<'\n';
+        }
+        game.check(metrics.alignment>std::cos(.576f)&&metrics.soleHeight>=0,"posture limits");
+        if(i>=0&&i<16){
+            game.check(together*samples<hips*shoulders,"hips and shoulders counter-rotate");
+            game.check(hi-lo>.109f&&hi-lo<.64f,"upper-body stride range");
+            game.check(peakLean<.208f,"rib cage stays balanced");
+        }
+        if(i<0)game.check(hi-lo>.06f&&peakHand<.038f,"idle weight transfer");
+        if(i<16||i==17)game.check(peakHead<.037f&&peakHand<.10f,"smooth launch, reversal and braking");
+    }
+}
+
 namespace {
 struct Slice {int shot,n;};
 Slice current(const Presentation& game){
@@ -250,6 +341,73 @@ static void comboScan(Presentation& game,std::ofstream& file){
     }
 }
 
+// Sweep a held, released, redirected or reversed stick. Vary the tick
+// on which the renderer last saw the airborne pose before touchdown.
+static void landingScan(Presentation& game,std::ofstream& file){
+    auto& rig=game.actors.hero;
+    file<<"hz,offset,angle,exit,frames,flight,load,drift,roll,gap,knees,low,peak,heel\n";
+    for(int hz:{30,60,120})for(int offset=0;offset<120/hz;++offset)
+    for(int i=0;i<32;++i)for(int mode=0;mode<6;++mode){
+        Battle b;
+        b.practice(game.ui.profile().arm);
+        auto& h=b.hero;
+        const V front={0,-1},d=front.rot(tau*i/32.f);
+        const V exit[]={d,d*.29f,V{},d.right(),-d,d.right()*.62f};
+        h.pos=-d*3.48f;
+        h.facing=h.seek=front;
+        const int stride=120/hz;
+        const int begin=36+offset;
+        int n=0,flying=0,loaded=0;
+        float gap=1,knees=1,low=1,peak=0,roll=0,drift=0,heel=0;
+        Footprint last[2]{};
+        int lead=-1,land=0;
+        for(int frame=0;frame<hz*4/5;++frame){
+            for(int j=0;j<stride;j++,n++){
+                Input in;
+                in.aim=front;
+                in.move=n<begin+10?d:exit[mode];
+                in.dash=n==begin;
+                b.advance(in);
+                for(const auto& e:b.events)if(e.type==Cue::Foot&&e.size>1.5f){
+                    lead=e.value;
+                    land=n+1;
+                }
+                b.events.clear();
+            }
+            const auto pose=rig.animate(h,b.arm,n*tick,0,false);
+            Footprint feet[]={rig.footprint(pose.base,0),rig.footprint(pose.base,1)};
+            float floor=std::min(feet[0].clearance,feet[1].clearance);
+            if(h.act==Act::Dash&&floor>.02f)++flying;
+            if(land&&n-land<=8){
+                peak=std::max(peak,floor);
+                heel=std::max(heel,feet[lead].clearance);
+                ++loaded;
+            }
+            if(n>=begin){
+                low=std::min(low,floor);
+                gap=std::min(gap,(feet[0].ankle-feet[1].ankle).len());
+                knees=std::min(knees,(feet[0].knee-feet[1].knee).len());
+            }
+            if(land&&n-land>=stride){
+                for(int k=0;k<2;k++){
+                    const auto &p=feet[k],&q=last[k];
+                    const bool heelLower=p.heel.y+q.heel.y<p.ball.y+q.ball.y;
+                    const float change=(heelLower?p.heel-q.heel:p.ball-q.ball).flat().len();
+                    if(p.clearance<.015f&&q.clearance<.015f)roll=std::max(roll,change);
+                    if(p.clearance<.006f&&q.clearance<.006f)drift=std::max(drift,change);
+                }
+            }
+            for(int k=0;k<2;++k)last[k]=feet[k];
+        }
+        game.check(flying>=hz/13&&loaded>=hz/15&&low>=0,"dash flight and recovery");
+        game.check(peak<.022f&&heel<.023f,"continuous support through landing");
+        game.check(gap>.19f&&knees>.25f,"clearance on a redirect");
+        game.check(drift<.04f&&roll<.054f,"grounded landing stability");
+        file<<hz<<','<<offset<<','<<i<<','<<mode<<','<<hz*4/5<<','<<flying<<','<<loaded<<','
+            <<drift*1000<<','<<roll*1000<<','<<gap<<','<<knees<<','<<low<<','<<peak*1000<<','<<heel*1000<<'\n';
+    }
+}
+
 // Start and settle against real acceleration and collision resolution.
 // Track the heavier part of contact separately from a rolling heel/toe.
 static void startScan(Presentation& game){
@@ -333,7 +491,9 @@ void Presentation::studyMovement(){
         if(wi::arguments::HasArgument("--scan")){
             std::ofstream result("footwork-scan.csv");
             check(result.good(),"write rig matrix");
-            if(reactions)impactScan(*this,result);
+            if(wi::arguments::HasArgument("--body"))postureScan(*this,result);
+            else if(dashStudy)landingScan(*this,result);
+            else if(reactions)impactScan(*this,result);
             else if(comboStudy)comboScan(*this,result);
             else{
                 turnScan(*this);
