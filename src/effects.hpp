@@ -1,6 +1,7 @@
 #pragma once
 #include "combat.hpp"
 #include "fx.hpp"
+#include "particles.hpp"
 
 namespace vow {
 struct Mote {
@@ -16,6 +17,7 @@ struct Pulse {
 };
 struct Effects {
     Dice dice,footDust{0x9acf98f1u};
+    ImpactParticles particles;
     Signal pendingStep{};
     bool footfall=false;
     std::vector<Mote> motes;

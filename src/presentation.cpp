@@ -330,6 +330,8 @@ void Presentation::Update(float dt){
         effects.groundContact(actors.boots,battle.room.realm(),option.mild);
         effects.draw(battle,option.mild,photo.active,solo);
     }
+    const bool visible=!ui.overTitle()&&!(photo.active&&ui.photoSolo);
+    effects.particles.submit(battle.hero,option.mild,visible);
     audio.update(ui,battle,real);
     if(test)testCapture();
     device.finish();

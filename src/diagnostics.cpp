@@ -219,6 +219,7 @@ void Presentation::inspectRig(){
         for(auto& enemy:actors.monsters)for(auto id:enemy.parts)
             if(stage().objects.GetComponent(id)->IsRenderable())hidden=false;
         check(ui.photoSolo&&hidden&&effects.active==0&&battle.time==pauseTime,"isolated hero");
+        check(effects.particles.hidden()&&effects.particles.frozen(),"hide paused GPU effects");
         snap="isolated";
     }
     if(frame==524){
@@ -227,6 +228,7 @@ void Presentation::inspectRig(){
             if(stage().objects.GetComponent(id)->IsRenderable())visible=true;
         check(!ui.photoSolo&&visible&&battle.time==pauseTime,"restore photographed enemies");
         check(ui.lens==2&&photo.distance<4,"portrait focus and zoom");
+        check(!effects.particles.hidden()&&effects.particles.frozen(),"restore frozen GPU particles");
         snap="zoom";
     }
     if(frame==528)device.press['H']=true;

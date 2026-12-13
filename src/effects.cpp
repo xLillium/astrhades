@@ -272,10 +272,12 @@ void comet(const Bolt& b){
 }
 }
 void Effects::build(){
+    if(!particles.build())wi::backlog::post("GPU impact atlases unavailable, using mesh effects alone.",wi::backlog::LogLevel::Warning);
     motes.reserve(1200);pulses.reserve(100);
     for(auto& id:lamps)id=lamp({},0xffffff,0,4,.63f);
 }
 void Effects::reset(){
+    particles.reset();
     motes.clear();pulses.clear();footfall=false;
 }
 void Effects::light(P pos,Hue h,float power,float radius){
@@ -342,6 +344,7 @@ void Effects::emit(const Signal& s){
     case Cue::Lose:n=36;tint=pink;life=.61f;spread=.86f;break;
     default:return;
     }
+    particles.emit(s,height);
     pulses.push_back({s,0,life});
     if(motes.size()>=1024)return;
     for(int i=0;i<n&&motes.size()<1024;++i){
@@ -387,7 +390,8 @@ void Effects::groundContact(const P (&boots)[2],int realm,bool mild){
     const bool landing=e.size>1;
     const P sole=boots[e.value?1:0];
     if(sole.y>.145f||e.size<.32f||motes.size()>=900)return;
-    const int count=landing?15:e.size>.79f?6:3;
+    particles.contact(sole,realm,landing);
+    const int count=landing?9:e.size>.79f?4:2;
     const Ink dust=realm==1?Ink{.17f,.49f,.59f,.24f}:realm==2?Ink{.59f,.38f,.66f,.22f}:
                             Ink{.59f,.32f,.176f,.24f};
     const Ink light=landing?sea:realm==1?ice:realm==2?vio:hot;
@@ -409,6 +413,7 @@ void Effects::groundContact(const P (&boots)[2],int realm,bool mild){
 }
 
 void Effects::update(float dt){
+    particles.advance(dt);
     for(auto& m:motes){
         m.age+=dt;
         m.velocity*=std::exp(-m.drag*dt);

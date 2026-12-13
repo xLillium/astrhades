@@ -43,6 +43,10 @@ function Invoke-AshenCheck {
     if ($output -notmatch 'Audio 55/55 clips' -or $output -notmatch 'music frames [1-9]') {
         throw "Audio did not play during $Name"
     }
+    if ($Name -in @('hero','tour','rematches','soak','practice') -and
+        $output -notmatch 'GPU particle peaks [1-9][0-9]* sparks / [1-9][0-9]* dust') {
+        throw "No live GPU particles during $Name"
+    }
     if ($output -match 'Rig ([0-9]+) poses / max wrist ([0-9.]+) deg / support gap ([0-9.eE+-]+) mm / low point ([0-9.eE+-]+) m / boot clearance ([0-9.eE+-]+) mm') {
         $culture = [Globalization.CultureInfo]::InvariantCulture
         $bend = [double]::Parse($Matches[2],$culture)

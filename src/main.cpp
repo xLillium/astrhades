@@ -222,6 +222,8 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
         if(rig.samples)out<<"Rig "<<rig.samples<<" poses / max wrist "<<std::acos(std::clamp(rig.alignment,-1.f,1.f))*180/pi
             <<" deg / support gap "<<rig.supportGap*1000<<" mm / low point "<<rig.clearance
             <<" m / boot clearance "<<rig.soleHeight*1000<<" mm\n";
+        const auto& particles=game.effects.particles.peak;
+        out<<"GPU particle peaks "<<particles.lit<<" sparks / "<<particles.soft<<" dust\n";
         if(game.film)out<<"Video starts at "<<Presentation::firstVideoFrame<<"\n";
         if(game.tour&&game.battle.heat==3&&(game.inspected&504)==504)
             out<<"Ember III verified all three rematch warnings and attacks\n";
