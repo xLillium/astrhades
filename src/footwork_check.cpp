@@ -2,6 +2,11 @@
 
 namespace vow {
 namespace {
+struct Slice {int shot,n;};
+Slice current(const Presentation& game){
+    const int frame=game.frame-1;
+    return game.dashStudy?Slice{20+frame/60,frame%60}:Slice{(game.reactions?16:0)+frame/120,frame%120};
+}
 // Sample the actual skin and attachments at independent display rates. This
 // does not advance the live battle or require hundreds of rendered runs.
 void audit(Presentation& game,std::ofstream& file,int rate,float speed,int slice){
@@ -126,10 +131,9 @@ void impactScan(Presentation& game,std::ofstream& file){
 // Use the normal combat integrator in an empty chamber. The dolly follows
 // position only, so the floor and both boots stay visible during a turn.
 void Presentation::studyMovement(){
-    const int shot=(reactions?16:0)+(frame-1)/120;
-    const int n=(frame-1)%120;
+    const auto [shot,n]=current(*this);
     const V front={0,-1};
-    const V travel=front.rot((shot%8)*pi*.25f);
+    const V travel=front.rot((dashStudy?shot-20:shot%8)*pi*.25f);
     if(frame==1){
         if(wi::arguments::HasArgument("--scan")){
             std::ofstream result("footwork-scan.csv");
@@ -163,6 +167,7 @@ void Presentation::studyMovement(){
         if(shot==13)h.pos={-1,-1.7f};
         if(shot==14)h.pos={2.15f,-2.36f};
         if(shot==15)h.pos={0,battle.room.floor.z-1.6f};
+        if(dashStudy)h.pos=-travel*4.05f;
         if(reactions){
             battle.phase=Phase::Fight;
             battle.spawn(Kind::Titan,{9,1},40);
@@ -197,6 +202,10 @@ void Presentation::studyMovement(){
     }
     if(shot==14&&walking)in.move=front.rot(2.42f)*(.08f+.92f*sq(std::sin(pi*(n-12)/82.f)));
     if(shot==15&&n>=12)in.move=-front;
+    if(dashStudy){
+        if(n>=8&&n<48)in.move=travel;
+        in.dash=n==24;
+    }
     if(reactions){
         if(shot==17&&n<79)in.move=front.rot(.75f*pi);
         if(shot==19){
@@ -226,14 +235,13 @@ void Presentation::studyMovement(){
     camera->Eye=xyz(target+offset*distance);
     camera->At=xyz(-offset);camera->Up=xyz(Y);
     camera->aperture_size=.11f;camera->focal_length=distance;
-    camera->fov=2*std::atan((shot>=12&&shot<16?2.16f:1.602f)/distance);
+    camera->fov=2*std::atan((shot>=12&&shot<16?2.16f:dashStudy?1.787f:1.602f)/distance);
     camera->zNearP=.1f;camera->zFarP=75.f;
     camera->UpdateCamera();
 }
 
 void Presentation::measureMovement(){
-    const int shot=(reactions?16:0)+(frame-1)/120;
-    const int n=(frame-1)%120;
+    const auto [shot,n]=current(*this);
     const Hero& h=battle.hero;
     for(int k=0;k<2;k++){
         auto f=actors.hero.footprint(actors.avatar.base,k);
@@ -276,7 +284,16 @@ void Presentation::measureMovement(){
         }
         if(shot==19&&n==44)check(h.act==Act::Dash,"dash cancels reaction");
     }
-    const bool pose=reactions?(n==30||n==34||n==37||n==41||n==44||n==48||n==51||n==56||n==63||n==86):
+    if(dashStudy){
+        check(actors.avatar.base.z.unit().z<-.99f,"visual aim held through directional dodge");
+        if(n>=26&&n<=31){
+            check(h.act==Act::Dash&&dot(h.dashDir,dir(pi+(shot-20)*pi*.25f))>.99f,"resolved dash direction");
+            check(std::min(actors.boots[0].y,actors.boots[1].y)>.02f,"dodge takes flight");
+        }
+        if(n>=34&&n<=38)check(std::min(actors.boots[0].y,actors.boots[1].y)<.022f,"dodge finds floor");
+    }
+    const bool pose=dashStudy?(n==22||n==25||n==27||n==29||n==32||n==34||n==36||n==39):
+                    reactions?(n==30||n==34||n==37||n==41||n==44||n==48||n==51||n==56||n==63||n==86):
                               (n==32||n==39||n==46||n==53||n==60||n==67);
     if(!film&&!wi::arguments::HasArgument("--trace-only")&&pose)
         snap="gait-"+std::to_string(shot)+"-"+std::to_string(n);

@@ -26,7 +26,7 @@ struct Mixer {
     enum class Transition { Steady,Launch,Brake,Recoil };
     Transition transition=Transition::Steady;
     bool travelling=false,dashing=false;
-    float elapsed=0,lastHit=0;
+    float elapsed=0,lastHit=0,touchdown=1,compression=0;
     int first=0;
     Contact feet[2]{};
     void advance(const Hero& h,float heading,float dt,bool reset,bool display);

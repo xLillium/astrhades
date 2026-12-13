@@ -227,7 +227,8 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
         P anchor=lift(h.pos,.036f);
         fx::band(anchor,.552f,.69f,{.078f,.77f,.496f,.36f},{.021f,.58f,.441f,.0f});
         fx::band(anchor,.526f,.56f,{.082f,1.2f,.81f,.82f},{.04f,1.07f,.77f,.73f});
-        P f=lift(h.facing),side=lift(h.facing.right());
+        const V aim=dashing?h.seek:h.facing;
+        P f=lift(aim),side=lift(aim.right());
         fx::tri(anchor+f*.98f,anchor+f*.621f+side*.141f,anchor+f*.621f-side*.141f,{.24f,2.41f,1.81f,1});
         fx::tri(anchor+f*.775f,anchor+f*.61f+side*.107f,anchor+f*.61f-side*.107f,{.004f,.025f,.039f,1});
     }

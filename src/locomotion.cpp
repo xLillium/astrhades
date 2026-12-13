@@ -58,7 +58,10 @@ void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display
     cycle=h.gaitCycle();
 
     if(!dashing&&h.act==Act::Dash)for(auto& foot:feet)foot.takeoff=foot.local;
+    if(dashing&&h.act!=Act::Dash)touchdown=0;
     dashing=h.act==Act::Dash;
+    touchdown=dashing?1.f:std::min(touchdown+dt,1.f);
+    compression=smooth(touchdown/.043f)*(1-smooth((touchdown-.043f)/.117f));
     const bool active=rate>.149f||(travelling&&speed>.827f);
     elapsed+=dt;
     if(reset||display||h.act!=Act::Free||elapsed>.265f)transition=Transition::Steady;
@@ -142,9 +145,24 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
         const float air=std::sin(pi*sat(u));
         const float extension=smooth((u-.29f)/.51f);
         const float push=smooth(u/.28f)*(1-smooth((u-.68f)/.32f));
-        const Goal flight=k?Goal{{-.158f,.127f+.178f*extension},.045f,.24f-.37f*extension,
-                                  .19f*air+.06f*(1-extension),-.115f}:
-                            Goal{{.165f,-.351f-.041f*air},.127f,.574f,.168f*air,.20f};
+        const V d=h.dashDir.rot(-facing).unit({0,1});
+        const float lateral=sq(d.x);
+        const float ahead=smooth(.5f+s*(d.x-.77f*d.z)*.74f);
+        const float reach=mix(.088f,.209f,ahead*extension);
+        Goal flight=k?Goal{{-.158f,.127f+.178f*extension},.045f,.24f-.37f*extension,
+                             .19f*air+.06f*(1-extension),-.115f}:
+                        Goal{{.165f,-.351f-.041f*air},.127f,.574f,.168f*air,.20f};
+        const float back=smooth(-d.z);
+        // Backward propulsion comes from the forward boot. On the flank
+        // separate the knees and let the trailing leg gather in mid-air.
+        flight.at.x+=d.x*(reach-.102f*(1-ahead))+.027f*lateral*s;
+        flight.at.z=mix(flight.at.z,k?.247f+.101f*air:-.105f-.214f*extension,back);
+        flight.at.z*=1-.434f*lateral;
+        flight.tilt=mix(flight.tilt,k?.512f:-.179f,back);
+        flight.tilt=mix(flight.tilt,.354f-.46f*ahead,lateral);
+        flight.knee+=d.x*.246f+s*.19f*lateral;
+        flight.yaw+=d.x*.256f;
+        flight.lift+=air*(.068f*(1-ahead)-.046f*extension*ahead);
         Goal leap{mix(guard.at,flight.at,push),mix(guard.yaw,flight.yaw,push),
                   mix(guard.tilt,flight.tilt,push),flight.lift,mix(guard.knee,flight.knee,push)};
         if(u<.36f){

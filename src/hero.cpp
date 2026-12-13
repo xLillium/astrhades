@@ -458,6 +458,8 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     lastTime=clock;previousPosition=base.o;
     const auto hit=motion::react(h,headingAngle);
     const V v=movement.travel;
+    const V burst=h.dashDir.rot(-headingAngle).unit({0,1});
+    const float landing=movement.compression;
     const float moving=movement.move,running=movement.run,cycle=movement.cycle;
     const float gaitWeight=moving*steps::reach(movement.speed);
     float breath=std::sin(3.2f*clock);
@@ -482,7 +484,7 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     if(dash>0)pose[hip].position.y=mix(pose[hip].position.y,.805f+.103f*std::sin(pi*p),dash);
     pose[hip].position.z=std::clamp(pose[hip].position.z,-.124f,.066f);
     const float ground=(1-moving)*(1-dash)*(1-loss);
-    pose[hip].position.y-=dash*.026f+.056f*hit.load+ground*(.031f+.018f*wind);
+    pose[hip].position.y-=dash*.026f+landing*.065f+.056f*hit.load+ground*(.031f+.018f*wind);
     pose[hip].position.x-=.019f*hit.torso.x;
     pose[hip].position.z+=.016f*hit.torso.z;
     pose[hip].position.x+=ground*(.027f-.054f*wind);
@@ -515,6 +517,7 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     wasSpin=spin;
     if(spin||unwind>0)stance+=spinAngle;
     else stance=mix(stance,turn*.46f,std::max(wind,release));
+    stance+=.296f*burst.x*dash;
     // A strafe can oppose the torso turn. Let the hips follow the shoulders
     // before the whole remainder of that rotation reaches the lower spine.
     stance=turn-std::clamp(wrapAngle(turn-stance),-1.09f,1.09f);
@@ -527,15 +530,15 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     float sternum=heading(world[arm[0].upper].o-world[arm[1].upper].o);
     float twist=wrapAngle(turn-sternum);
     const float acceleration=std::clamp(movement.brake.z*.0019f,-.062f,.062f);
-    const float lean=.083f*ground+(.108f+.066f*v.z)*running+.52f*dash+.17f*wind+.247f*hit.torso.z+.56f*loss+acceleration;
+    const float lean=.083f*ground+(.108f+.066f*v.z)*running+(.164f+.356f*burst.z)*dash+.17f*wind+.114f*landing+.247f*hit.torso.z+.56f*loss+acceleration;
     const float bank=-.094f*v.x*moving-.005f*movement.turn-std::clamp(movement.brake.x*.0018f,-.059f,.059f)
-                     -.201f*hit.torso.x+.063f*loss;
+                     -.201f*hit.torso.x+.063f*loss-burst.x*(.308f*dash-.105f*landing);
     turnBranch(spine,roll(bank)*pitch(lean*.53f)*yaw(twist*.52f));
     turnBranch(chest,pitch(lean*.47f)*yaw(twist*.48f));
     float look=spin?spinAngle:wrapAngle(turn)*.15f+.038f*std::sin(clock*1.7f);
     float gaze=turn+std::clamp(wrapAngle(look-turn),-1.14f,1.14f);
-    Frame helm=roll(-.204f*hit.gaze.x)*yaw(gaze+.118f*hit.gaze.x)*
-              pitch((display?.023f:-.063f)+.165f*dash+.1f*wind+.234f*hit.gaze.z+
+    Frame helm=roll(-.204f*hit.gaze.x-.085f*burst.x*dash)*yaw(gaze+.118f*hit.gaze.x)*
+              pitch((display?.023f:-.063f)+(.082f+.083f*burst.z)*dash+.083f*landing+.1f*wind+.234f*hit.gaze.z+
                     .885f*loss+.016f*breath)*axes(rest[head]);
     turnBranch(head,helm*inverseAxes(world[head]));
 

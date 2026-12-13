@@ -194,6 +194,19 @@ Pose sample(const Hero& h,Arm weapon,float moving,float run,float cycle,float br
         float weight=smooth(p/.245f)*(1-smooth((p-.61f)/.39f));
         Stance leap=spear?drawStaff:paired?talonDash:
                     Stance{29,{-5,38,-28,43,33,-7,1},{16,35,54,38,-22,6,-1}};
+        const V travel=h.dashDir.rot(-h.seek.angle()).unit({0,1});
+        const float back=smooth(-travel.z);
+        const float side=std::abs(travel.x);
+        // Keep a compact guard on a retreat. On a side skip open the
+        // leading shoulder, with the opposite arm balancing the landing.
+        leap=mix(leap,guard,.85f*back+.28f*side*side);
+        leap.turn+=travel.x*(spear?8.f:15.f);
+        if(!spear){
+            leap.right.bank+=9*std::max(0.f,travel.x)+4*back;
+            leap.left.bank+=11*std::max(0.f,-travel.x)+3*back;
+            leap.right.lift-=6*back;
+            leap.left.lift+=8*back;
+        }
         result=mix(result,leap,weight);
         if(!paired&&!spear)open=mix(open,.91f,weight);
     }else if(h.act==Act::Cast){
@@ -229,14 +242,14 @@ Reaction react(const Hero& h,float heading){
 }
 
 float Facing::advance(const Hero& h,float dt,bool reset){
-    // The logical aim is immediate. Turn the mesh over several frames when the
-    // cursor crosses the hero, and look back towards the aim as a dash lands.
-    const float target=h.facing.angle();
+    // A dodge moves along dashDir while the upper body tracks the aim.
+    // Avoid two half-turns in one dodge when backing away from the cursor.
+    const bool dodge=h.act==Act::Dash&&h.seek.len2()>.5f;
+    const float target=(dodge?h.seek:h.facing).angle();
     if(reset){angle=target;return angle;}
     if(dt<=0)return angle;
-    const bool landing=h.act==Act::Dash&&h.progress()>.68f&&h.seek.len2()>.5f;
-    float delta=wrapAngle((landing?h.seek.angle():target)-angle);
-    float limit=dt*(h.act==Act::Free?22.f:36.f);
+    float delta=wrapAngle(target-angle);
+    float limit=dt*(h.act==Act::Free||dodge?22.f:36.f);
     if(h.act==Act::Cast||h.act==Act::Swing){
         // Even a sped-up first cut must face its target by the contact frame.
         float deadline=h.act==Act::Cast?.063f:h.duration*.193f;

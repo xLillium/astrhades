@@ -54,6 +54,22 @@ static void armsInMotion(){
                 validate(sample({},weapon,steps::reach(speed),run,t,std::sin(t*tau),0,travel));
             }
         }
+        // All the way around the hero the look direction is independent
+        // from the burst, including a retreat through the +/-pi seam.
+        for(int slice=0;slice<32;slice++)for(float heading:{.14f,pi-.01f}){
+            Hero h;
+            h.facing=h.seek=dir(heading);
+            Facing look;
+            look.advance(h,0,true);
+            h.dashDir=h.facing=h.seek.rot(tau*slice/32);
+            h.act=Act::Dash;
+            for(int key=0;key<=48;key++){
+                h.time=key/48.f;
+                const auto angle=look.advance(h,dashTime/48,false);
+                CHECK(dot(dir(angle),h.seek)>.999f);
+                validate(sample(h,weapon,.36f,.81f,h.time,1,0));
+            }
+        }
         auto neutral=sample({},weapon,0,0,0,0,0);
         auto [guard,second]=validate(neutral);
         if(weapon==Arm::Dawnfire)CHECK(guard.z.x<-.5f&&guard.z.y>.38f&&guard.z.z>.36f);
