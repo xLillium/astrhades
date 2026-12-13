@@ -120,6 +120,7 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
     float release=cast?std::sin(pi*std::sqrt(p)):0;
     auto pose=hero.animate(h,armament,t,loss,display);
     r.base=pose.base;
+    std::copy_n(pose.soles,2,boots);
     auto& body=*stage().objects.GetComponent(hero.object());
     body.SetForeground(false);
     body.emissiveColor={1,1,1,(display||photo)?1.f:1.55f};

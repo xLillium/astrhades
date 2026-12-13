@@ -276,7 +276,7 @@ void Effects::build(){
     for(auto& id:lamps)id=lamp({},0xffffff,0,4,.63f);
 }
 void Effects::reset(){
-    motes.clear();pulses.clear();
+    motes.clear();pulses.clear();footfall=false;
 }
 void Effects::light(P pos,Hue h,float power,float radius){
     if(active==int(lamps.size()))return;
@@ -291,6 +291,7 @@ void Effects::emit(const Signal& s){
     Ink tint=gleam;
     float spread=1,height=1;
     switch(s.type){
+    case Cue::Foot:pendingStep=s;footfall=true;return;
     case Cue::Impact:case Cue::LanceHit:
         n=int(s.size*20);spread=1.38f*s.size;
         height=s.kind==Kind::Hound?.836f:s.kind==Kind::Titan?1.44f:s.kind==Kind::Regent?1.93f:1.28f;
@@ -343,7 +344,7 @@ void Effects::emit(const Signal& s){
     }
     pulses.push_back({s,0,life});
     if(motes.size()>=1024)return;
-    for(int i=0;i<n;++i){
+    for(int i=0;i<n&&motes.size()<1024;++i){
         V d=dir(dice.unit()*tau);
         P p=lift(s.pos+d*dice.range(.02f,.293f),height+dice.sym()*.186f);
         P v=lift(d*dice.range(1.02f,5.88f)*spread,dice.range(-1.25f,4.99f));
@@ -377,6 +378,36 @@ void Effects::emit(const Signal& s){
         motes.push_back({p,v,0,dur,size,drag,gravity,c,shard});
     }
 }
+// The combat event identifies a boot. Wait for the skinning pose, so fine
+// dust comes from the actual tread even when strafing, turning or braking.
+void Effects::groundContact(const P (&boots)[2],int realm,bool mild){
+    if(!footfall)return;
+    footfall=false;
+    const auto& e=pendingStep;
+    const bool landing=e.size>1;
+    const P sole=boots[e.value?1:0];
+    if(sole.y>.145f||e.size<.32f||motes.size()>=900)return;
+    const int count=landing?15:e.size>.79f?6:3;
+    const Ink dust=realm==1?Ink{.17f,.49f,.59f,.24f}:realm==2?Ink{.59f,.38f,.66f,.22f}:
+                            Ink{.59f,.32f,.176f,.24f};
+    const Ink light=landing?sea:realm==1?ice:realm==2?vio:hot;
+    for(int i=0;i<count;i++){
+        const bool haze=i%3==0;
+        const V v=dir(footDust.unit()*tau);
+        const V wake=v*(landing?1.95f:.763f)-e.dir*(landing?.73f:1.02f);
+        const P start=lift(sole.flat()+v*footDust.range(.03f,.124f),.048f);
+        const float strength=(mild?.56f:1.f)*e.size;
+        if(haze){
+            motes.push_back({start,lift(wake,footDust.range(.33f,.98f)),0,
+                footDust.range(.216f,.395f),.19f+.128f*e.size,4.7f,-.21f,alpha(dust,strength),false,true});
+        }else{
+            motes.push_back({start,lift(wake*footDust.range(.68f,1.53f),footDust.range(.58f,2.4f)),
+                0,footDust.range(.126f,.244f),footDust.range(.009f,.019f),2.72f,10.6f,
+                alpha(i%2?light:gleam,strength*.54f),false});
+        }
+    }
+}
+
 void Effects::update(float dt){
     for(auto& m:motes){
         m.age+=dt;
@@ -546,7 +577,10 @@ void Effects::draw(const Battle& world,bool mild,bool photo,bool solo){
         Ink c=alpha(m.tint,1-sq(1-f));
         P along=m.velocity*.029f+screenUp*.019f;
         P wide=cross(along,toward).unit()*m.width*(.38f+.62f*f)*(photo?.58f:1.f);
-        if(m.shard){
+        if(m.smoke){
+            float radius=m.width*(1-.66f*f*f);
+            glow(m.pos,screenRight*radius,screenUp*(radius*.54f),alpha(c,f),9);
+        }else if(m.shard){
             P p=m.pos;
             P w=wide*(1.21f+std::sin(12*m.age));
             tri(p+along,p-w,p+w,c,c,fade(c,hot,.45f));

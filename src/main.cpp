@@ -195,6 +195,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
             game.snap.clear();
         }
     }
+    game.device.vibrate({});
     // Closing the window on the loading screen can race the async initializer.
     ready=false;
     wi::initializer::WaitForInitializationsToFinish();

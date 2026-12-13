@@ -11,17 +11,20 @@ void Preferences::read(){
         gentle=m!=0;mild=f!=0;
         int preset;
         if(in>>preset)graphics=std::clamp(preset,0,2);
+        // Pre-footwork preferences have only five or six values.
+        int feedback;
+        if(in>>feedback)rumble=std::clamp(feedback,0,10);
     }
 }
 void Preferences::save()const{
     std::ofstream out("preferences.txt");
-    out<<effects<<" "<<music<<" "<<shake<<" "<<int(gentle)<<" "<<int(mild)<<" "<<graphics<<"\n";
+    out<<effects<<" "<<music<<" "<<shake<<" "<<int(gentle)<<" "<<int(mild)<<" "<<graphics<<" "<<rumble<<"\n";
 }
 V Layout::button(Screen screen,int i)const{
     switch(screen){
     case Screen::Title:return {titleX(),h*.5f+1+52.f*i};
     case Screen::Pause:return {w*.5f,h*.5f-46+65*i};
-    case Screen::Settings:return {w*.5f,h*.5f-157+61*i+(i==6?28:0)};
+    case Screen::Settings:return {w*.5f,h*.5f-167+55*i+(i==7?20:0)};
     case Screen::Guide:return {w*.5f,h*.5f+299};
     case Screen::End:return {endingX(),h*.5f+162+59*i};
     case Screen::Armory:return {armoryX(),h*.5f+378};
@@ -405,12 +408,12 @@ Choice GameUI::route(const Device& d,Battle& b,const View& view){
     }
     if(screen==Screen::End&&d.restart)return Choice::Play;
     int count=screen==Screen::Title?titleCount():screen==Screen::Pause?5:screen==Screen::Guide?1:
-        screen==Screen::Settings?7:screen==Screen::Abandon?2:3;
+        screen==Screen::Settings?8:screen==Screen::Abandon?2:3;
     bool sub=screen==Screen::Guide||screen==Screen::Settings||screen==Screen::Abandon;
     int previous=selected,point=-1;
     V pos=pointer(layout,d);
     if(d.pointerMoved||click(d)){
-        for(int i=0;i<count;i++)if(hover(pos,layout.button(screen,i),2*layout.halfWidth(screen),screen==Screen::Title?52.f:57.f))point=i;
+        for(int i=0;i<count;i++)if(hover(pos,layout.button(screen,i),2*layout.halfWidth(screen),screen==Screen::Title?52.f:screen==Screen::Settings?54.f:57.f))point=i;
         if(point>=0)selected=point;
     }
     if(d.vertical)selected=(selected+count+d.vertical)%count;
@@ -424,9 +427,9 @@ Choice GameUI::route(const Device& d,Battle& b,const View& view){
         }
     }
     bool activate=d.confirm||(click(d)&&point>=0);
-    if(screen==Screen::Settings&&selected<6&&(activate||d.horizontal)){
-        if(selected<3){
-            int& n=selected==0?options.effects:selected==1?options.music:options.shake;
+    if(screen==Screen::Settings&&selected<7&&(activate||d.horizontal)){
+        if(selected<3||selected==6){
+            int& n=selected==0?options.effects:selected==1?options.music:selected==6?options.rumble:options.shake;
             if(click(d)&&pos.x>layout.w*.5f-19&&pos.x<layout.w*.5f+199)
                 n=std::clamp(int(std::floor((pos.x-layout.w*.5f+7)/18.f)),0,10);
             else if(d.horizontal)n=std::clamp(n+d.horizontal,0,10);

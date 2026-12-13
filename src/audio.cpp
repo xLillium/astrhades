@@ -87,7 +87,9 @@ void Audio::emit(const Signal& e,V listener){
     case Cue::Spawn:play(Summon,isGuardian(e.kind)?.73f:.36f,.25f,x);break;
     case Cue::Wave:play(Wave,.44f);break;
     case Cue::Clear:play(Clear,.56f);break;
-    case Cue::Foot:play(Track(Step0+steps++%3),.31f);break;
+    case Cue::Foot:
+        play(Track(Step0+steps++%3),.128f+.187f*e.size);
+        break;
     case Cue::Swipe:play(Track(Slash0+e.value-1),e.value==3?.6f:.5f);break;
     case Cue::Impact:
         if(impactLock<=0){

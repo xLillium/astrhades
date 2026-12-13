@@ -48,7 +48,7 @@ struct Actors {
     Kit hound,seer,titan,regent,bront,thessa,harpy,ward,reaper;
     Puppet avatar,monsters[maxEnemies];
     Id dawnfire{},talons{},meridian{},visor{},heroLight{},swordLight{},glow[maxEnemies]{};
-    P bladeTip{},bladeBase{},otherTip{};
+    P bladeTip{},bladeBase{},otherTip{},boots[2]{};
     float supportGap=0;
     bool build();
     void draw(const Battle& world,float t,bool mild,bool photo,bool solo);

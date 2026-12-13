@@ -7,7 +7,17 @@ V deadzone(SHORT x,SHORT y){
     return stick.unit()*sat((stick.len()-.19f)/.77f);
 }
 }
+void Device::vibrate(V motors){
+    if(!connected||!usePad)motors={};
+    const WORD low=WORD(sat(motors.x)*65535.f+.5f);
+    const WORD high=WORD(sat(motors.z)*65535.f+.5f);
+    if(low==lastVibration.wLeftMotorSpeed&&high==lastVibration.wRightMotorSpeed)return;
+    XINPUT_VIBRATION state{low,high};
+    if(XInputSetState(index,&state)==ERROR_SUCCESS)lastVibration=state;
+    else lastVibration={};
+}
 void Device::clear(){
+    vibrate({});
     press.fill(false);down.fill(false);
     stick={};right={};buttons=edges=0;
     oldVertical=oldHorizontal=0;
@@ -50,6 +60,7 @@ void Device::sample(HWND hwnd,float dt,bool offline,const XINPUT_STATE* simulate
         else status=XInputGetState(index,&state);
         if(status!=ERROR_SUCCESS){
             bool wasLive=connected;
+            vibrate({});
             connected=false;pad=false;buttons=0;trigger=leftTrigger=0;
             stick=right={};oldVertical=oldHorizontal=0;
             reconnect=.27f;

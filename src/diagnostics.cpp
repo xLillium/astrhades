@@ -376,7 +376,30 @@ void Presentation::checkInput(){
     case 102:check(h.act==Act::Cast||h.specialBuffer>0,"right mouse input buffered during a swing");break;
     case 112:check(h.act==Act::Cast&&h.special>2.6f,"Sunlance released on recovery");break;
     case 122:check(h.act==Act::Dash&&h.facing.x<-.99f&&h.invuln>0,"Space dodge");break;
-    case 141:check(view.zoom<1,"mouse wheel");break;
+    case 141:{
+        check(view.zoom<1,"mouse wheel");
+        // Exercise the same projection as a live cursor at three aspect ratios.
+        wi::scene::CameraComponent testCamera;
+        for(float aspect:{4.f/3,16.f/9,21.f/9}){
+            View testView;
+            testView.update(testCamera,battle,aspect,0,0,0,false,false);
+            const V cursor={.73f,.41f};
+            V stable=testView.aim(cursor,h.pos);
+            V impulse={.19f,-.11f};
+            testView.update(testCamera,battle,aspect,0,1,0,false,false,impulse);
+            check(testView.jitter.len()>.01f,"directional camera response");
+            check((testView.aim(cursor,h.pos)-stable).len()<.00001f,"impacts preserve aim");
+            testView.update(testCamera,battle,aspect,0,1,0,true,false,impulse);
+            check(testView.jitter.len2()==0,"reduced motion rejects recoil");
+            testView.update(testCamera,battle,aspect,0,0,0,false,false,impulse);
+            check(testView.jitter.len2()==0,"disabled camera shake rejects recoil");
+            View coarse=testView;
+            coarse.update(testCamera,battle,aspect,1.f/30,0,0,false,false);
+            for(int i=0;i<4;i++)testView.update(testCamera,battle,aspect,tick,0,0,false,false);
+            check((testView.focus-coarse.focus).len()<.00001f,"camera response rate independence");
+        }
+        break;
+    }
     case 146:check(ui.screen==Screen::Pause,"Escape pause");pauseTime=battle.time;break;
     case 157:check(battle.time==pauseTime,"pause freezes simulation");break;
     case 159:check(ui.screen==Screen::Fight&&battle.time>pauseTime,"P resume");break;
@@ -387,12 +410,19 @@ void Presentation::checkInput(){
     case 212:check(device.usePad&&battle.redraws==1,"controller redraw");break;
     case 220:check(battle.book.count==1&&battle.phase==Phase::Fight&&h.act==Act::Free,"controller accepts without dash");break;
     case 230:check(device.usePad&&h.pos.x>.75f&&h.facing.z<-.99f,"left and right sticks");break;
-    case 236:check(h.act==Act::Dash,"controller dash");break;
+    case 236:
+        check(h.act==Act::Dash,"controller dash");
+        check(feedback.motors(1).len2()>0,"dash creates a controller pulse");
+        check(!device.lastVibration.wLeftMotorSpeed&&!device.lastVibration.wRightMotorSpeed,"synthetic input silences hardware");
+        break;
     case 258:check(h.act==Act::Cast&&h.special>2.7f&&device.triggerEdge,"right trigger");break;
     case 259:check(!device.triggerEdge,"trigger edge");break;
     case 291:check(h.act==Act::Swing&&h.combo==1,"controller X");break;
     case 317:check(h.combo>=2,"held combo");snap="gamepad";break;
-    case 334:check(ui.screen==Screen::Pause,"Start pause");break;
+    case 334:
+        check(ui.screen==Screen::Pause,"Start pause");
+        check(!feedback.motors(1).len2()&&!feedback.recoil().len2(),"pause cancels impact feedback");
+        break;
     case 341:check(ui.screen==Screen::Fight,"B resume");break;
     case 381:
         if(windowless)check(std::abs(GetAspect()-4.f/3)<.001f,"resize to 4:3");

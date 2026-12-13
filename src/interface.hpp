@@ -9,7 +9,7 @@ enum class Screen{Title,Fight,Pause,Guide,Settings,End,Shrine,Build,Abandon,Armo
 enum class Choice{Quiet,Move,Confirm,Play,Resume,Pause,Title,Exit,Changed,Stored,Continue,Retry,Select,Travel};
 
 struct Preferences {
-    int effects=8,music=6,shake=7,graphics=1;
+    int effects=8,music=6,shake=7,graphics=1,rumble=7;
     bool gentle=false,mild=false;
     void read();
     void save()const;

@@ -127,7 +127,7 @@ void Presentation::begin(Choice mode){
     ui.previousBest=ui.profile().best;
     ui.previousOath=ui.profile().maxDifficulty();
     boundary();
-    effects.reset();
+    effects.reset();feedback.reset();
     pilot={};
     if(film)pilot.style=1;
     if(soak){
@@ -155,10 +155,10 @@ void Presentation::boundary(){
     }
     if(checkpointID==battle.phaseSerial&&(battle.phase!=Phase::Exits||savedUrns==battle.urnsBroken))return;
     if(battle.wave!=lastRoom){
-        effects.reset();lastRoom=battle.wave;
+        effects.reset();feedback.reset();lastRoom=battle.wave;
         ui.transition=ui.options.gentle?.168f:.264f;
         view.focus=battle.room.arrival()*.39f;
-        view.exitZoom=0;
+        view.velocity={};view.exitZoom=0;
     }
     checkpointID=battle.phaseSerial;savedUrns=battle.urnsBroken;
     if(battle.phase==Phase::Clear||battle.phase==Phase::Crossing)return;
@@ -186,6 +186,7 @@ void Presentation::choose(Choice c){
 }
 void Presentation::lostFocus(){
     audio.focus(false);
+    feedback.reset();
     device.clear();
     pending={};
     if(ui.screen==Screen::Photo)ui.photoReturn=Screen::Pause;
@@ -248,6 +249,7 @@ void Presentation::Update(float dt){
         if(!test)SetCursor(hideCursor?nullptr:LoadCursor(nullptr,IDC_ARROW));
     }
     const auto& option=ui.options;
+    feedback.advance(real);
     if(ui.screen==Screen::Fight&&!roster){
         auto cmd=device.actions(battle,view.aim(device.mouse,battle.hero.pos));
         if(ui.intercepted||battle.offerOpen()||battle.phase==Phase::Intro){
@@ -276,6 +278,7 @@ void Presentation::Update(float dt){
             effects.update(tick*(battle.freeze>0?.29f:1));
             for(auto& e:battle.events){
                 effects.emit(e);
+                feedback.emit(e);
                 audio.emit(e,battle.hero.pos);
             }
             battle.events.clear();
@@ -285,8 +288,10 @@ void Presentation::Update(float dt){
     }
     if(ui.overTitle()||(roster&&!footwork))clock+=real;
     bool paused=ui.screen!=Screen::Fight;
+    if(paused||battle.offerOpen()||battle.phase==Phase::Intro)feedback.reset();
+    if(!test)device.vibrate(feedback.motors(option.rumble*.1f));
     view.update(*camera,battle,GetAspect(),paused?0:real,option.shake*.1f,
-                paused?0:device.wheel,option.gentle,roster||ui.overTitle());
+                paused?0:device.wheel,option.gentle,roster||ui.overTitle(),feedback.recoil());
     if(test&&!paused&&!menus&&!inputs&&!roster&&!gallery&&(battle.phase==Phase::Fight||battle.phase==Phase::Clear)){
         device.mouse=view.project(lift(battle.hero.pos+battle.hero.seek*4.38f,.88f));
     }
@@ -320,6 +325,7 @@ void Presentation::Update(float dt){
         temple.update(battle,clock);
         const bool solo=photo.active&&ui.photoSolo;
         actors.draw(battle,clock,option.mild,photo.active,solo);
+        effects.groundContact(actors.boots,battle.room.realm(),option.mild);
         effects.draw(battle,option.mild,photo.active,solo);
     }
     audio.update(ui,battle,real);
@@ -364,6 +370,9 @@ void Presentation::testInput(){
     if(!menus)return;
     if(frame>=132&&frame<137)device.vertical=1;
     if(frame==137||frame==143||frame==149)device.horizontal=1;
+    if(frame==154)device.vertical=1;
+    if(frame==156)device.horizontal=-1;
+    if(frame==158)device.horizontal=1;
     switch(frame){
     case 41:case 70:case 101:case 130:case 250:case 280:device.vertical=1;break;
     case 42:case 71:case 102:case 131:case 168:case 251:case 281:device.confirm=true;break;
@@ -439,6 +448,8 @@ void Presentation::testCapture(){
                   getSSGIEnabled()==(preset==2)&&getSSREnabled()==(preset>0),"switch graphics profile");
         }
         if(frame==152)expect(Screen::Settings,"options");
+        if(frame==156)check(ui.selected==6&&ui.options.rumble==6&&ui.options.shake==7,"rumble slider");
+        if(frame==158)check(ui.options.rumble==7&&ui.options.graphics==1,"independent feedback settings");
         if(frame==195){check(battle.phase==Phase::Gift,"opening draft");snap="opening";}
         if(frame==231)expect(Screen::Build,"build");
         if(frame==248)expect(Screen::Pause,"pause");

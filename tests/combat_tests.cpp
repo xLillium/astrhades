@@ -1,5 +1,6 @@
 #include "../src/combat.hpp"
 #include "../src/motion.hpp"
+#include "../src/feedback.hpp"
 #include "../src/talons.hpp"
 #include "pilot.hpp"
 #include <cstdio>
@@ -45,6 +46,62 @@ static void gait(){
     step(b,16,i);
     CHECK(b.hero.act==Act::Dash&&b.hero.pos.x>2);
     CHECK(steps()==0&&b.hero.walk==0);
+}
+static void tactileFeedback(){
+    Feedback f;
+    f.emit({Cue::Foot,{}});
+    CHECK(!f.motors(1).len2()&&!f.recoil().len2());
+    Signal sweep{Cue::Impact,{},{3,4},0,1.3f};
+    f.emit(sweep);
+    V peak=f.motors(1);
+    CHECK(peak.x>peak.z&&peak.x<=1&&peak.z>0);
+    CHECK((f.motors(.7f)-peak*.7f).len()<.00001f);
+    CHECK((f.motors(2)-peak).len()<.00001f&&!f.motors(-1).len2());
+    CHECK(dot(f.recoil().unit(),sweep.dir.unit())>.9999f);
+    // A flurry cannot saturate either motor or kick the camera repeatedly.
+    V kick=f.recoil();
+    for(int i=0;i<32;++i){
+        f.emit(sweep);
+        f.emit({Cue::Impact,{},{-1,0}});
+    }
+    CHECK((peak-f.motors(1)).len2()==0&&(kick-f.recoil()).len2()==0);
+    f.advance(.068f);
+    CHECK(f.motors(1).x<peak.x&&f.motors(1).x>0&&f.motors(1).z<.14f);
+    CHECK(dot(f.recoil(),kick)<0);
+    f.emit({Cue::Hurt,{},{0,-1}});
+    CHECK(f.motors(1).x>peak.x&&f.recoil().z<0);
+    f.advance(.179f);
+    CHECK(!f.recoil().len2()&&!f.motors(1).z&&f.motors(1).x>0);
+    f.advance(.05f);
+    CHECK(!f.motors(1).len2());
+    for(Cue cue:{Cue::Impact,Cue::WardBreak,Cue::Dash,Cue::Invoke,Cue::Hurt,Cue::Parry,Cue::Lance}){
+        f.reset();
+        f.emit({cue,{}});
+        CHECK(f.motors(1).len2()>0);
+        Feedback coarse=f;
+        coarse.advance(.05f);
+        for(int i=0;i<6;i++)f.advance(tick);
+        CHECK((coarse.motors(1)-f.motors(1)).len()<.00001f);
+        CHECK((coarse.recoil()-f.recoil()).len()<.00001f);
+        f.reset();
+        CHECK(!f.recoil().len2()&&!f.motors(1).len2());
+    }
+    // Consume a buffered edge exactly once when hit-stop ends.
+    for(int action=0;action<3;++action){
+        Battle b=exercise();
+        b.freeze=tick*5;
+        Input input;
+        input.dash=action==0; input.special=action==1; input.attackPressed=action==2;
+        step(b,4,input);
+        CHECK(b.hero.act==Act::Free);
+        step(b,6);
+        CHECK(b.hero.act==(action==0?Act::Dash:action==1?Act::Cast:Act::Swing));
+        CHECK(b.hero.specialBuffer==0&&b.hero.dashBuffer==0&&b.hero.attackBuffer==0);
+        auto count=std::count_if(b.events.begin(),b.events.end(),[&](const Signal& e){
+            return e.type==(action==0?Cue::Dash:action==1?Cue::Lance:Cue::Swipe);
+        });
+        CHECK(count==1);
+    }
 }
 static void mechanics(){
     // A held attack should sequence three distinct strikes and never hit twice per swing.
@@ -211,6 +268,7 @@ int main(int argc,char** argv){
     if(argc==2&&std::string(argv[1])=="--balance")return balanceReport();
     gait();
     directionalMovement();
+    tactileFeedback();
     armsInMotion();
     mechanics();
     timing();

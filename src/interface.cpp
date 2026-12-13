@@ -230,8 +230,8 @@ struct Painter {
         panel(cx,cy,769,701);
         text("OPTIONS",cx,cy-272,51,ivory,true,3);
         rule(cx,cy-222,394);
-        const char* labels[]={"Sound effects","Music","Camera shake","Reduced motion","Reduced flashes","Graphics"};
-        for(int i=0;i<6;i++){
+        const char* labels[]={"Sound effects","Music","Camera shake","Reduced motion","Reduced flashes","Graphics","Controller rumble"};
+        for(int i=0;i<7;i++){
             float y=ui.layout.button(Screen::Settings,i).z;
             bool sel=i==ui.selected;
             if(sel){
@@ -241,8 +241,8 @@ struct Painter {
                 rhombus(cx-314,y,8,gold);rhombus(cx+314,y,8,gold);
             }
             text(labels[i],cx-286,y+1,28,sel?ivory:gold,true,.5f,1,WIFALIGN_LEFT);
-            if(i<3){
-                int n=i==0?ui.options.effects:i==1?ui.options.music:ui.options.shake;
+            if(i<3||i==6){
+                int n=i==0?ui.options.effects:i==1?ui.options.music:i==6?ui.options.rumble:ui.options.shake;
                 for(int j=0;j<10;j++)rhombus(cx+11+j*18,y,10.45f,j<n?gold:0x433849);
                 text(std::to_string(n*10)+"%",cx+242,y,23,ivory);
             }else if(i==5){
@@ -253,7 +253,7 @@ struct Painter {
                 text(on?"ON":"OFF",cx+177,y,24,on?cyan:ivory,false,1.56f);
             }
         }
-        button(6,"BACK");
+        button(7,"BACK");
         text(ui.pad?"D-pad to adjust     /     B to return":"Left / right to adjust     /     Esc to return",cx,cy+302,19.5f,muted);
     }
     void pause(const Battle& b){

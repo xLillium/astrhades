@@ -292,6 +292,7 @@ void Battle::dashEnd(){
     auto& h=hero;
     h.pos=room.resolve(h.pos,heroRadius);
     h.dashStrike=.19f;
+    play(Cue::Foot,h.pos,h.dashDir,1,1.54f);
     if(has(Gift::IceStep))blast(h.pos,2.58f,32,House::Rime);
     if(has(Gift::Scorch)){
         auto* slot=&fires[0];

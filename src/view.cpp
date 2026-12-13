@@ -1,15 +1,18 @@
 #include "view.hpp"
 namespace vow {
 void View::update(wi::scene::CameraComponent& camera,const Battle& b,float aspectRatio,
-                  float dt,float shake,float wheel,bool reduced,bool overview){
+                  float dt,float shake,float wheel,bool reduced,bool overview,V response){
     aspect=std::max(.45f,aspectRatio);
     const auto& h=b.hero;
     desired=std::clamp(desired-wheel*.048f,.795f,1.31f);
     zoom=mix(zoom,desired,approach(8,dt));
     V target={h.pos.x*(reduced?.257f:.435f),h.pos.z*(reduced?.54f:.636f)};
     if(!reduced){
-        target+=h.velocity*.049f;
-        target+=h.seek*.306f;
+        // Predict from resolved motion, including a short look towards the
+        // end of a dash. Pushing against the rim cannot drag the camera.
+        target+=h.groundSpeed*.068f;
+        if(h.act==Act::Dash)target+=h.dashDir*(.62f*(1-smooth(h.progress())));
+        target+=h.seek*.318f;
     }
     target.x=std::clamp(target.x,-5.1f,5.1f);
     target.z=std::clamp(target.z,-5.16f,5.16f);
@@ -28,12 +31,22 @@ void View::update(wi::scene::CameraComponent& camera,const Battle& b,float aspec
     if(b.phase==Phase::Intro)target={0,1.2f};
     if(b.room.haven())target=mix(target,V{0,1.2f},.56f);
     if(overview)target={0,.51f};
-    focus=mix(focus,target,approach(reduced?4.7f:7.8f,dt));
-    V look=focus;
-    float kick=sq(b.trauma)*shake;
-    look.x+=(.21f*std::sin(b.clock*84)+.092f*std::sin(b.clock*147))*kick;
-    look.z+=(.179f*std::sin(b.clock*107)+.119f*std::cos(b.clock*132))*kick;
-    if(overview)look=target;
+    // Closed-form critically damped tracking. Preserve velocity through
+    // direction changes without oscillating when the player releases input.
+    const float omega=reduced?10.3f:17.2f;
+    const V error=focus-target;
+    const V c=velocity+error*omega;
+    const float decay=std::exp(-omega*dt);
+    focus=target+(error+c*dt)*decay;
+    velocity=(velocity-c*(omega*dt))*decay;
+    jitter={};
+    if(!reduced&&!overview&&shake>0){
+        const float kick=sq(b.trauma);
+        V vibration{.158f*std::sin(b.clock*84)+.072f*std::sin(b.clock*147),
+                    .133f*std::sin(b.clock*107)+.084f*std::cos(b.clock*132)};
+        jitter=(vibration*kick+response)*shake;
+    }
+    V look=overview?target:focus+jitter;
     front=front.unit();up=up.unit();
     eye=lift(look,.564f)-front*29.12f;
     float size=std::max(b.room.floor.z/8.32f,b.room.floor.x/11.2f);
@@ -55,7 +68,8 @@ V View::project(P world)const{
 V View::aim(V mouse,V hero)const{
     P ray=front+X*((mouse.x*2-1)*aspect*scale)+up*((1-mouse.z*2)*scale);
     float t=(.88f-eye.y)/std::min(-.01f,ray.y);
-    V target=(eye+ray*t).flat()-hero;
+    // A hit can nudge the picture, never the player’s next aim ray.
+    V target=(eye+ray*t).flat()-jitter-hero;
     return target.len2()<sq(.26f)?V{}:target.unit();
 }
 void PhotoView::show(wi::scene::CameraComponent& camera,const Battle& b,const Device& input,

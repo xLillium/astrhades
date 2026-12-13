@@ -184,7 +184,7 @@ void Presentation::measureMovement(){
         check(h.velocity.len()>(walkStudy?1.86f:6.64f),"unobstructed movement");
         check(dot(h.facing,V{0,-1})>.999f,"hold aim while moving");
     }
-    if(!film&&(n==32||n==39||n==46||n==53||n==60||n==67))
+    if(!film&&!wi::arguments::HasArgument("--trace-only")&&(n==32||n==39||n==46||n==53||n==60||n==67))
         snap="gait-"+std::to_string(shot)+"-"+std::to_string(n);
     if(frame==frames)footLog.close();
 }

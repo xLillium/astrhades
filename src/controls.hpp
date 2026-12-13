@@ -19,6 +19,9 @@ struct Device {
     void sample(HWND window,float dt,bool offline,const XINPUT_STATE* simulated=nullptr);
     Input actions(const Battle& world,V aim) const;
     void finish(){press.fill(false);wheel=0;}
+    // Only controllers used by this session ever receive motor commands.
+    XINPUT_VIBRATION lastVibration{};
+    void vibrate(V motors);
     void clear();
 };
 }

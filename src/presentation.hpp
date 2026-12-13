@@ -7,6 +7,7 @@
 #include "armory_view.hpp"
 #include "interface.hpp"
 #include "audio.hpp"
+#include "feedback.hpp"
 #include "../tests/pilot.hpp"
 
 namespace vow {
@@ -23,6 +24,7 @@ struct Presentation final : wi::RenderPath3D {
     GameUI ui;
     Effects effects;
     Audio audio;
+    Feedback feedback;
     float accumulator=0;
     bool tour=false,menus=false,idle=false,onTitle=false,inputs=false,soak=false,film=false;
     static constexpr int firstVideoFrame=19;

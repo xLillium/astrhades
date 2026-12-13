@@ -133,7 +133,8 @@ void Battle::act(const Input& in,float dt){
         h.stationary=0;
         const int support=int(h.walk/pi);
         h.walk+=strideAngle(distance,distance/dt,local);
-        if(int(h.walk/pi)!=support)play(Cue::Foot,h.pos,h.groundSpeed.unit(),h.gaitCycle()>=.5f);
+        if(int(h.walk/pi)!=support)
+            play(Cue::Foot,h.pos,h.groundSpeed.unit(),int(h.gaitCycle()>=.5f),sat(distance/(dt*walkSpeed)));
     }
     if(h.act==Act::Dash)shatterUrns(h.pos,.86f);
     h.knock*=std::exp(-11*dt);
