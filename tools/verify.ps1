@@ -128,7 +128,7 @@ foreach ($case in @(
     @{Name='walk'; Args='--walk --side --talons'; Frames=1920},
     @{Name='dodge'; Args='--dashes --side --meridian --scan'; Frames=480; Rows=1344},
     @{Name='body'; Args='--body --scan --talons'; Frames=1920; Rows=12960},
-    @{Name='combo'; Args='--combos --scan'; Frames=480; Rows=918},
+    @{Name='combo'; Args='--combos --scan'; Frames=960; Rows=7344},
     @{Name='impact'; Args='--reactions --scan'; Frames=480; Rows=1152}
 )) {
     $label = 'motion-'+$case.Name

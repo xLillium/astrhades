@@ -276,11 +276,12 @@ void impactScan(Presentation& game,std::ofstream& file){
 }
 // Measure planted contacts in full, unbroken combos. Include both speed
 // rings and a stationary start, with and without the attack speed gift.
+// An odd tick spacing samples both legs and changes the render phase too.
 static void comboScan(Presentation& game,std::ofstream& file){
     auto& rig=game.actors.hero;
-    file<<"rate,arm,tempo,direction,combo,frames,ground,air,drift,peak,low,high,gap,speed,accel,peakAt,foot\n";
+    file<<"rate,arm,tempo,direction,combo,frames,ground,air,drift,peak,low,high,gap,speed,accel,peakAt,foot,entry,loaded,knee\n";
     for(int rate:{30,60,120})for(int arm=0;arm<3;arm++)for(int tempo=0;tempo<2;tempo++)
-    for(int i=-1;i<16;i++){
+    for(int i=-1;i<16;i++)for(int entry=36;entry<72;entry+=5){
         Battle b;
         b.practice(Arm(arm));
         if(tempo)b.grant(Gift::Tempo);
@@ -291,13 +292,13 @@ static void comboScan(Presentation& game,std::ofstream& file){
         P velocity[2]{};
         struct Record {
             int frames=0,ground=0,air=0;
-            float drift=0,peak=0,low=1,high=0,gap=2,speed=0,accel=0,peakAt=0;
+            float drift=0,peak=0,low=1,high=0,gap=2,speed=0,accel=0,peakAt=0,loaded=0,knee=0;
             int foot=-1;
         } take[3];
-        for(int t=0;t<208;t++){
+        for(int t=0;t<entry+172;t++){
             Input in;
             in.aim={0,-1};in.move=step;
-            in.attack=t>=36&&b.hero.serial<3;
+            in.attack=t>=entry&&b.hero.serial<3;
             b.advance(in);b.events.clear();time+=tick;
             if((t+1)%(120/rate))continue;
             const auto pose=rig.animate(b.hero,b.arm,time,0,false);
@@ -313,10 +314,16 @@ static void comboScan(Presentation& game,std::ofstream& file){
                     out.high=std::max(out.high,p.clearance);
                     out.speed=std::max(out.speed,v.len());
                     out.accel=std::max(out.accel,(v-velocity[k]).len()*rate);
+                    auto flex=[](const Footprint& f){
+                        const P a=(f.hip-f.knee).unit(),b=(f.ankle-f.knee).unit();
+                        return std::acos(std::clamp(dot(a,b),-1.f,1.f))*180/pi;
+                    };
+                    out.knee=std::max(out.knee,std::abs(flex(p)-flex(q)));
                     if(p.clearance<.015f&&q.clearance<.015f){
                         const bool heel=p.heel.y+q.heel.y<p.ball.y+q.ball.y;
                         const float slip=(heel?p.heel-q.heel:p.ball-q.ball).flat().len();
                         out.drift+=slip;++out.ground;
+                        if(p.clearance<.006f&&q.clearance<.006f)out.loaded=std::max(out.loaded,slip);
                         if(slip>out.peak){out.peak=slip;out.peakAt=b.hero.progress();out.foot=k;}
                     }
                 }
@@ -332,10 +339,16 @@ static void comboScan(Presentation& game,std::ofstream& file){
             const auto& x=take[j];
             file<<rate<<','<<arm<<','<<tempo<<','<<i<<','<<j+1<<','<<x.frames<<','<<x.ground<<','
                 <<x.air<<','<<x.drift*1000/std::max(x.ground,1)<<','<<x.peak*1000<<','<<x.low<<','
-                <<x.high<<','<<x.gap<<','<<x.speed<<','<<x.accel<<','<<x.peakAt<<','<<x.foot<<'\n';
+                <<x.high<<','<<x.gap<<','<<x.speed<<','<<x.accel<<','<<x.peakAt<<','<<x.foot<<','
+                <<entry<<','<<x.loaded*1000<<','<<x.knee<<'\n';
             game.check(x.frames>2&&x.low>=0&&std::isfinite(x.speed),"complete airborne and grounded action");
             game.check(x.gap>.19f&&x.high<.49f&&x.air<x.frames,"separated feet and visible landing");
             game.check((rate<60||x.ground>0)&&x.drift*rate<2.f*std::max(1,x.ground),"moving contact continuity");
+            // A single stutter or crossed step can hide inside a good mean.
+            game.check(x.peak<(rate==30?.066f:.042f)&&x.loaded<(rate==30?.043f:.029f),
+                       "no one-frame slide under a planted boot");
+            game.check(x.speed<42.f&&x.knee<(rate==30?78.f:rate==60?56.f:38.f),
+                       "continuous ankle and knee through a change of support");
             if(i<0)game.check((j==2||!x.air)&&x.drift*rate<.5f*x.ground,"standing weight transfer");
         }
     }
@@ -487,6 +500,8 @@ void Presentation::studyMovement(){
     const auto [shot,n]=current(*this);
     const V front={0,-1};
     const V travel=front.rot((dashStudy?shot-20:shot%8)*pi*.25f);
+    // Repeat the diagonal entries from the matrix with a camera attached.
+    const V diagonal=dir((shot%2?7:1)*pi/4)*(shot>=34?.29f:1.f);
     if(frame==1){
         if(wi::arguments::HasArgument("--scan")){
             std::ofstream result("footwork-scan.csv");
@@ -527,6 +542,11 @@ void Presentation::studyMovement(){
         if(shot==15)h.pos={0,battle.room.floor.z-1.6f};
         if(dashStudy)h.pos=-travel*4.05f;
         if(comboStudy)h.pos=V{0,1.45f};
+        if(comboStudy&&shot>=32){
+            battle.practice(ui.profile().arm);
+            if(shot==33||shot==34)battle.grant(Gift::Tempo);
+            h.pos=V{0,1.35f}-diagonal*3.25f;
+        }
         if(reactions){
             battle.phase=Phase::Fight;
             battle.spawn(Kind::Titan,{9,1},40);
@@ -574,6 +594,10 @@ void Presentation::studyMovement(){
         in.dash=shot==31&&n==36;
         in.special=shot==30&&n==48;
         if(shot==29&&n==30)battle.freeze=.075f;
+        if(shot>=32){
+            in.move=diagonal;
+            in.attack=n>=(shot%2?23:18)&&h.serial<3;
+        }
     }
     if(reactions){
         if(shot==17&&n<79)in.move=front.rot(.75f*pi);
@@ -661,6 +685,10 @@ void Presentation::measureMovement(){
             check(std::min(actors.boots[0].y,actors.boots[1].y)>.02f,"dodge takes flight");
         }
         if(n>=34&&n<=38)check(std::min(actors.boots[0].y,actors.boots[1].y)<.022f,"dodge finds floor");
+    }
+    if(comboStudy&&shot>=32){
+        check(h.facing.z<-.999f,"hold aim on a diagonal entry");
+        if(n==102)check(h.serial>=3,"moving combo completed");
     }
     const bool pose=shot==11?(n>=15&&n<43):
                     comboStudy?(n>=15&&n<82&&n%4==0):

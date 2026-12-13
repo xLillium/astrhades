@@ -342,7 +342,7 @@ void HeroRig::plant(Pose& pose,const Hero& h,float loss,float rotation,float piv
         g=movement.target(h,k,guard,f.o.flat(),f.o.y-rest[ankle[k]].o.y,nod,warp,
                           scale*actorScale,loss<.001f&&!display);
         if(!display&&h.act==Act::Swing&&movement.attackSerial==h.serial)
-            g=movement.drive(h,k,g,rotation,scale*actorScale);
+            g=movement.drive(h,k,g,rotation,scale*actorScale,world[thigh[k]].o.flat().rot(-rotation));
         g.at=g.at.rot(rotation);
         g.yaw+=rotation;
         g.knee+=rotation;
@@ -378,10 +378,21 @@ void HeroRig::plant(Pose& pose,const Hero& h,float loss,float rotation,float piv
     const V ahead=dir(rotation+movement.pivotOffset());
     const V right=ahead.right();
     const V between=(foot[0]-foot[1]).flat();
-    const float close=1-smooth((std::abs(dot(between,ahead))-.223f)/.124f);
+    const float depth=std::abs(dot(between,ahead));
+    const bool striking=h.act==Act::Swing&&!display;
+    const float release=striking?smooth(phase/.093f)*(1-smooth((phase-.866f)/.134f)):0;
+    const float close=1-smooth((depth-mix(.223f,.134f,release))/mix(.124f,.348f,release));
     const float space=.155f-dot(between,right);
     if(space>0&&close>0){
-        const float movable=sat(.5f+7.f*(goals[0].lift-goals[1].lift));
+        float movable=sat(.5f+7.f*(goals[0].lift-goals[1].lift));
+        if(striking){
+            // Absorb a correction with the foot that is off the ground.
+            // If neither has lifted, share it equally rather than snapping
+            // the entire shift from one side to the other.
+            const float a=sq(std::max(0.f,goals[0].lift-.009f));
+            const float b=sq(std::max(0.f,goals[1].lift-.009f));
+            movable=(a+.000003f)/(a+b+.000006f);
+        }
         const V correction=right*(space*close);
         for(int k=0;k<2;k++){
             const V shift=correction*(movable-float(k));
@@ -551,7 +562,7 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     // Accelerate the pelvis through a single continuous turn. The shoulders
     // can anticipate or trail the hips without throwing both boots sideways.
     const float through=spin?sat((h.time+tick)/h.duration):0;
-    const float rotation=spear?-tau*smooth(through/.472f):
+    const float rotation=spear?-tau*smooth((through-.02f)/.497f):
         .196f*std::sin(pi*sat(through/.203f))-tau*smooth((through-.115f)/.538f);
     const float spinAngle=spin?(display?turn-(spear?.38f:paired?.21f:.16f):rotation):
                           wrapAngle(lastLower-headingAngle)*smooth(unwind/.093f);

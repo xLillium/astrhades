@@ -19,6 +19,7 @@ struct Contact {
     Goal last{},from{},local{},takeoff{};
     P velocity{},carry{};
     Goal entry{};
+    V entryLocal{};
     V contact{};
     float contactYaw=0;
     bool caught=false;
@@ -38,6 +39,8 @@ struct Mixer {
     float elapsed=0,lastHit=0,touchdown=1,compression=0,frameTime=0;
     int first=0;
     int attackSerial=-1,brace=1;
+    V landingShift{};
+    float earlyRelease=0;
     Contact feet[2]{};
     float pivotOffset()const{
         return wrapAngle(pivot[0]+.5f*wrapAngle(pivot[1]-pivot[0])-facing);
@@ -45,6 +48,6 @@ struct Mixer {
     void advance(const Hero& h,float heading,float dt,bool reset,bool display);
     Goal target(const Hero& h,int side,Goal guard,V sample,float height,float tilt,
                 float warp,float size,bool lock);
-    Goal drive(const Hero& h,int k,Goal stride,float rotation,float size);
+    Goal drive(const Hero& h,int k,Goal stride,float rotation,float size,V hip);
 };
 }
