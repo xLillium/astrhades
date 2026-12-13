@@ -37,7 +37,10 @@ struct Presentation final : wi::RenderPath3D {
     int checkpointID=-1,savedUrns=-1,lastRoom=0;
     qa::Pilot pilot;
     bool roster=false,inspectHero=false,heroReel=false,talonReel=false,poses=false;
-    bool footwork=false,sideView=false,walkStudy=false,reactions=false,dashStudy=false,floorTest=false;
+    bool movementReel=false;
+    void movementTake();
+    void measureTake();
+    bool footwork=false,sideView=false,walkStudy=false,reactions=false,dashStudy=false,comboStudy=false,floorTest=false;
     std::ofstream footLog;
     Footprint previousBoot[2]{};
     int groundPairs=0;

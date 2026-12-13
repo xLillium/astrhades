@@ -316,17 +316,20 @@ void HeroRig::plant(Pose& pose,const Hero& h,float loss,float rotation,float piv
     steps::Goal goals[2];
     P foot[2],pole[2];
     Frame outward[2],boot[2],tip[2];
-    const bool refine=!display&&((pivot<=0&&step<=0)||loss>.001f);
+    const bool refine=!display;
     for(int k=0;k<2;k++){
         float rise=(k?.021f:.072f)*pivot+(k?.069f*lead:.038f*transfer)+(k?.102f:.046f)*travel;
         float z=k?.245f+.101f*transfer:-.176f-.077f*transfer;
         float x=(k?-.233f:.274f)*(1-.286f*travel);
         steps::Goal guard{{x,z},k?.112f:.244f,pitchFoot[k],rise,k?-.361f:.666f};
+        if(!display&&h.act==Act::Swing)guard=steps::ready(k);
         const auto& f=world[ankle[k]];
         const float nod=std::asin(std::clamp(-(axes(f)*inverseAxes(rest[ankle[k]])).z.y,-1.f,1.f));
         auto& g=goals[k];
         g=movement.target(h,k,guard,f.o.flat(),f.o.y-rest[ankle[k]].o.y,nod,warp,
                           scale*actorScale,loss<.001f&&!display);
+        if(!display&&h.act==Act::Swing&&movement.attackSerial==h.serial)
+            g=movement.drive(h,k,g,rotation,scale*actorScale);
         g.at=g.at.rot(rotation);
         g.yaw+=rotation;
         g.knee+=rotation;
@@ -488,6 +491,10 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     float attackTime=.37f+.73f*smooth(p/.354f)+.91f*smooth((p-.44f)/.48f);
     attack.sample(pose,attackTime/2.8f,lunge);
     if(dash>0)pose[hip].position.y=mix(pose[hip].position.y,.805f+.103f*std::sin(pi*p),dash);
+    if(spin&&!display){
+        const float air=sat((p-.055f)/.593f);
+        pose[hip].position.y+=.078f*4*air*(1-air)-.047f*smooth((p-.597f)/.11f)*(1-smooth((p-.707f)/.2f));
+    }
     pose[hip].position.z=std::clamp(pose[hip].position.z,-.124f,.066f);
     const float ground=(1-moving)*(1-dash)*(1-loss);
     pose[hip].position.y-=dash*.026f+landing*.065f+.056f*hit.load+ground*(.031f+.018f*wind);
@@ -524,7 +531,12 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     if(reset||display||spin)unwind=0;
     else if(wasSpin)unwind=.093f;
     if(unwind>0)unwind=std::max(0.f,unwind-dt);
-    const float spinAngle=spin?turn-(spear?.38f:paired?.21f:.16f):
+    // Accelerate the pelvis through a single continuous turn. The shoulders
+    // can anticipate or trail the hips without throwing both boots sideways.
+    const float through=spin?sat((h.time+tick)/h.duration):0;
+    const float rotation=spear?-tau*smooth(through/.472f):
+        .196f*std::sin(pi*sat(through/.203f))-tau*smooth((through-.115f)/.538f);
+    const float spinAngle=spin?(display?turn-(spear?.38f:paired?.21f:.16f):rotation):
                           wrapAngle(lastLower-headingAngle)*smooth(unwind/.093f);
     if(!unwind)lastLower=headingAngle+spinAngle;
     wasSpin=spin;

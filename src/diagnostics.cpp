@@ -42,7 +42,7 @@ void Presentation::studyPose(){
         if(f==94||f==105)label=f==94?"run":"stride";
     }else if(f<198){
         int n=(f-108)/30;
-        h.act=Act::Swing;h.combo=n+1;h.duration=aspect(battle.arm).timing[n];
+        h.act=Act::Swing;h.combo=h.serial=n+1;h.duration=aspect(battle.arm).timing[n];
         h.time=((f-108)%30)/30.f*h.duration;
         turn=n==1?-1.07f:.88f;half=2.132f;distance=8.91f;
         if(f%30==26)label=n==0?"attack":n==1?"return":"spin";

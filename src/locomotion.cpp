@@ -30,6 +30,13 @@ void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display
     if(reset){
         *this=Mixer{};
         facing=pivot[0]=pivot[1]=heading;
+        for(int k=0;k<2;k++){
+            auto& boot=feet[k];
+            boot.local=ready(k);
+            boot.last=boot.local;
+            boot.last.at=h.pos+(boot.local.at*actorSize).rot(heading);
+            boot.last.yaw+=heading;boot.last.knee+=heading;
+        }
     }else if(dt<=0&&!display)return;
     const V local=h.groundSpeed.rot(-heading);
     const float rate=local.len();
@@ -56,6 +63,20 @@ void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display
     move=mix(move,smooth(rate/.239f),approach(rate>speed?26.f:15.f,dt));
     if(move<.001f)move=0;
     cycle=h.gaitCycle();
+
+    if(h.act!=Act::Swing)attackSerial=-1;
+    else if(attackSerial!=h.serial){
+        attackSerial=h.serial;
+        // The leg already ahead of the push has room to absorb it. A leg
+        // still high in the air is a poor choice of support on an interrupt.
+        for(auto& foot:feet){
+            foot.entry=foot.last;
+            foot.caught=false;
+        }
+        const V axis=(h.facing*6+h.groundSpeed).unit(h.facing);
+        brace=int(dot(feet[1].entry.at-feet[0].entry.at,axis)>=
+                  (feet[1].entry.lift-feet[0].entry.lift)*2.65f);
+    }
 
     if(!dashing&&h.act==Act::Dash)for(auto& foot:feet)foot.takeoff=foot.local;
     if(dashing&&h.act!=Act::Dash)touchdown=0;
@@ -162,7 +183,7 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
         // The small airborne interval is keyed to the same clock as the
         // burst of movement. Unfold the leading leg before the landing.
         foot.planted=false;
-        const float u=h.progress();
+        const float u=sat((h.time+tick)/h.duration);
         const float air=std::sin(pi*sat(u));
         const float extension=smooth((u-.29f)/.51f);
         const float push=smooth(u/.28f)*(1-smooth((u-.68f)/.32f));
@@ -192,6 +213,9 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
             leap={mix(a.at,leap.at,w),mix(a.yaw,leap.yaw,w),mix(a.tilt,leap.tilt,w),
                   mix(a.lift,leap.lift,w),mix(a.knee,leap.knee,w)};
         }
+        // Displacement has already consumed a physics tick in the first
+        // frame. The sole must be off the floor before it can travel.
+        leap.lift+=.029f*smooth(u/.05f)*(1-smooth(u/.265f));
         return finish(leap);
     }
     if(transition==Transition::Recoil){
@@ -246,7 +270,8 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
     // A boot is pinned in chamber coordinates, independent of aim and of the
     // local space of either clip. Release gradually on a redirect or lunge.
     const bool launch=transition==Transition::Launch;
-    const float grip=lock?warp*(launch?1.f:smooth((move-.22f)/.58f)):0.f;
+    const float hold=h.act==Act::Swing?smooth((h.progress()-.306f)/.168f):warp;
+    const float grip=lock?hold*(launch?1.f:smooth((move-.22f)/.58f)):0.f;
     if(grip<=0||swing>=.57f)foot.planted=false;
     else if(!foot.planted&&t<duty&&(launch||move>.78f)){
         const bool start=launch&&first==k&&elapsed<.106f;
@@ -272,5 +297,120 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
     }
     if(launch&&k!=first&&elapsed<.109f)result=transfer(result,elapsed/.109f,.063f);
     return finish(result);
+}
+
+// Keep the incoming boot in chamber space while the lunge travels beneath
+// the pelvis. The opposite foot steps through to catch the second half.
+// The simulation is authoritative, including changes in speed at the rim.
+Goal Mixer::drive(const Hero& h,int k,Goal stride,float rotation,float size){
+    auto& foot=feet[k];
+    const bool spin=h.combo==3;
+    const bool support=k==brace;
+    const float p=sat((h.time+tick)/h.duration);
+    const float s=k?-1.f:1.f;
+    auto blend=[](Goal a,Goal b,float t){
+        return Goal{mix(a.at,b.at,t),a.yaw+wrapAngle(b.yaw-a.yaw)*t,
+                    mix(a.tilt,b.tilt,t),mix(a.lift,b.lift,t),a.knee+wrapAngle(b.knee-a.knee)*t};
+    };
+    const float local=facing+rotation;
+    Goal from=foot.entry;
+    from.at=(from.at-h.pos).rot(-local)/size;
+    from.yaw=wrapAngle(from.yaw-local);
+    from.knee=wrapAngle(from.knee-local);
+    // Acquire the pin just before touchdown. At high speed a single
+    // physics tick at the end of a landing can cover several centimetres.
+    auto hold=[&](Goal& g,bool contact){
+        if(!foot.caught&&contact){
+            foot.contact=h.pos+(g.at*size).rot(local);
+            foot.contactYaw=local+g.yaw;
+            foot.caught=true;
+        }
+        if(foot.caught){
+            g.at=(foot.contact-h.pos).rot(-local)/size;
+            g.yaw=wrapAngle(foot.contactYaw-local);
+        }
+    };
+    const Goal rest=ready(k);
+    const float quick=smooth((.256f-h.duration)/.106f)*move;
+    const float liftOff=support?(spin?.063f:.341f-.045f*move):0.f;
+    const float touchdown=spin?(support?.812f:.673f):(support?.723f:.356f+.088f*quick);
+    const float t=sat((p-liftOff)/(touchdown-liftOff));
+    const float airborne=std::sin(pi*t);
+    Goal goal=rest;
+    if(spin){
+        // Fold the trailing leg under the body. Rotating a running stride
+        // at full extension would describe a wide circle on the floor.
+        const float gather=smooth(p/.194f)*(1-smooth((p-.39f)/.297f));
+        goal.at=mix(rest.at,V{s*.145f,k?.114f:-.151f},gather);
+        goal.tilt=(k?.324f:.619f)*gather;
+        goal.knee=mix(rest.knee,s*.22f,gather);
+        goal=blend(from,goal,smooth(t/.285f));
+        goal.lift+=airborne*(support?.159f:.108f);
+    }else{
+        // A running catch leads the centre of mass slightly. The contact
+        // stays fixed until its release into the locomotion cycle.
+        const V motion=h.groundSpeed.rot(-local)*(h.duration/size);
+        const float runIn=smooth(speed/4.5f);
+        goal.at=mix(rest.at,V{s*.171f,-s*.079f},runIn);
+        goal.at+=motion*(support?.066f:.176f);
+        if(!support)goal.at.z+=.049f*runIn;
+        hold(goal,t>=.943f);
+        const V hip{s*.097f,0};
+        const V delta=from.at-hip;
+        const float reach=delta.len();
+        const float free=smooth((reach-.362f+.057f*runIn)/(.18f-.062f*runIn));
+        // Release from the ball of the foot before a fast strike runs
+        // out of leg. Limit the length in the air as well, so straightening
+        // the knee cannot whip a trailing boot back towards the old pin.
+        if(reach>.367f){
+            const float d=reach-.367f;
+            from.at=hip+delta*((.367f+.095f*d/(d+.095f))/reach);
+        }
+        from.lift*=1-smooth(p/.183f);
+        from.lift+=free*.041f;
+        from.tilt*=1-smooth(p/.239f);
+        goal=blend(from,goal,mix(smooth(t),t,move*.39f*(1-smooth((t-.615f)/.381f))));
+        goal.lift+=airborne*(support?.089f:.074f);
+        goal.tilt+=airborne*(k?-.18f:.34f);
+    }
+    // Let the next running contact overtake the landing, but never drag
+    // an unweighted foot across the ground to meet the gait underneath.
+    const float start=spin?.443f:support?.352f:.623f;
+    const float end=spin?.775f:support?.665f:.991f;
+    const float resume=smooth((p-start)/(end-start));
+    const float gap=smooth((goal.at-stride.at).len()/.215f);
+    const float contact=1-smooth((stride.lift-.002f)/.031f);
+    goal=blend(goal,stride,resume);
+    goal.lift+=.044f*gap*4*resume*(1-resume)*contact;
+    if(!spin&&!support&&move>0){
+        // The catch foot peels up just before the run path draws it
+        // forward. Height must lead horizontal travel through the blend.
+        const float peel=sat((p-.574f)/.408f);
+        goal.lift=std::max(goal.lift,.18f*move*gap*peel*(1-peel));
+    }
+    if(spin){
+        goal.lift=std::max(goal.lift,.048f*smooth(p/.19f)*(1-smooth((p-.615f)/.072f)));
+        // Land one beat before recovering to a run. At that point the
+        // independent pelvis turn is complete, even on a shortened combo.
+        if(!support&&p>.424f){
+            Goal catchStep=rest;
+            const float active=smooth(speed/4.7f);
+            catchStep.at=mix(rest.at,V{s*.183f,-s*.104f},active);
+            catchStep.at+=h.groundSpeed.rot(-local)*(h.duration*.117f/size);
+            hold(catchStep,p>=.631f);
+            const float land=smooth((p-.424f)/.22f);
+            const float release=smooth((p-.804f)/.194f);
+            const float step=smooth((goal.at-catchStep.at).len()/.236f);
+            const float height=goal.lift;
+            goal=blend(goal,catchStep,land*(1-release));
+            const float kick=sat((p-.79f)/.21f);
+            goal.lift=height*(1-smooth((p-.576f)/.105f)*(1-release))+.196f*step*kick*(1-kick);
+        }
+    }
+    foot.last=foot.local=goal;
+    foot.last.at=h.pos+(goal.at*size).rot(local);
+    foot.last.yaw+=local;
+    foot.last.knee+=local;
+    return goal;
 }
 }

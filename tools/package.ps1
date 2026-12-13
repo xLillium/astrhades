@@ -44,7 +44,7 @@ try {
     } finally { $archive.Dispose() }
 } finally { $stream.Dispose() }
 Write-Output ("Packed {0} files in {1}" -f $files.Count, $zipPath)
-$checksums = foreach ($name in @('AshenVow-Descent-Windows-x64.zip','AshenVow-Descent-gameplay.mp4','AshenVow-Descent-showcase.mp4','AshenVow-Hero.mp4','AshenVow-Talons.mp4')) {
+$checksums = foreach ($name in @('AshenVow-Descent-Windows-x64.zip','AshenVow-Descent-gameplay.mp4','AshenVow-Descent-showcase.mp4','AshenVow-Hero.mp4','AshenVow-Talons.mp4','AshenVow-Footwork.mp4')) {
     $asset = Join-Path $destination $name
     if (Test-Path -LiteralPath $asset -PathType Leaf) {
         $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()

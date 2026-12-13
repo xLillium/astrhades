@@ -65,15 +65,17 @@ void Presentation::Load(){
     film=test&&(wi::arguments::HasArgument("--film")||dress);
     heroReel=film&&wi::arguments::HasArgument("--hero-reel");
     talonReel=heroReel&&wi::arguments::HasArgument("--talons");
-    audio.load(test,!film?nullptr:talonReel?"take-talons.tsv":heroReel?"take-hero.tsv":"take.tsv");
+    movementReel=film&&wi::arguments::HasArgument("--movement-reel");
+    audio.load(test,!film?nullptr:movementReel?"take-motion.tsv":talonReel?"take-talons.tsv":heroReel?"take-hero.tsv":"take.tsv");
     view.update(*camera,battle,GetAspect(),0,0,0,false,true);
     const auto arg=wi::arguments::HasArgument;
     if(test){
-        footwork=arg("--footwork");
+        footwork=movementReel||arg("--footwork");
         sideView=arg("--side");
         walkStudy=arg("--walk");
         reactions=arg("--reactions");
         dashStudy=arg("--dashes");
+        comboStudy=arg("--combos");
         poses=arg("--poses");
         roster=arg("--roster")||poses||footwork;gallery=arg("--gallery");
         tour=arg("--tour");

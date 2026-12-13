@@ -5,7 +5,8 @@ namespace {
 struct Slice {int shot,n;};
 Slice current(const Presentation& game){
     const int frame=game.frame-1;
-    return game.dashStudy?Slice{20+frame/60,frame%60}:Slice{(game.reactions?16:0)+frame/120,frame%120};
+    if(game.dashStudy)return {20+frame/60,frame%60};
+    return {(game.comboStudy?28:game.reactions?16:0)+frame/120,frame%120};
 }
 // Sample the actual skin and attachments at independent display rates. This
 // does not advance the live battle or require hundreds of rendered runs.
@@ -182,9 +183,77 @@ void impactScan(Presentation& game,std::ofstream& file){
     }
 }
 }
+// Measure planted contacts in full, unbroken combos. Include both speed
+// rings and a stationary start, with and without the attack speed gift.
+static void comboScan(Presentation& game,std::ofstream& file){
+    auto& rig=game.actors.hero;
+    file<<"rate,arm,tempo,direction,combo,frames,ground,air,drift,peak,low,high,gap,speed,accel,peakAt,foot\n";
+    for(int rate:{30,60,120})for(int arm=0;arm<3;arm++)for(int tempo=0;tempo<2;tempo++)
+    for(int i=-1;i<16;i++){
+        Battle b;
+        b.practice(Arm(arm));
+        if(tempo)b.grant(Gift::Tempo);
+        const V step=i<0?V{}:dir((i%8)*pi/4)*(i<8?1.f:.29f);
+        b.hero.pos=V{0,1.35f}-step*3.25f;
+        float time=0;
+        Footprint old[2]{};
+        P velocity[2]{};
+        struct Record {
+            int frames=0,ground=0,air=0;
+            float drift=0,peak=0,low=1,high=0,gap=2,speed=0,accel=0,peakAt=0;
+            int foot=-1;
+        } take[3];
+        for(int t=0;t<208;t++){
+            Input in;
+            in.aim={0,-1};in.move=step;
+            in.attack=t>=36&&b.hero.serial<3;
+            b.advance(in);b.events.clear();time+=tick;
+            if((t+1)%(120/rate))continue;
+            const auto pose=rig.animate(b.hero,b.arm,time,0,false);
+            Footprint f[2];
+            const bool active=b.hero.act==Act::Swing;
+            auto& out=take[std::max(0,b.hero.combo-1)];
+            for(int k=0;k<2;k++){
+                auto& p=f[k];p=rig.footprint(pose.base,k);
+                const auto& q=old[k];
+                const P v=(p.ankle-q.ankle)*float(rate);
+                if(active){
+                    out.low=std::min(out.low,p.clearance);
+                    out.high=std::max(out.high,p.clearance);
+                    out.speed=std::max(out.speed,v.len());
+                    out.accel=std::max(out.accel,(v-velocity[k]).len()*rate);
+                    if(p.clearance<.015f&&q.clearance<.015f){
+                        const bool heel=p.heel.y+q.heel.y<p.ball.y+q.ball.y;
+                        const float slip=(heel?p.heel-q.heel:p.ball-q.ball).flat().len();
+                        out.drift+=slip;++out.ground;
+                        if(slip>out.peak){out.peak=slip;out.peakAt=b.hero.progress();out.foot=k;}
+                    }
+                }
+                old[k]=p;velocity[k]=v;
+            }
+            if(active){
+                ++out.frames;
+                if(std::min(f[0].clearance,f[1].clearance)>.015f)++out.air;
+                out.gap=std::min(out.gap,(f[0].ankle-f[1].ankle).len());
+            }
+        }
+        for(int j=0;j<3;j++){
+            const auto& x=take[j];
+            file<<rate<<','<<arm<<','<<tempo<<','<<i<<','<<j+1<<','<<x.frames<<','<<x.ground<<','
+                <<x.air<<','<<x.drift*1000/std::max(x.ground,1)<<','<<x.peak*1000<<','<<x.low<<','
+                <<x.high<<','<<x.gap<<','<<x.speed<<','<<x.accel<<','<<x.peakAt<<','<<x.foot<<'\n';
+            game.check(x.frames>2&&x.low>=0&&std::isfinite(x.speed),"complete airborne and grounded action");
+            game.check(x.gap>.19f&&x.high<.49f&&x.air<x.frames,"separated feet and visible landing");
+            game.check((rate<60||x.ground>0)&&x.drift*rate<2.f*std::max(1,x.ground),"moving contact continuity");
+            if(i<0)game.check((j==2||!x.air)&&x.drift*rate<.5f*x.ground,"standing weight transfer");
+        }
+    }
+}
+
 // Use the normal combat integrator in an empty chamber. The dolly follows
 // position only, so the floor and both boots stay visible during a turn.
 void Presentation::studyMovement(){
+    if(movementReel){movementTake();return;}
     const auto [shot,n]=current(*this);
     const V front={0,-1};
     const V travel=front.rot((dashStudy?shot-20:shot%8)*pi*.25f);
@@ -193,6 +262,7 @@ void Presentation::studyMovement(){
             std::ofstream result("footwork-scan.csv");
             check(result.good(),"write rig matrix");
             if(reactions)impactScan(*this,result);
+            else if(comboStudy)comboScan(*this,result);
             else{
                 turnScan(*this);
                 result<<"rate,speed,slice,frames,ground,air,low,high,drift,peak,gap,extension,hipAcc,bootAcc,flex\n";
@@ -223,6 +293,7 @@ void Presentation::studyMovement(){
         if(shot==14)h.pos={2.15f,-2.36f};
         if(shot==15)h.pos={0,battle.room.floor.z-1.6f};
         if(dashStudy)h.pos=-travel*4.05f;
+        if(comboStudy)h.pos=V{0,1.45f};
         if(reactions){
             battle.phase=Phase::Fight;
             battle.spawn(Kind::Titan,{9,1},40);
@@ -261,6 +332,16 @@ void Presentation::studyMovement(){
         if(n>=8&&n<48)in.move=travel;
         in.dash=n==24;
     }
+    if(comboStudy){
+        if(shot==29&&walking)in.move=front.rot((n<49?.74f:-.74f)*pi);
+        if(shot==30&&walking)in.move=front.rot(.5f*pi);
+        if(shot==30)in.aim=front.rot(1.97f*smooth((n-36)/11.f));
+        if(shot==31&&n>=19&&n<41)in.move=-front;
+        in.attack=n>=16&&h.serial<3;
+        in.dash=shot==31&&n==36;
+        in.special=shot==30&&n==48;
+        if(shot==29&&n==30)battle.freeze=.075f;
+    }
     if(reactions){
         if(shot==17&&n<79)in.move=front.rot(.75f*pi);
         if(shot==19){
@@ -290,12 +371,13 @@ void Presentation::studyMovement(){
     camera->Eye=xyz(target+offset*distance);
     camera->At=xyz(-offset);camera->Up=xyz(Y);
     camera->aperture_size=.11f;camera->focal_length=distance;
-    camera->fov=2*std::atan((shot>=12&&shot<16?2.16f:dashStudy?1.787f:1.602f)/distance);
+    camera->fov=2*std::atan((comboStudy||(shot>=12&&shot<16)?2.16f:dashStudy?1.787f:1.602f)/distance);
     camera->zNearP=.1f;camera->zFarP=75.f;
     camera->UpdateCamera();
 }
 
 void Presentation::measureMovement(){
+    if(movementReel){measureTake();return;}
     const auto [shot,n]=current(*this);
     const Hero& h=battle.hero;
     for(int k=0;k<2;k++){
@@ -348,6 +430,7 @@ void Presentation::measureMovement(){
         if(n>=34&&n<=38)check(std::min(actors.boots[0].y,actors.boots[1].y)<.022f,"dodge finds floor");
     }
     const bool pose=shot==11?(n>=15&&n<43):
+                    comboStudy?(n>=15&&n<82&&n%4==0):
                     dashStudy?(n==22||n==25||n==27||n==29||n==32||n==34||n==36||n==39):
                     reactions?(n==30||n==34||n==37||n==41||n==44||n==48||n==51||n==56||n==63||n==86):
                               (n==32||n==39||n==46||n==53||n==60||n==67);
