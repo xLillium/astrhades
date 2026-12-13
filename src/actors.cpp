@@ -3,10 +3,14 @@
 
 namespace vow {
 void Puppet::put(Id mesh,Frame f){
-    if(cursor==parts.size())parts.push_back(instance(mesh,{},true,"Joint"));
+    if(cursor==parts.size()){
+        parts.push_back(instance(mesh,{},true,"Joint"));
+        stage().layers.GetComponent(parts.back())->layerMask=2;
+    }
     const Id id=parts[cursor++];
     auto& o=*stage().objects.GetComponent(id);
     o.meshID=mesh;
+    o.SetForeground(false);
     o.SetDynamic(true);o.SetRenderable(true);o.SetCastShadow(true);
     o.color=shade;
     o.rimHighlightColor=rim;
@@ -69,72 +73,29 @@ void arm(Puppet& r,const Kit& k,P shoulder,P hand,float s,float swing,bool heavy
     r.put(k.hand,move(hand));
 }
 
-void silk(const Frame& root,P start,float t,V velocity,float run,float dash,float turn){
-    using namespace fx;
-    V behind=mix(V{0,-1},-velocity,run*.88f+dash*.11f).unit({0,-1});
-    for(int k=0;k<2;k++){
-        P prev[4]{};
-        for(int i=0;i<=14;++i){
-            float f=i/14.f;
-            float a=turn*(1.f-f)*1.1f+std::sin(5.8f*t-f*6.9f+k*.52f)*.265f;
-            V d=behind.rot(a+(k==0?.23f:-.242f));
-            float length=(1.34f+run*.48f+dash*.78f)*(1-.18f*k);
-            P c=start+lift(d)*(f*length)+Y*(f*(-.44f+.52f*run+.57f*dash-.254f*k)+
-                  f*.211f*std::sin(4.66f*t-f*5+2.35f*k));
-            float width=(.174f+.054f*std::sin(f*pi))*(1-sq(f)*.838f)*(k==1?.66f:1);
-            P side=(lift(d.right())+Y*(.71f*std::sin(5*t-6*f)+.46f)).unit()*width;
-            P p[4]={root(c+side),root(c+side*.64f+Y*.022f),root(c-side*.47f+Y*.028f),root(c-side)};
-            if(i>0){
-                Ink cols[]={{1.03f,.025f,.012f,1},{.55f,.009f,.018f,1},{.272f,.001f,.009f,1}};
-                for(int j=0;j<3;j++)
-                    quad(prev[j],prev[j+1],p[j+1],p[j],gain(cols[j],k==0?1.24f:.69f));
-                if(i==11)quad(prev[0],prev[3],p[3],p[0],{1.15f,.34f,.038f,.85f});
-            }
-            std::copy(std::begin(p),std::end(p),std::begin(prev));
-        }
-    }
 }
 
-float arcAngle(int combo,float p){
-    float windup=(combo==2?-1.f:1.f)*.277f*std::sin(pi*sat(p/.123f));
-    return cutAngle(combo,cutProgress(combo,p))+windup;
-}
-void slash(const Frame& base,int combo,float p,float handY,float reach,Arm weapon){
-    using namespace fx;
-    const bool spin=combo==3;
-    float head=cutProgress(combo,p);
-    float tail=cutProgress(combo,p-(spin?.246f:.28f));
-    if(head<=tail || head==0)return;
-    const P center=Y*(handY+.07f);
-    for(int track=0;track<3;track++){
-        float len=track==0?reach:track==1?reach+.127f:reach*.727f;
-        P prevA{},prevB{};
-        Ink c1{},c2{};
-        for(int i=0;i<=26;i++){
-            float u=i/26.f;
-            float q=mix(tail,head,u);
-            float a=cutAngle(combo,q);
-            P d=lift(dir(a));
-            float y=spin?.27f*std::sin(a):(.5f-smooth(q))*(combo==1?.77f:-.63f);
-            float radius=len*(.96f+.056f*std::sin(pi*q));
-            float width=track==0?(.11f+1.01f*u)*std::min(1.f,(1-tail)*2.f):
-                (.012f+.056f*u)*std::sin(pi*u);
-            P a1=base(center+d*radius+Y*y),b1=base(center+d*(radius-width)+Y*(y*.896f));
-            float alpha0=std::sqrt(u)*sat((.753f-p)*4.55f);
-            Ink t1=track==2?Ink{3.4f,1.77f,.211f,.88f*alpha0}:Ink{.48f,5.01f,3.98f,alpha0};
-            if(track!=2&&weapon==Arm::Talons)t1={7.04f,.343f,1.63f,alpha0};
-            if(track!=2&&weapon==Arm::Meridian)t1={2.56f,.995f,7.36f,alpha0};
-            Ink t2=track==0?Ink{.012f,.75f,.91f,0}:t1;
-            if(weapon!=Arm::Dawnfire&&track==0)t2=alpha(gain(t1,.23f),0);
-            if(i>0)quad(prevA,a1,b1,prevB,c1,t1,t2,c2);
-            prevA=a1;prevB=b1;c1=t1;c2=t2;
-        }
+bool Actors::build(){
+    if(!hero.load())return false;
+    scarf.build();
+    trail.build();
+    secondTrail.build();
+    // Two recessed lenses on the animated helmet. Positions are measured in
+    // the glTF bind pose and transformed to the head socket used by HeroRig.
+    Shape gaze;
+    for(float side:{-1.f,1.f}){
+        auto point=[&](float x,float y,float z){
+            return P{.0035156f-side*x,y-1.44208f,z-.0147562f}*1.285f;
+        };
+        auto a=point(.018f,1.535f,.151f),b=point(.038f,1.543f,.150f);
+        auto c=point(.058f,1.553f,.126f);
+        P w=Y*.0063f;
+        Paint light{0x69ffdf,Lunar};
+        gaze.face(a,b+w,b-w,light,Z);
+        gaze.face(c,b-w,b+w,light,Z);
     }
-}
-}
-
-void Actors::build(){
-    knight=makeKnight();talons=makeTalons();meridian=makeMeridian();
+    visor=gaze.bake("Eyes of the oath");
+    dawnfire=makeDawnfire();talons=makeTalons();meridian=makeMeridian();
     hound=makeHound();
     seer=makeSeer();
     titan=makeTitan(false);
@@ -144,115 +105,73 @@ void Actors::build(){
     heroLight=lamp({},0xffe6d2,3.2f,4.2f,.68f);
     swordLight=lamp({},0x2dffdc,2.1f,3.78f,.51f);
     for(auto& id:glow)id=lamp({},0xff5024,0,3.9f,.5f);
+    return true;
 }
 
-void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss){
+void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bool display,bool photo){
     auto& r=avatar;
-    const Kit& k=knight;
     bool swing=h.act==Act::Swing,cast=h.act==Act::Cast,dashing=h.act==Act::Dash;
     float p=h.progress(),dash=dashing?std::sin(std::sqrt(p)*pi):0;
     float hit=sat(h.hit*5);
     float run=sat(h.velocity.len()/5.66f);
-    float stridePhase=h.walk;
-    V v=h.velocity.unit().rot(-h.facing.angle());
     float wind=swing?std::sin(pi*sat(p/.67f)):0;
     const bool paired=armament==Arm::Talons,spear=armament==Arm::Meridian;
     const bool poke=spear&&swing&&h.combo!=3,leftSwing=paired&&swing&&h.combo==2;
-    float thrust=poke?fall((p-.106f)*5.75f)*(1-smooth((p-.42f)*2.12f)):0;
     float release=cast?std::sin(pi*std::sqrt(p)):0;
-    float a=1.09f;
-    if(swing){
-        float amount=smooth(p/.114f)*(1-smooth((p-.61f)/.39f));
-        a=mix(1.09f,arcAngle(h.combo,p),amount);
-        // Keep the finisher moving in the same direction as it unwinds.
-        if(h.combo==3&&p>.6f)a=mix(-pi,1.09f-tau,smooth((p-.6f)/.4f));
+    auto pose=hero.animate(h,armament,t,loss,display);
+    r.base=pose.base;
+    auto& body=*stage().objects.GetComponent(hero.object());
+    body.SetForeground(false);
+    body.emissiveColor={1,1,1,(display||photo)?1.f:1.55f};
+    float tint=photo?.14f:mild?.33f:1;
+    body.color={1.28f+hit*2.36f*tint,1.22f-hit*.72f*tint,1.23f-hit*.69f*tint,1};
+    body.rimHighlightColor={.41f,.84f,1,.26f+dash*.81f+hit*.33f*tint};
+    body.rimHighlightFalloff=3.7f;
+    if(display){
+        body.color={1.08f,1.05f,1.08f,1};
+        body.rimHighlightColor={1,.72f,.42f,.145f};
     }
-    float twist=swing?(h.combo==3?a-.67f:.55f*a-.36f):-.31f;
-    if(poke)twist=mix(-.51f,.807f,thrust);
-    if(leftSwing)twist=.55f*a+.36f;
-    float crouch=wind*.127f+dash*.32f+.353f*loss;
-    P hips={.054f*run*std::sin(stridePhase),.89f-crouch+.058f*run*std::abs(std::cos(stridePhase)),0};
-    Frame body=move(hips)*roll(-v.x*run*.132f)*pitch(.119f+v.z*run*.211f+dash*.61f-hit*.133f+loss*.4f)*yaw(twist);
-    r.base=move(lift(h.pos))*yaw(h.facing.angle());
-    r.base=r.base.scaled(1.055f);
-    r.shade={1.31f+hit*2.7f,1.27f-hit*.65f,1.24f-hit*.61f,1};
-    r.rim={.54f,.97f,1,.338f+dash*.85f+(mild?0:hit*.23f)};
+    r.shade={1.18f+hit,1.11f,1.12f,1};
+    r.rim={.54f,.97f,1,.17f+dash*.68f};
     r.rimPower=3.76f;
-    contact(h.pos,.89f,.758f);
-    r.put(k.waist,move(hips)*yaw(twist*.52f));
-    r.put(k.torso,body);
-    P neck=body({0,.749f,.055f});
-    r.put(k.head,move(neck)*yaw(twist*(h.combo==3&&swing?.63f:.16f))*pitch(-.117f+dash*.31f+.038f*std::sin(t*3)+.38f*loss));
-    stride(r,k,hips,v,stridePhase,run,dash,false,loss);
-    P right=body({.371f,.564f,0}),left=body({-.371f,.564f,0});
-    P grip={.566f,1.038f,.377f};
-    P fist={-.536f,1.246f,.47f+run*.253f*std::sin(stridePhase)};
-    P blade={.76f,.021f,.629f};
-    if(swing){
-        float amp=smooth(p/.122f)*(1-smooth((p-.63f)/.37f));
-        P dirSword=lift(dir(a));
-        float angleY=h.combo==3?.27f*std::sin(a):(.5f-smooth(cutProgress(h.combo,p)))*(h.combo==1?.77f:-.63f);
-        grip=mix(grip,dirSword*.895f+Y*(1.15f+.26f*angleY),amp);
-        blade=mix(blade,dirSword+Y*(angleY*.38f),amp).unit();
-        fist=mix(fist,left+body.vec({-.205f,-.307f,-.437f}),amp);
-    }else if(cast){
-        fist=mix(fist,{-.147f,1.454f,1.057f},release);
-        blade=mix(blade,{.74f,.415f,-.482f},release);
-    }
-    grip=mix(grip,{.573f,.694f,-.135f},dash);
-    fist=mix(fist,{-.476f,.63f,.967f},dash);
-    blade=mix(blade,{.248f,-.194f,-.968f},dash);
-    grip=mix(grip,{.47f,.39f,.66f},loss);
-    fist=mix(fist,{-.39f,.51f,.528f},loss);
-    blade=mix(blade,{.9f,-.187f,.38f},loss);
-    P second={-.831f,-.21f,.54f};
-    if(paired){
-        if(leftSwing){
-            second=blade;
-            fist=grip;
-            grip=mix(P{.566f,1.038f,.377f},right+body.vec({.205f,-.307f,-.437f}),wind);
-            blade={.716f,.06f,-.714f};
-        }else if(swing){
-            second=mix(second,body.vec({-.524f,-.135f,-.819f}),wind);
-        }
-        second=mix(second,{-.371f,-.134f,-.919f},std::max(dash,release));
-    }
-    if(spear&&!cast){
-        if(!swing||poke){
-            float side=h.combo==2?-.23f:.22f;
-            blade=mix(P{.39f,.158f,.9f},P{.015f,side*.33f,1},thrust).unit();
-            grip=mix(P{.182f,1.036f,-.218f},P{.147f,1.197f+side*.56f,.785f},thrust);
-            fist=grip+blade*mix(.795f,.19f,thrust);
-            fist.x-=.113f;
-            grip=mix(grip,{.527f,.76f,.276f},dash);
-            blade=mix(blade,{.265f,-.055f,-.881f},dash).unit();
-            fist=mix(fist,{-.475f,.72f,.974f},dash);
-            grip=mix(grip,{.47f,.39f,.66f},loss);
-            blade=mix(blade,{.92f,-.08f,.378f},loss);
-        }else{
-            grip=mix(grip,grip*.8f+Y*.212f,wind);
-            fist=mix(fist,grip-blade*.626f,wind);
+    contact(h.pos,.72f,.624f);
+    for(auto foot:pose.soles)contact(foot.flat(),.243f,.317f,.84f*(1-smooth(foot.y/.32f)));
+    if(loss<.79f){
+        r.put(visor,pose.head);
+        auto face=r.base*pose.head;
+        float visibility=smooth((dot(face.z,fx::toward)-.36f)*1.8f);
+        for(float s:{-1.f,1.f}){
+            P eye=face({.0045f+s*.0485f,.129f,.176f});
+            float brightness=(.27f+.05f*std::sin(t*3.47f)+.41f*release+.32f*dash)*visibility;
+            fx::flare(eye,.061f,{.02f,3.98f,3.52f,brightness*(1-loss)});
         }
     }
-    arm(r,k,right,grip,1,leftSwing?0:wind,false);
-    arm(r,k,left,fist,-1,leftSwing?wind:release,false);
-    auto sword=move(grip)*forward(blade)*roll(.376f+.179f*std::cos(t*3)+wind*.99f);
-    const fx::Ink gleam=paired?fx::Ink{5.54f,.147f,1.2f,.77f}:spear?fx::Ink{2.83f,.65f,6.17f,.8f}:fx::Ink{.076f,1.38f,1.07f,.45f};
-    r.put(spear?meridian:paired?talons:k.weapon,sword);
+    const auto grip=pose.primary,fist=pose.secondary;
+    // Keep a single physical size on the dais, in a fight and in photos.
+    const float weaponSize=spear?.729f:paired?.711f:.756f;
+    if(display){r.shade={.71f,.72f,.75f,1};r.rim={.9f,.68f,.27f,.044f};}
+    auto sword=grip.scaled(weaponSize);
+    supportGap=spear?r.base.vec(cross(fist.o-grip.o,grip.z)).len():0;
+    auto gleam=paired?fx::Ink{5.54f,.147f,1.2f,.77f}:spear?fx::Ink{2.83f,.65f,6.17f,.8f}:fx::Ink{.076f,1.38f,1.07f,.45f};
+    const bool study=display||photo;
+    if(study)gleam.w*=.19f+wind*.32f;
+    r.put(spear?meridian:paired?talons:dawnfire,sword);
+    const P tip=spear?Z*3.23f:paired?P{-.069f,0,1.311f}:Z*1.923f;
     if(paired){
-        auto offhand=move(fist)*forward(second)*roll(-.78f-wind);
+        auto offhand=fist.scaled(weaponSize);
         r.put(talons,offhand);
-        fx::flare(r.base((leftSwing?sword:offhand)({0,0,1.28f})),.188f,gleam);
+        otherTip=r.base((leftSwing?sword:offhand)(tip));
+        fx::flare(otherTip,study?.087f:.166f,gleam);
         if(leftSwing)sword=offhand;
     }
     bladeBase=r.base(sword({0,0,spear?2.16f:.24f}));
-    bladeTip=r.base(sword({0,0,spear?3.23f:paired?1.31f:1.924f}));
-    silk(r.base,neck+body.vec({0,.012f,-.177f}),t,v,run,dash,twist);
-    if(poke)spearGlint(r.base,sword({0,0,.114f}),sword({0,0,h.riposte?3.56f:3.26f}),p);
-    else if(swing){
-        float radius=aspect(armament).reach[h.combo-1]+(h.riposte?.36f:.035f);
-        slash(r.base,h.combo,p,1.08f,radius,armament);
-    }
+    bladeTip=r.base(sword(tip));
+    if(!paired)otherTip=spear?r.base(sword(-Z*1.52f)):bladeTip;
+    scarf.draw(r.base*move(pose.collar)*yaw(pose.turn),dashing?h.dashDir:h.velocity,run,dash,t,display);
+    if(poke)spearGlint(r.base,sword({0,0,study?1.21f:.324f}),sword({0,0,h.riposte?3.56f:3.26f}),p,study||mild);
+    trail.sweep(h,armament,r.base.o,bladeTip,mild||photo);
+    if(paired&&swing&&h.combo==3)secondTrail.sweep(h,armament,r.base.o,otherTip,true);
+    else secondTrail.count=0;
     if(h.precision>0||(swing&&h.counter)){
         float shine=h.precision>0?.81f:.85f*(1-p);
         fx::star(bladeTip,.55f*shine,{6.68f,3.98f,1.53f,1});
@@ -263,21 +182,35 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss){
         fx::glow(mix(bladeBase,bladeTip,.5f),(bladeTip-bladeBase)*.76f,
                  cross(bladeTip-bladeBase,fx::toward).unit()*.329f,{2.97f,.039f,1.19f,.73f});
     }
-    fx::flare(bladeTip,.166f,gleam);
+    fx::flare(bladeTip,study?.094f:.166f,gleam);
     fx::glow(mix(bladeBase,bladeTip,.5f),(bladeTip-bladeBase)*.55f,
              cross(bladeTip-bladeBase,fx::toward).unit()*.22f,fx::alpha(gleam,.5f));
-    if(cast)fx::flare(r.base(fist),.62f*release,{5.3f,2.03f,.17f,.74f});
+    if(cast){
+        const P origin=spear?bladeTip:paired?otherTip:r.base(fist.o);
+        float size=release*(photo?.275f:.54f);
+        fx::flare(origin,size,{5.3f,2.03f,.17f,.51f});
+        fx::star(origin,.78f*size,{3.75f,2.96f,.86f,.86f*release});
+    }
     r.finish();
 
-    P anchor=lift(h.pos,.036f);
-    fx::band(anchor,.552f,.69f,{.078f,.77f,.496f,.36f},{.021f,.58f,.441f,.0f});
-    fx::band(anchor,.526f,.56f,{.082f,1.2f,.81f,.82f},{.04f,1.07f,.77f,.73f});
-    P f=lift(h.facing),side=lift(h.facing.right());
-    fx::tri(anchor+f*.98f,anchor+f*.621f+side*.141f,anchor+f*.621f-side*.141f,{.24f,2.41f,1.81f,1});
-    fx::tri(anchor+f*.775f,anchor+f*.61f+side*.107f,anchor+f*.61f-side*.107f,{.004f,.025f,.039f,1});
-    light(heroLight,lift(h.pos,2.91f)-Z*.89f,3.51f);
+    if(display){
+        light(heroLight,lift(h.pos,2.88f)-Z*1.72f,4.76f);
+        stage().lights.GetComponent(swordLight)->color=xyz(linear(aspect(armament).color));
+        light(swordLight,mix(bladeBase,bladeTip,.53f)+Y*.21f,.186f+wind*1.15f);
+        return;
+    }
+    if(!photo){
+        P anchor=lift(h.pos,.036f);
+        fx::band(anchor,.552f,.69f,{.078f,.77f,.496f,.36f},{.021f,.58f,.441f,.0f});
+        fx::band(anchor,.526f,.56f,{.082f,1.2f,.81f,.82f},{.04f,1.07f,.77f,.73f});
+        P f=lift(h.facing),side=lift(h.facing.right());
+        fx::tri(anchor+f*.98f,anchor+f*.621f+side*.141f,anchor+f*.621f-side*.141f,{.24f,2.41f,1.81f,1});
+        fx::tri(anchor+f*.775f,anchor+f*.61f+side*.107f,anchor+f*.61f-side*.107f,{.004f,.025f,.039f,1});
+    }
+    P key=photo?lift(h.pos,2.53f)+fx::toward*2.08f-fx::screenRight*1.51f:lift(h.pos,2.91f)-Z*.89f;
+    light(heroLight,key,photo?8.21f:4.83f);
     stage().lights.GetComponent(swordLight)->color=xyz(linear(aspect(armament).color));
-    light(swordLight,mix(bladeBase,bladeTip,.67f)+Y*.25f,1.78f+wind*3.97f+dash*2.77f);
+    light(swordLight,mix(bladeBase,bladeTip,.67f)+Y*.393f,(photo?.255f:1.55f)+(wind*2.72f+dash*2.41f)*(photo?.27f:1));
 }
 
 void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
@@ -473,22 +406,33 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
     }
     r.finish();
 }
-void Actors::draw(const Battle& world,float t,bool mild){
-    drawHero(world.hero,world.arm,t,mild,world.result==Result::Defeat?smooth(world.ending*2):0);
+void Actors::draw(const Battle& world,float t,bool mild,bool photo,bool solo){
+    drawHero(world.hero,world.arm,t,mild,world.result==Result::Defeat?smooth(world.ending*2):0,false,photo);
     // Keep the hero's silhouette readable under tall enemies, especially Avar's wings.
-    bool overlap=world.obscured();
-    for(auto id:avatar.parts){
+    bool overlap=!photo&&world.obscured();
+    auto expose=[&](Id id){
         auto& o=*stage().objects.GetComponent(id);
         o.SetForeground(overlap);
         if(overlap){
             o.rimHighlightColor={.051f,1.56f,1.41f,.956f};
             o.rimHighlightFalloff=2.25f;
         }
-    }
+    };
+    expose(hero.object());
+    expose(scarf.object());
+    for(auto id:avatar.parts)expose(id);
     for(int i=0;i<maxEnemies;i++){
         auto& e=world.foes[i];
         float death=i==0?world.finale():-1.f;
-        if(e.alive()||(death>=0&&death<breakTime))drawEnemy(monsters[i],e,t,mild,death);
+        if(!solo&&(e.alive()||(death>=0&&death<breakTime))){
+            // A bright two-frame hit confirmation would mask the materials
+            // indefinitely in a photograph. Keep the flinch and the sparks.
+            if(photo){
+                auto still=e;
+                still.flash*=.036f;
+                drawEnemy(monsters[i],still,t,true,death);
+            }else drawEnemy(monsters[i],e,t,mild,death);
+        }
         else{monsters[i].finish();stage().lights.GetComponent(glow[i])->intensity=0;}
     }
 }

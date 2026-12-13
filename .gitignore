@@ -3,6 +3,12 @@
 /screenshots/
 /logs/
 /release/
+# Individual DCC exports and review renders stay local. Keep the final edited
+# source, engine-ready scene and asset workflow together.
+/assets/characters/hero/*
+!/assets/characters/hero/character_all_anims.glb
+!/assets/characters/hero/AshenVow.wiscene
+!/assets/characters/hero/README.md
 # The uncompressed captures are local exports. The README uses WebP.
 /docs/arena.png
 /docs/guardian.png

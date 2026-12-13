@@ -14,6 +14,12 @@ constexpr int maxBullets=152;
 constexpr float crossingTime=.73f, clearTime=.91f, introductionTime=2.63f;
 constexpr float breakTime=.258f, guardianClear=1.19f, finalClear=1.47f;
 
+// Measured from the neutral walk and run during the planted part of a step,
+// at the hero's in-world scale. The phase drives both the feet and the foley.
+inline float runBlend(float speed){return smooth((speed-2.25f)/3.95f);}
+inline float strideAngle(float distance,float speed){
+    return tau*distance/mix(1.84f,3.94f,runBlend(speed));
+}
 inline float cutProgress(int combo,float phase){
     return sat((phase-.085f)/(combo==3?.414f:.369f));
 }

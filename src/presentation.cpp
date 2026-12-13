@@ -1,20 +1,42 @@
 #include "presentation.hpp"
+#include "fx.hpp"
 namespace vow {
+void Presentation::applyGraphics(){
+    const int level=ui.options.graphics;
+    const bool fast=level==0,ultra=level==2;
+    // Keep UI at native resolution. Cap the 3D pixel budget on high-density
+    // monitors and let Wicked upscale the world when necessary.
+    const float pixels=float(GetPhysicalWidth())*float(GetPhysicalHeight());
+    const float budget=fast?921600.f:1440000.f;
+    const float scale=ultra?1.f:std::clamp(std::sqrt(budget/std::max(pixels,1.f)),.5f,1.f);
+    if(scale!=resolutionScale){
+        resolutionScale=scale;
+        setFSRSharpness(.44f);
+        setFSREnabled(scale<1);
+    }
+    if(graphics==level)return;
+    graphics=level;
+    setMSAASampleCount(fast?1:ultra?4:2);
+    setFXAAEnabled(true);
+    setSSRQuality(ultra?wi::renderer::PostProcessQuality::Medium:wi::renderer::PostProcessQuality::Low);
+    setSSREnabled(!fast);
+    setSSGIEnabled(ultra);
+    setAO(fast?AO_DISABLED:AO_MSAO);
+    setAOPower(ultra?1.26f:1.55f);
+    int shadows=fast?1024:ultra?3072:2048;
+    wi::renderer::SetShadowProps2D(shadows);
+    stage().lights.GetComponent(temple.sun)->forced_shadow_resolution=shadows;
+}
 void Presentation::Load(){
     wi::backlog::Lock();
     wi::renderer::SetOcclusionCullingEnabled(false);
     wi::renderer::SetTemporalAAEnabled(false);
     setOcclusionCullingEnabled(false);
     setBloomEnabled(true);
-    setMSAASampleCount(4);
-    setFXAAEnabled(false);
     setEyeAdaptionEnabled(false);
     setDepthOfFieldEnabled(false);
     setReflectionsEnabled(false);
     setLightShaftsEnabled(false);
-    setSSREnabled(true);
-    setAO(AO_HBAO);
-    setAOPower(2.2f);
     setShadowsEnabled(true);
     setExposure(.884f);
     setContrast(1.05f);
@@ -22,9 +44,18 @@ void Presentation::Load(){
     setSaturation(1.057f);
     wi::RenderPath3D::Load();
     temple.build();
-    actors.build();
+    if(!actors.build()){
+        failed=done=true;
+        report="Missing or incompatible hero scene. Extract the complete Ashen Vow folder.\n";
+        if(!test)MessageBoxW(window,L"The hero scene could not be loaded. Extract the complete Ashen Vow folder, including assets/characters/hero/AshenVow.wiscene.",L"Ashen Vow",MB_ICONERROR);
+        return;
+    }
     effects.build();
+    armory.build();
     ui.load(test);
+    if(test&&wi::arguments::HasArgument("--fast"))ui.options.graphics=0;
+    if(test&&wi::arguments::HasArgument("--ultra"))ui.options.graphics=2;
+    applyGraphics();
     if(!test){
         wchar_t base[32768]{};
         DWORD n=GetEnvironmentVariableW(L"LOCALAPPDATA",base,DWORD(std::size(base)));
@@ -32,11 +63,14 @@ void Presentation::Load(){
     }
     dress=test&&wi::arguments::HasArgument("--rehearse");
     film=test&&(wi::arguments::HasArgument("--film")||dress);
-    audio.load(test,film);
+    heroReel=film&&wi::arguments::HasArgument("--hero-reel");
+    talonReel=heroReel&&wi::arguments::HasArgument("--talons");
+    audio.load(test,!film?nullptr:talonReel?"take-talons.tsv":heroReel?"take-hero.tsv":"take.tsv");
     view.update(*camera,battle,GetAspect(),0,0,0,false,true);
     const auto arg=wi::arguments::HasArgument;
     if(test){
-        roster=arg("--roster");gallery=arg("--gallery");
+        poses=arg("--poses");
+        roster=arg("--roster")||poses;gallery=arg("--gallery");
         tour=arg("--tour");
         idle=arg("--idle");
         menus=arg("--menus");
@@ -49,7 +83,8 @@ void Presentation::Load(){
         if(arg("--talons"))ui.archive.profile.arm=Arm::Talons;
         if(arg("--meridian"))ui.archive.profile.arm=Arm::Meridian;
         soak=arg("--soak");
-        onTitle=menus||inputs||film||arg("--title");
+        inspectHero=arg("--hero");
+        onTitle=menus||inputs||film||arg("--title")||inspectHero;
         device.mouse={.724f,.53f};
         if(!onTitle)begin();
         if(idle)pilot.style=3;
@@ -150,6 +185,7 @@ void Presentation::lostFocus(){
     audio.focus(false);
     device.clear();
     pending={};
+    if(ui.screen==Screen::Photo)ui.photoReturn=Screen::Pause;
     if(ui.screen==Screen::Fight && battle.result==Result::Active){
         ui.switchTo(Screen::Pause);
         hideCursor=false;
@@ -157,6 +193,7 @@ void Presentation::lostFocus(){
 }
 
 void Presentation::Update(float dt){
+    if(done)return;
     elapsed=dt;
     ui.layout=Layout(GetLogicalWidth(),GetLogicalHeight());
     // Engine initialization can finish before DX12 finishes creating the mesh PSOs.
@@ -184,10 +221,21 @@ void Presentation::Update(float dt){
     XINPUT_STATE synthetic{};
     if(inputs)injectInput(synthetic);
     if(soak)repeatEncounter();
-    device.sample(window,real,test,inputs&&frame>=206?&synthetic:nullptr);
+    const bool photoPad=inspectHero&&frame>=591&&frame<=610;
+    if(photoPad){
+        if(frame==591)synthetic.Gamepad.wButtons=XINPUT_GAMEPAD_X;
+        if(frame==605)synthetic.Gamepad.wButtons=XINPUT_GAMEPAD_RIGHT_THUMB;
+        if(frame==607)synthetic.Gamepad.wButtons=XINPUT_GAMEPAD_RIGHT_SHOULDER;
+        if(frame==609)synthetic.Gamepad.wButtons=XINPUT_GAMEPAD_B;
+    }
+    const bool slowPad=inspectHero&&frame>=205&&frame<=219;
+    if(slowPad&&frame<219)synthetic.Gamepad.bLeftTrigger=255;
+    device.sample(window,real,test,((inputs&&frame>=206)||photoPad||slowPad)?&synthetic:nullptr);
     ui.update(battle,real);
     if(test)testInput();
     if(battle.result==Result::Active||ui.screen!=Screen::Fight)choose(ui.route(device,battle,view));
+    applyGraphics();
+    if(ui.screen==Screen::Photo&&(device.confirm||device.press[VK_RETURN]))snap="manual";
     bool hide=(ui.screen==Screen::Fight&&battle.phase!=Phase::Shop&&battle.phase!=Phase::Gift&&battle.phase!=Phase::Intro&&battle.phase!=Phase::Exits&&battle.phase!=Phase::Visit)||device.usePad;
     if(hideCursor!=hide){
         hideCursor=hide;
@@ -236,10 +284,36 @@ void Presentation::Update(float dt){
     if(test&&!paused&&!menus&&!inputs&&!roster&&!gallery&&(battle.phase==Phase::Fight||battle.phase==Phase::Clear)){
         device.mouse=view.project(lift(battle.hero.pos+battle.hero.seek*4.38f,.88f));
     }
+    if(ui.screen==Screen::Armory){
+        if(!armory.active){
+            setDepthOfFieldEnabled(true);
+            ui.previewArm=ui.selected<3?ui.selected:int(ui.profile().arm);
+        }
+        const int previous=armory.cut;
+        ui.previewSlow=device.down[VK_SHIFT]||device.leftTrigger>=98;
+        armory.show(*camera,actors,ui,device,real);
+        ui.previewPlaying=armory.playing;
+        if(armory.cut&&armory.cut!=previous)audio.emit({Cue::Swipe,{},{},armory.cut},{});
+    }else if(armory.active){
+        armory.active=false;armory.cut=0;
+        camera->aperture_size=0;
+        setDepthOfFieldEnabled(false);
+    }
+    if(ui.screen==Screen::Photo){
+        if(!photo.active)setDepthOfFieldEnabled(true);
+        if(poses)studyPose();
+        else photo.show(*camera,battle,device,GetAspect(),real,ui.lens);
+    }else if(photo.active){
+        photo.active=false;
+        camera->aperture_size=0;
+        setDepthOfFieldEnabled(false);
+    }
     if(!ui.overTitle()){
+        fx::cameraAxes(*camera);
         temple.update(battle,clock);
-        actors.draw(battle,clock,option.mild);
-        effects.draw(battle,option.mild);
+        const bool solo=photo.active&&ui.photoSolo;
+        actors.draw(battle,clock,option.mild,photo.active,solo);
+        effects.draw(battle,option.mild,photo.active,solo);
     }
     audio.update(ui,battle,real);
     if(test)testCapture();
@@ -248,11 +322,20 @@ void Presentation::Update(float dt){
 }
 void Presentation::Compose(wi::graphics::CommandList cmd) const {
     wi::RenderPath3D::Compose(cmd);
-    ui.draw(cmd,battle,effects,device,view);
+    if(!failed&&!(ui.screen==Screen::Photo&&snap=="manual"))ui.draw(cmd,battle,effects,device,view);
 }
 
 // These paths only run under --qa. No debug shortcuts alter a normal encounter.
 void Presentation::testInput(){
+    if(poses){
+        if(frame==1){
+            battle.foes={};battle.events.clear();battle.hero={};
+            ui.switchTo(Screen::Photo);ui.photoControls=false;
+        }
+        return;
+    }
+    if(heroReel){heroTake();return;}
+    if(inspectHero){inspectRig();return;}
     if(gallery){galleryInput();return;}
     if(film){
         int n=frame-firstVideoFrame;
@@ -272,6 +355,8 @@ void Presentation::testInput(){
     if(tour&&ui.screen==Screen::Build&&ui.age>.68f)device.confirm=true;
     if(!menus&&!inputs&&!roster&&ui.screen==Screen::Fight)navigate();
     if(!menus)return;
+    if(frame>=132&&frame<137)device.vertical=1;
+    if(frame==137||frame==143||frame==149)device.horizontal=1;
     switch(frame){
     case 41:case 70:case 101:case 130:case 250:case 280:device.vertical=1;break;
     case 42:case 71:case 102:case 131:case 168:case 251:case 281:device.confirm=true;break;
@@ -283,7 +368,44 @@ void Presentation::testInput(){
     }
 }
 void Presentation::testCapture(){
-    if(film){
+    if(armory.active||!ui.overTitle()){
+        actors.hero.measure(rigMetrics);
+        rigMetrics.supportGap=std::max(rigMetrics.supportGap,actors.supportGap);
+        if(battle.result!=Result::Defeat){
+            float height=std::min(actors.bladeTip.y,actors.otherTip.y);
+            if(height<rigMetrics.clearance){
+                rigMetrics.clearance=height;
+                if(height<.04f)report+="low point "+std::to_string(frame)+" "+std::to_string(height)+"\n";
+            }
+        }
+    }
+    if(inspectHero&&armory.playing){
+        XMFLOAT3 tip;
+        const auto v=xyz(actors.bladeTip);
+        XMStoreFloat3(&tip,XMVector3TransformCoord(XMLoadFloat3(&v),camera->GetViewProjection()));
+        float u=.5f+.5f*tip.x,y=.5f-.5f*tip.y;
+        const float cards=(ui.layout.weapon(0).x-83)/ui.layout.w;
+        check(u>.01f&&u<cards-.01f&&y>.01f&&y<.94f&&tip.z>0&&tip.z<=1,
+              "preview blade within Armory viewport");
+    }
+    if(talonReel){
+        const int n=frame-firstVideoFrame;
+        if(n==107)check(armory.active&&armory.arm==1,"Rose Talons in the Armory");
+        if(n==190||n==238||n==317){
+            check(armory.playing&&ui.previewSlow&&armory.cut==(n==190?1:n==238?2:3),"quarter-speed combo");
+            if(dress)snap="talon-preview-"+std::to_string(n);
+        }
+        if(n==382)check(ui.screen==Screen::Title&&ui.profile().arm==Arm::Talons,"equip Talons");
+        if(dress&&inspected&&frame==inspected+70)snap="talon-orbit";
+        if(n==1079)check(inspected>0&&!photo.active&&battle.kills>0&&battle.arm==Arm::Talons,"Talons in combat");
+    }else if(heroReel){
+        const int n=frame-firstVideoFrame;
+        if(n==156)check(armory.active&&armory.zoom>.87f,"close-up in Armory");
+        if(n==232||n==361||n==480)
+            check(armory.playing&&armory.arm==(n==232?0:n==361?1:2),"weapon demo");
+        if(n==580)check(ui.screen==Screen::Title&&ui.profile().arm==Arm::Dawnfire,"equip sword");
+        if(n==1439)check(inspected>0&&!photo.active&&battle.kills>0,"photo and return to combat");
+    }else if(film){
         if(ui.screen==Screen::End&&ui.age>=2.61f){
             check(battle.result==Result::Victory,"preview reached victory");
             check((inspected&7)==7,"preview journals complete");
@@ -298,6 +420,11 @@ void Presentation::testCapture(){
         if(frame==62)expect(Screen::Armory,"armory");
         if(frame==92)expect(Screen::Shrine,"reliquary");
         if(frame==120)expect(Screen::Guide,"controls");
+        if(frame==141||frame==147||frame==151){
+            int preset=frame==141?2:frame==147?0:1;
+            check(graphics==preset&&getMSAASampleCount()==(1u<<preset)&&
+                  getSSGIEnabled()==(preset==2)&&getSSREnabled()==(preset>0),"switch graphics profile");
+        }
         if(frame==152)expect(Screen::Settings,"options");
         if(frame==195){check(battle.phase==Phase::Gift,"opening draft");snap="opening";}
         if(frame==231)expect(Screen::Build,"build");
@@ -309,7 +436,7 @@ void Presentation::testCapture(){
         tourCapture();
         if(battle.heat&&!snap.empty())snap="ember-"+snap;
     }
-    if(frame==frames-3&&!menus&&!inputs&&!soak&&!film&&!gallery)snap=roster?"roster":tour?"victory":idle?"defeat":onTitle?"title":"action";
+    if(frame==frames-3&&!menus&&!inputs&&!soak&&!film&&!gallery&&!inspectHero&&!poses)snap=roster?"roster":tour?"victory":idle?"defeat":onTitle?"title":"action";
     if(frame>=frames){
         done=true;
         if(tour&&battle.result!=Result::Victory)failed=true;

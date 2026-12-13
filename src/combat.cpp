@@ -113,10 +113,12 @@ void Battle::act(const Input& in,float dt){
     } else h.facing=h.seek;
     h.velocity=mix(h.velocity,movement*(walkSpeed*speed),approach(33,dt));
     if(h.act==Act::Dash)h.velocity={};
-    float oldWalk=h.walk;
-    h.walk+=h.velocity.len()*2.68f*dt;
-    if(int(h.walk/pi)!=int(oldWalk/pi))play(Cue::Foot,h.pos,h.facing);
+    const V before=h.pos;
     h.pos=room.resolve(h.pos+displacement+(h.velocity+h.knock)*dt,heroRadius,h.act==Act::Dash);
+    float oldWalk=h.walk;
+    float travel=std::clamp(dot(h.pos-before,h.velocity.unit()),0.f,h.velocity.len()*dt);
+    h.walk+=strideAngle(travel,h.velocity.len());
+    if(int(h.walk/pi)!=int(oldWalk/pi))play(Cue::Foot,h.pos,h.facing);
     if(h.act==Act::Dash)shatterUrns(h.pos,.86f);
     h.knock*=std::exp(-11*dt);
     if(h.act==Act::Swing && h.progress()>.116f && h.progress()<=.566f){

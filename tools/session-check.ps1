@@ -11,7 +11,8 @@ $root=(Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.Drawing
 $test=Join-Path $root ('build\Real play '+[Guid]::NewGuid().ToString('N').Substring(0,8))
-[System.IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $root 'release\v0.2.0\AshenVow-Descent-Windows-x64.zip'),$test)
+$zip = Join-Path (& (Join-Path $PSScriptRoot 'release-dir.ps1')) 'AshenVow-Descent-Windows-x64.zip'
+[System.IO.Compression.ZipFile]::ExtractToDirectory($zip,$test)
 $game=Join-Path $test 'Ashen Vow'
 $exe=Join-Path $game 'bin\AshenVow.exe'
 $localData=Join-Path $test 'Local data'
@@ -137,6 +138,21 @@ try{
     }
     Start-VowSession
     Wait-VowTitle 'title'
+    # Use the normal keyboard path, including Space, which is also a menu
+    # confirmation on other screens. Here it should leave the Armory open.
+    Send-VowKey 40
+    Send-VowKey 13
+    Start-Sleep -Milliseconds 440
+    Get-VowCapture 'armory'
+    Send-VowKey 39
+    if(![VowTestWindow]::Send($proc.Id,256,16)){throw 'Shift down failed'}
+    Send-VowKey 32
+    Get-VowCapture 'preview'
+    if(![VowTestWindow]::Send($proc.Id,257,16)){throw 'Shift up failed'}
+    Send-VowKey 39
+    Get-VowCapture 'spear'
+    Send-VowKey 49
+    Wait-VowTitle 'equipped'
     Send-VowKey 13
     Start-Sleep -Milliseconds 740
     Get-VowCapture 'opening'
@@ -148,6 +164,14 @@ try{
     Send-VowKey 69
     Get-VowCapture 'combat'
     Send-VowKey 27
+    Send-VowKey 113 # F2 from pause
+    Send-VowKey 39 395
+    Send-VowKey 70 # Portrait focus
+    Get-VowCapture 'photograph'
+    Send-VowKey 73 # Isolate the hero while the scene stays frozen
+    Get-VowCapture 'solo'
+    Send-VowKey 73
+    Send-VowKey 113
     Get-VowCapture 'pause'
     Send-VowKey 38
     Send-VowKey 13  # Save & Leave

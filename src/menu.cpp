@@ -9,20 +9,22 @@ void Preferences::read(){
         music=std::clamp(b,0,10);
         shake=std::clamp(c,0,10);
         gentle=m!=0;mild=f!=0;
+        int preset;
+        if(in>>preset)graphics=std::clamp(preset,0,2);
     }
 }
 void Preferences::save()const{
     std::ofstream out("preferences.txt");
-    out<<effects<<" "<<music<<" "<<shake<<" "<<int(gentle)<<" "<<int(mild)<<"\n";
+    out<<effects<<" "<<music<<" "<<shake<<" "<<int(gentle)<<" "<<int(mild)<<" "<<graphics<<"\n";
 }
 V Layout::button(Screen screen,int i)const{
     switch(screen){
     case Screen::Title:return {titleX(),h*.5f+1+52.f*i};
     case Screen::Pause:return {w*.5f,h*.5f-46+65*i};
-    case Screen::Settings:return {w*.5f,h*.5f-119+65*i+(i==5?29:0)};
+    case Screen::Settings:return {w*.5f,h*.5f-157+61*i+(i==6?28:0)};
     case Screen::Guide:return {w*.5f,h*.5f+299};
     case Screen::End:return {endingX(),h*.5f+162+59*i};
-    case Screen::Armory:return {w*.5f,h*.5f+384};
+    case Screen::Armory:return {armoryX(),h*.5f+378};
     case Screen::Shrine:case Screen::Build:return {w*.5f,h*.5f+338};
     case Screen::Abandon:return {w*.5f,h*.5f+28+66*i};
     default:return {};
@@ -47,6 +49,7 @@ void GameUI::load(bool test){
 }
 void GameUI::update(const Battle& b,float dt){
     clock+=dt;age+=dt;
+    shutter=std::max(0.f,shutter-dt);
     transition=std::max(0.f,transition-dt);
     delayedHP=std::min(float(b.capacity()),std::max(float(b.hero.hp),delayedHP-dt*43.f));
     intercepted=false;
@@ -161,14 +164,17 @@ Choice GameUI::armory(const Device& d){
     int prev=selected,target=-1;
     auto& p=archive.profile;
     V pos=pointer(layout,d);
-    for(int i=0;i<3;i++)if(hover(pos,layout.card(i),355,636))target=i;
+    if(d.press[VK_LBUTTON])turningHero=pos.x<layout.armoryX()-305;
+    if(!d.down[VK_LBUTTON])turningHero=false;
+    for(int i=0;i<3;i++)if(hover(pos,layout.weapon(i),166,269))target=i;
     if(hover(pos,layout.button(Screen::Armory,0),332,56))target=3;
-    if((d.pointerMoved||click(d))&&target>=0)selected=target;
+    if(!turningHero&&(d.pointerMoved||click(d))&&target>=0)selected=target;
     if(d.horizontal)selected=(std::min(selected,2)+d.horizontal+3)%3;
     if(d.vertical)selected=selected==3?int(p.arm):3;
     int n=number(d);
     if(n>=0)selected=n;
-    bool accept=d.confirm||(click(d)&&target>=0)||n>=0;
+    if(selected<3)previewArm=selected;
+    bool accept=(d.confirm&&!d.press[VK_SPACE])||(click(d)&&target>=0)||n>=0;
     if(d.back||(accept&&selected==3)){
         switchTo(Screen::Title,lastSelected);return Choice::Confirm;
     }
@@ -319,6 +325,25 @@ Choice GameUI::collection(const Device& d){
 
 Choice GameUI::route(const Device& d,Battle& b,const View& view){
     pad=d.usePad;
+    const bool photo=d.press[VK_F2]||(d.edges&XINPUT_GAMEPAD_RIGHT_THUMB);
+    if(screen==Screen::Photo){
+        intercepted=true;
+        if(photo||d.back||d.pause){
+            photoSolo=false;
+            switchTo(photoReturn,photoSelection);
+            return photoReturn==Screen::Fight?Choice::Resume:Choice::Confirm;
+        }
+        if(d.press['H']||(d.edges&XINPUT_GAMEPAD_Y))photoControls=!photoControls;
+        if(d.press['F']||(d.edges&XINPUT_GAMEPAD_LEFT_SHOULDER))lens=(lens+1)%3;
+        if(d.press['I']||(d.edges&XINPUT_GAMEPAD_RIGHT_SHOULDER))photoSolo=!photoSolo;
+        return Choice::Quiet;
+    }
+    if(photo&&(screen==Screen::Fight||screen==Screen::Pause)&&canPhotograph(b)){
+        photoReturn=screen;photoSelection=selected;photoControls=true;
+        photoSolo=d.down['I']||d.press['I']||(d.buttons&XINPUT_GAMEPAD_RIGHT_SHOULDER);
+        switchTo(Screen::Photo);
+        return Choice::Pause;
+    }
     if(library>=0)return collection(d);
     if(screen==Screen::Shrine||screen==Screen::Build){
         bool visible=screen==Screen::Shrine||leaf==2;
@@ -363,7 +388,7 @@ Choice GameUI::route(const Device& d,Battle& b,const View& view){
     }
     if(screen==Screen::End&&d.restart)return Choice::Play;
     int count=screen==Screen::Title?titleCount():screen==Screen::Pause?5:screen==Screen::Guide?1:
-        screen==Screen::Settings?6:screen==Screen::Abandon?2:3;
+        screen==Screen::Settings?7:screen==Screen::Abandon?2:3;
     bool sub=screen==Screen::Guide||screen==Screen::Settings||screen==Screen::Abandon;
     int previous=selected,point=-1;
     V pos=pointer(layout,d);
@@ -382,7 +407,7 @@ Choice GameUI::route(const Device& d,Battle& b,const View& view){
         }
     }
     bool activate=d.confirm||(click(d)&&point>=0);
-    if(screen==Screen::Settings&&selected<5&&(activate||d.horizontal)){
+    if(screen==Screen::Settings&&selected<6&&(activate||d.horizontal)){
         if(selected<3){
             int& n=selected==0?options.effects:selected==1?options.music:options.shake;
             if(click(d)&&pos.x>layout.w*.5f-19&&pos.x<layout.w*.5f+199)
@@ -390,7 +415,8 @@ Choice GameUI::route(const Device& d,Battle& b,const View& view){
             else if(d.horizontal)n=std::clamp(n+d.horizontal,0,10);
             else n=(n+1)%11;
         }else if(selected==3)options.gentle=!options.gentle;
-        else options.mild=!options.mild;
+        else if(selected==4)options.mild=!options.mild;
+        else options.graphics=(options.graphics+(d.horizontal<0?2:1))%3;
         return Choice::Changed;
     }
     if(activate){

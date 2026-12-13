@@ -31,17 +31,6 @@ void horn(Shape& m,std::initializer_list<P> p,float radius,Paint color,Paint tip
         if(i>0)m.oval(a,{r(i),r(i),r(i)},color,7,4);
     }
 }
-void wings(Shape& m,P root,float s,float size){
-    for(int i=0;i<5;i++){
-        float f=i/4.f;
-        P a=root+P{.033f*s,-.17f*f,-.04f*f}*size;
-        P b=root+P{(.32f-.114f*f)*s,.42f-.41f*f,-.464f+.111f*f}*size;
-        P mid=mix(a,b,.43f);
-        P wide={0,.078f*size,.047f*size};
-        m.gem(a,b,wide,X*(s*.052f*size),i%2?brass:gold,.48f);
-        m.rod(a+X*(s*.03f*size),b,.018f*size,0,ochre,4);
-    }
-}
 void boots(Kit& k,bool heavy,bool boss){
     Shape m;
     float w=heavy?.199f:.122f;
@@ -62,113 +51,6 @@ void boots(Kit& k,bool heavy,bool boss){
     k.boot=m.bake("Sabatons");
 }
 }
-Kit makeKnight(){
-    Kit k;
-    Shape m;
-    boots(k,false,false);
-    // Head is locally centred on the neck joint. Its black T-shaped visor remains readable at distance.
-    m.lathe({},{{.02f,.156f,.18f},{.12f,.248f,.255f},{.355f,.265f,.264f},{.44f,.241f,.244f},
-        {.535f,.156f,.157f},{.578f,.058f,.058f}},14,dark);
-    m.lathe({},{{.31f,.281f,.286f},{.413f,.269f,.265f},{.522f,.198f,.206f},
-        {.594f,.104f,.109f},{.61f,.014f,.016f}},14,ivory);
-    m.lathe({},{{.296f,.283f,.286f},{.332f,.288f,.29f},{.351f,.279f,.286f}},14,brass);
-    m.gem({0,.097f,.298f},{0,.436f,.251f},X*.078f,Z*.068f,gold,.61f);
-    m.gem({0,.307f,.28f},{0,.608f,-.046f},X*.067f,P{0,.052f,.044f},gold);
-    m.gem({0,.397f,.294f},{0,.57f,.157f},X*.045f,P{0,.029f,.039f},cyan);
-    for(float s:{-1.f,1.f}){
-        m.gem({s*.038f,.219f,.292f},{s*.228f,.287f,.202f},Y*.03f,Z*.028f,cyan,.56f);
-        m.quad({s*.045f,.17f,.278f},{s*.239f,.221f,.182f},{s*.208f,.029f,.149f},{s*.076f,-.034f,.268f},
-                ivory,P{s,0,1});
-        m.quad({s*.235f,.315f,.178f},{s*.241f,.305f,-.177f},{s*.212f,.034f,-.204f},
-               {s*.193f,-.011f,.159f},bone,X*s);
-        m.rod({s*.05f,.186f,.27f},{s*.258f,.231f,.128f},.018f,.03f,gold,5);
-        m.rod({s*.038f,.278f,.291f},{s*.239f,.332f,.172f},.037f,.021f,ivory,6);
-        wings(m,{s*.221f,.338f,.014f},s,1.04f);
-        sunbadge(m,{s*.251f,.28f,.021f},X*s,.088f,gold);
-    }
-    m.quad({-.22f,.33f,-.186f},{.22f,.33f,-.186f},{.245f,.07f,-.201f},{-.245f,.07f,-.201f},ivory,-Z);
-    m.rod({0,.593f,.112f},{0,.631f,-.069f},.046f,.059f,gold,6);
-    m.rod({0,.631f,-.069f},{0,.535f,-.212f},.059f,.043f,brass,6);
-    m.gem({0,.52f,-.198f},{0,.398f,-.275f},X*.073f,Z*.043f,brass);
-    for(float s:{-1.f,1.f}){
-        m.rod({s*.016f,.489f,-.24f},{s*.237f,.363f,-.171f},.024f,.018f,gold,5);
-        m.rod({s*.036f,.426f,-.255f},{s*.232f,.324f,-.175f},.022f,.016f,ochre,5);
-    }
-    k.head=m.bake("Ivory winged helm");
-
-    m.lathe({},{{-.1f,.209f,.159f},{.28f,.265f,.203f},{.534f,.359f,.226f},
-        {.684f,.32f,.18f},{.78f,.164f,.139f}},10,mail);
-    for(int i=0;i<3;i++){
-        m.lathe(Y*(.10f+i*.108f),{{0,.235f+i*.022f,.194f},{.104f,.243f+i*.023f,.206f}},10,
-            i%2?midnight:edge);
-    }
-    m.rod({-.249f,.16f,.134f},{.28f,.697f,.141f},.059f,.086f,leather,6);
-    m.rod({.25f,.19f,-.145f},{-.28f,.674f,-.182f},.056f,.083f,leather,6);
-    for(float s:{-1.f,1.f}){
-        m.gem({s*.292f,.69f,.036f},{s*.028f,.358f,.238f},P{s*.071f,.082f,.039f},Z*.059f,brass);
-        sunbadge(m,{s*.23f,.626f,.183f},{s*.27f,.34f,.78f},.117f,gold);
-    }
-    m.oval({0,.721f,0},{.346f,.121f,.277f},red,10,5);
-    m.lathe({},{{.705f,.342f,.263f},{.817f,.318f,.237f},{.842f,.255f,.207f}},12,blood);
-    m.rod({-.26f,.812f,.111f},{.24f,.715f,.211f},.055f,.064f,red,8);
-    k.torso=m.bake("Oathkeeper's mantle");
-    m.lathe({},{{-.275f,.367f,.284f},{-.031f,.268f,.231f},{.11f,.22f,.179f}},10,blood);
-    for(int i=0;i<10;i++){
-        m.local=yaw(i*tau/10);
-        m.slab({{-.083f,.01f,.22f},{.083f,.01f,.22f},{.115f,-.29f,.348f},
-            {0,-.368f,.376f},{-.115f,-.29f,.348f}},Z*.027f,i%2?bone:ivory);
-        m.rod({-.105f,-.252f,.363f},{.105f,-.252f,.363f},.021f,.017f,brass,4);
-    }
-    m.local={};
-    m.lathe({},{{-.033f,.304f,.266f},{.119f,.26f,.209f}},12,ochre);
-    m.lathe({},{{.01f,.308f,.266f},{.081f,.285f,.246f}},12,leather);
-    sunbadge(m,{0,.056f,.265f},Z,.1f,gold);
-    k.waist=m.bake("Lamellar falds");
-
-    m.oval({}, {.247f,.189f,.246f},bone,9,5);
-    m.lathe({},{{-.076f,.251f,.23f},{.017f,.274f,.26f},{.139f,.205f,.191f},
-        {.198f,.09f,.09f}},10,ivory);
-    m.cylinder(-Y*.091f,.246f,.268f,.046f,10,brass);
-    m.cylinder(Y*.012f,.28f,.263f,.032f,10,gold);
-    // Radial trim keeps the rounded pauldrons distinct from the white helmet overhead.
-    m.cylinder(Y*.14f,.211f,.174f,.026f,10,ochre);
-    sunbadge(m,Y*.164f,Y,.132f,brass);
-    for(int j=0;j<6;j++){
-        P n=lift(dir(j*tau/6));
-        m.gem(n*.11f+Y*.195f,n*.269f+Y*.05f,cross(Y,n)*.028f,n*.019f,brass);
-    }
-    k.pauldron=m.bake("Sun plate");
-    m.cylinder({},.137f,.096f,1,8,midnight);
-    m.cylinder(Y*.5f,.128f,.117f,.15f,8,brass);
-    k.upper=m.bake("Sleeve");
-    m.lathe({},{{0,.106f,.106f},{.18f,.144f,.141f},{.945f,.088f,.094f},{1,.103f,.103f}},8,brass);
-    m.cylinder(Y*.209f,.143f,.125f,.116f,8,gold);
-    m.cylinder(Y*.81f,.113f,.102f,.086f,8,gold);
-    m.gem({0,-.04f,.131f},{0,.92f,.093f},X*.081f,Z*.061f,ivory,.31f);
-    k.lower=m.bake("Vambrace");
-    m.oval({}, {.115f,.114f,.129f},leather,8,5);
-    m.rod({-.064f,.056f,.02f},{.064f,.056f,.02f},.081f,.081f,ochre,6);
-    k.hand=m.bake("Glove");
-
-    // Blade local Z runs from the grip through the diamond tip.
-    m.rod(-Z*.328f,Z*.281f,.045f,.042f,leather,8);
-    m.oval(-Z*.316f,{.073f,.073f,.109f},brass,8,5);
-    for(int i=0;i<6;i++)m.rod(Z*(-.263f+.075f*i),Z*(-.245f+.075f*i),.048f,.048f,gold,8);
-    m.gem(Z*.168f,Z*1.922f,X*.132f,Y*.056f,cyan,.236f);
-    for(float s:{-1.f,1.f}){
-        m.rod({s*.111f,0,.355f},{s*.132f,0,.629f},.024f,.023f,white,5);
-        m.rod({s*.132f,0,.624f},{0,0,1.921f},.023f,.006f,white,5);
-        m.gem({0,s*.052f,.26f},{0,s*.018f,1.57f},X*.033f,Y*.016f,gold,.26f);
-        for(int i=0;i<3;++i)
-            m.gem({s*.039f,0,.193f+i*.068f},{s*(.405f-i*.068f),0,.543f-i*.022f},
-                  P{-.059f*s,0,.041f},Y*.069f,i==0?gold:brass,.55f);
-    }
-    sunbadge(m,{0,.027f,.249f},Y,.146f,brass);
-    sunbadge(m,{0,-.027f,.249f},-Y,.146f,brass);
-    k.weapon=m.bake("Dawnfire");
-    return k;
-}
-
 Kit makeHound(){
     Kit k;
     Shape m;

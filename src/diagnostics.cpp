@@ -10,6 +10,199 @@ void Presentation::check(bool result,const char* name){
     report+="FAIL frame "+std::to_string(frame)+" "+name+"\n";
 }
 
+// Inspect the combat-sized props and hand sockets using the real skinned mesh
+// in the renderer. These isolated poses are separate from the playable film.
+void Presentation::studyPose(){
+    photo.active=true;
+    const int page=(frame-1)/240;
+    if(page>=3){done=true;return;}
+    int f=(frame-1)%240;
+    battle.arm=Arm(page);
+    auto& h=battle.hero;
+    h={};h.pos={};h.facing=h.seek=h.dashDir={0,-1};
+    float turn=.33f,elev=.205f,half=1.678f,distance=6.9f;
+    P target={0,1.203f,0};
+    const char* label=nullptr;
+    if(f<48){
+        const char* name[]={"front","side","reverse","back"};
+        const float orbit[]={.245f,1.51f,-1.32f,2.52f};
+        turn=orbit[f/12];
+        if(f%12==10)label=name[f/12];
+    }else if(f<84){
+        int i=(f-48)/12;
+        turn=i==0?.93f:i==1?-1.27f:-.45f;
+        half=.424f;distance=2.14f;
+        target=page==0?P{-.36f,1.24f,-.41f}:page==1?P{-.32f,1.846f,-.449f}:P{-.406f,1.22f,-.21f};
+        if(i==2)target=page==0?P{.433f,1.36f,-.493f}:page==1?P{.194f,1.57f,-.55f}:P{.163f,1.55f,-.724f};
+        if(f%12==10)label=i==0?"grip":i==1?"palm":"other";
+    }else if(f<108){
+        h.velocity={0,-6.75f};h.walk=(f-84)*tau/24;
+        h.pos.z=-.109f*(f-84);target.z=h.pos.z;
+        turn=.96f;
+        if(f==94||f==105)label=f==94?"run":"stride";
+    }else if(f<198){
+        int n=(f-108)/30;
+        h.act=Act::Swing;h.combo=n+1;h.duration=aspect(battle.arm).timing[n];
+        h.time=((f-108)%30)/30.f*h.duration;
+        turn=n==1?-1.07f:.88f;half=2.132f;distance=8.91f;
+        if(f%30==26)label=n==0?"attack":n==1?"return":"spin";
+        if(f%30==2)label=n==0?"follow":n==1?"recover":"wheel";
+        if(page==1&&f>=193){
+            half=1.623f;
+            turn=f<195?1.38f:.19f;
+            if(f==194)label="profile";
+            if(f==196)label="crossed";
+        }
+    }else{
+        h.act=f<219?Act::Dash:Act::Cast;
+        h.time=((f-198)%21)/21.f;h.duration=1;
+        turn=1.14f;half=2.02f;
+        if(f==206||f==227)label=f==206?"dash":"cast";
+    }
+    if(label)snap="study-"+std::to_string(page)+"-"+label;
+    const P towards=lift(dir(pi+turn)*std::cos(elev),std::sin(elev));
+    camera->Eye=xyz(target+towards*distance);camera->At=xyz(-towards);
+    camera->Up={0,1,0};camera->aperture_size=.12f;camera->focal_length=distance;
+    camera->fov=2*std::atan(half/distance);camera->zNearP=.09f;camera->zFarP=75.f;
+    camera->UpdateCamera();
+}
+
+// A single continuous take, captured through the same controls as the player.
+// The fight uses the usual pilot, with an orbit around its first sword strike.
+void Presentation::heroTake(){
+    const int n=frame-firstVideoFrame;
+    device.right={};
+    if(talonReel){
+        if(n==17)device.vertical=1;
+        if(n==39||n==402)device.confirm=true;
+        if(n>=58&&n<154)device.right={.328f*std::sin((n-58)*tau/96),0};
+        if(n==74)device.wheel=2;
+        if(n==129)device.wheel=-2;
+        if(n==159)device.press[VK_SPACE]=true;
+        device.down[VK_SHIFT]=n>=159&&n<342;
+        if(n==359)device.press['2']=true;
+    }else{
+        if(n==31)device.vertical=1;
+        if(n==52||n==614)device.confirm=true;
+        if(n>=72&&n<115)device.right={.34f,0};
+        if(n==119)device.wheel=8;
+        if(n>=129&&n<183)device.right={-.36f,0};
+        if(n==190)device.press[VK_RBUTTON]=true;
+        if(n==218||n==345||n==459)device.press[VK_SPACE]=true;
+        if(n==310||n==417)device.horizontal=1;
+        if(n==575)device.press['1']=true;
+    }
+    if(ui.screen==Screen::Fight){
+        navigate();
+        if(battle.phase==Phase::Gift&&battle.phaseTime>1.3f)device.press['1'+pilot.pick(battle)]=true;
+        bool pose=talonReel?(battle.hero.combo==3&&battle.hero.progress()>.79f):battle.hero.progress()>.21f;
+        if(!inspected&&battle.hero.act==Act::Swing&&pose){
+            inspected=frame;
+            device.press[VK_F2]=true;
+            if(talonReel)device.press['I']=true;
+        }
+    }else if(ui.screen==Screen::Photo){
+        int age=frame-inspected;
+        if(age==1){
+            device.press['H']=true;
+            if(talonReel)device.wheel=2;
+        }
+        const float arc=std::sin(pi*sat(age/109.f));
+        device.right=talonReel?V{-.521f*arc,-.07f*arc}:V{.92f*arc,.21f*arc};
+        if(age==109)device.back=true;
+    }
+}
+
+void Presentation::inspectRig(){
+    if(frame==1)ui.switchTo(Screen::Armory,int(ui.profile().arm));
+    if(frame==28)device.wheel=8;
+    if(frame==53)device.press[VK_RBUTTON]=true;
+    if(frame==64||frame==197||frame==317)device.press[VK_SPACE]=true;
+    if(frame==74)device.down[VK_SHIFT]=true;
+    if(frame==88){
+        check(ui.previewSlow&&armory.playing&&std::abs(armory.elapsed-.11833f)<.001f,"slow preview with Shift");
+        device.down[VK_SHIFT]=false;
+    }
+    if(frame==219)check(ui.previewSlow&&armory.playing&&std::abs(armory.elapsed-.09433f)<.001f,"slow preview with left trigger");
+    if(frame==221)check(!ui.previewSlow&&armory.playing,"resume preview speed");
+    if(frame==170||frame==290)device.horizontal=1;
+    if(frame==435)device.back=true;
+    if(frame==440)device.confirm=true;
+    if(frame==455)device.press['1']=true;
+    if(frame==25)snap="hero";
+    if(frame==51)snap="helm";
+    if(frame==49)device.mouse={.19f,.43f};
+    if(frame==50)device.press[VK_LBUTTON]=device.down[VK_LBUTTON]=true;
+    if(frame==52)device.mouse.x+=.12f;
+    if(frame==53){
+        device.down[VK_LBUTTON]=false;
+        check(armory.yawOffset<-.7f,"drag hero");
+    }
+    if(frame==58)check(armory.yawOffset==0.f&&!armory.drag,"reset rotation");
+    if(frame==189)snap="talons";
+    if(frame==310)snap="meridian";
+    if(frame==432)snap="recovery";
+    if(frame==475)snap="returned";
+    for(int f:{75,81,88,99,105,118,129,139,149,162,208,224,244,330,365,399}){
+        if(frame==f)snap="cut-"+std::to_string(f);
+    }
+    if(frame==51)check(armory.zoom>.90f,"Armory close-up");
+    if(frame==76||frame==203||frame==325)check(armory.playing,"preview combo");
+    if(frame==189||frame==310)check(armory.arm==(frame==189?1:2),"preview switch");
+    if(frame==437)check(ui.screen==Screen::Title&&!armory.active,"close live Armory");
+    if(frame==475)check(ui.screen==Screen::Fight&&battle.phase==Phase::Fight,"return to play");
+    if(frame==479){
+        pauseTime=battle.time;
+        device.press[VK_F2]=true;
+    }
+    if(frame==496){
+        check(ui.screen==Screen::Photo&&photo.active&&battle.time==pauseTime,"photo mode pauses play");
+        snap="photo";
+    }
+    if(frame==499)device.confirm=true;
+    if(frame==501){
+        check(ui.saved&&ui.shutter>0,"clean screenshot");
+        device.press['F']=true;device.wheel=4;
+    }
+    if(frame==506||frame==520)device.press['I']=true;
+    if(frame==517){
+        bool hidden=true;
+        for(auto& enemy:actors.monsters)for(auto id:enemy.parts)
+            if(stage().objects.GetComponent(id)->IsRenderable())hidden=false;
+        check(ui.photoSolo&&hidden&&effects.active==0&&battle.time==pauseTime,"isolated hero");
+        snap="isolated";
+    }
+    if(frame==524){
+        bool visible=false;
+        for(auto& enemy:actors.monsters)for(auto id:enemy.parts)
+            if(stage().objects.GetComponent(id)->IsRenderable())visible=true;
+        check(!ui.photoSolo&&visible&&battle.time==pauseTime,"restore photographed enemies");
+        check(ui.lens==2&&photo.distance<4,"portrait focus and zoom");
+        snap="zoom";
+    }
+    if(frame==528)device.press['H']=true;
+    if(frame>=528&&frame<579)device.right={1,.24f};
+    if(frame==579)device.right={};
+    if(frame==580)check(!ui.photoControls&&battle.time==pauseTime,"freeze during orbit");
+    if(frame==590)snap="orbit";
+    if(frame==594)device.back=true;
+    if(frame==601){
+        check(!photo.active&&ui.screen==Screen::Fight&&battle.time>pauseTime,"return from photo mode");
+        device.pause=true;
+    }
+    if(frame==607)check(photo.active&&ui.pad,"controller orbit mode");
+    if(frame==608)check(ui.photoSolo,"isolate with right bumper");
+    if(frame==612)check(!photo.active&&!ui.photoSolo&&ui.screen==Screen::Pause,"photo returns to pause");
+    if(frame==613)device.pause=true;
+    if(frame>620&&inspected==0&&battle.hero.act==Act::Swing&&battle.hero.progress()>.21f){
+        inspected=frame;device.press[VK_F2]=true;
+    }
+    if(inspected&&frame==inspected+1)device.press['H']=true;
+    if(inspected&&frame==inspected+14)snap="strike";
+    if(inspected&&frame==inspected+22)device.back=true;
+    if(frame==829)check(inspected>0&&!photo.active,"live swing capture");
+}
+
 void Presentation::injectInput(XINPUT_STATE& state){
     auto key=[&](int k,bool held){SendMessageW(window,held?WM_KEYDOWN:WM_KEYUP,k,0);};
     auto tap=[&](int k){key(k,true);key(k,false);};

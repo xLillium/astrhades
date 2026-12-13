@@ -1,6 +1,8 @@
 #pragma once
 #include "combat.hpp"
 #include "geometry.hpp"
+#include "hero.hpp"
+#include "scarf.hpp"
 
 namespace vow {
 struct Kit {
@@ -9,8 +11,8 @@ struct Kit {
 };
 Id makeTalons();
 Id makeMeridian();
-void spearGlint(const Frame& world,P heel,P tip,float p);
-Kit makeKnight();
+void spearGlint(const Frame& world,P heel,P tip,float p,bool soft);
+Id makeDawnfire();
 Kit makeHound();
 Kit makeSeer();
 Kit makeTitan(bool boss);
@@ -30,14 +32,27 @@ struct Puppet {
     void segment(Id mesh,P a,P b,P forward=Z);
     void finish();
 };
-struct Actors {
-    Kit knight,hound,seer,titan,regent,bront,thessa,harpy,ward,reaper;
-    Puppet avatar,monsters[maxEnemies];
-    Id talons{},meridian{},heroLight{},swordLight{},glow[maxEnemies]{};
-    P bladeTip{},bladeBase{};
+struct BladeTrail {
+    struct Sample {P tip;P center;float phase;};
+    std::array<Sample,72> path{};
+    wi::TrailRenderer veil,thread;
+    int count=0,lastCut=0;
+    Arm style=Arm::Dawnfire;
     void build();
-    void draw(const Battle& world,float t,bool mild);
-    void drawHero(const Hero& h,Arm armament,float t,bool mild,float loss);
+    void sweep(const Hero& hero,Arm weapon,P center,P tip,bool mild);
+};
+struct Actors {
+    HeroRig hero;
+    Scarf scarf;
+    BladeTrail trail,secondTrail;
+    Kit hound,seer,titan,regent,bront,thessa,harpy,ward,reaper;
+    Puppet avatar,monsters[maxEnemies];
+    Id dawnfire{},talons{},meridian{},visor{},heroLight{},swordLight{},glow[maxEnemies]{};
+    P bladeTip{},bladeBase{},otherTip{};
+    float supportGap=0;
+    bool build();
+    void draw(const Battle& world,float t,bool mild,bool photo,bool solo);
+    void drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bool display=false,bool photo=false);
     void drawEnemy(Puppet& rig,const Foe& e,float t,bool mild,float death=-1);
 };
 }

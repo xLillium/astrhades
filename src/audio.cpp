@@ -2,9 +2,9 @@
 #include <sstream>
 namespace vow {
 namespace sound=wi::audio;
-void Audio::load(bool mute,bool record){
+void Audio::load(bool mute,const char* recording){
     silent=mute;
-    if(record)cueSheet.open("take.tsv");
+    if(recording)cueSheet.open(recording);
     constexpr const char* names[]={
         "oath","war","avar","abyss","eclipse","caldera","falls","breeze","slash0","slash1","slash2",
         "impact0","impact1","impact2","step0","step1","step2",

@@ -24,7 +24,7 @@ struct Effects {
     void reset();
     void emit(const Signal& signal);
     void update(float dt);
-    void draw(const Battle& world,bool mild);
+    void draw(const Battle& world,bool mild,bool photo,bool solo);
     void magic(const Battle& world,bool mild);
     void finishGuardian(const Battle& world,bool mild);
     void light(P pos,Hue h,float power,float radius);

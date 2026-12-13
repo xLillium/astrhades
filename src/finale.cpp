@@ -9,7 +9,7 @@ const Ink water={.145f,3.8f,3.26f,1};
 const Ink dawn={5.43f,2.29f,.19f,1};
 
 P onScreen(float theta){
-    return X*std::cos(theta)+screenUp*std::sin(theta);
+    return screenRight*std::cos(theta)+screenUp*std::sin(theta);
 }
 
 // Each link has two illuminated edges. The alternating axes show the twist

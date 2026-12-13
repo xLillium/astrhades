@@ -165,7 +165,7 @@ void tell(const Foe& e,float t){
     if(p>.59f){
         float pulse=fall((p-.59f)*7);
         flare(peak,.334f*pulse,alpha(warn,.49f));
-        spark(peak,screenUp*.235f*pulse,X*.077f,fade(warn,sun,p),warn,.61f);
+        spark(peak,screenUp*.235f*pulse,screenRight*.077f,fade(warn,sun,p),warn,.61f);
         star(peak-screenUp*.232f,.068f,warn);
     }
 }
@@ -262,13 +262,13 @@ void comet(const Bolt& b){
     glow(o,X*.42f,Z*.34f,alpha(c,.46f));
     tri(p+a*r,p-a*r,p-d*1.23f,c,c,alpha(c,0));
     flare(p,r*2.83f,alpha(c,.476f));
-    glow(p,X*r,screenUp*r,{.025f,.004f,.036f,1});
+    glow(p,screenRight*r,screenUp*r,{.025f,.004f,.036f,1});
     for(int i=0;i<14;i++){
         V v=dir(i*tau/14+b.age*6),v2=dir((i+1)*tau/14+b.age*6);
-        P a1=X*v.x+screenUp*v.z,b1=X*v2.x+screenUp*v2.z;
+        P a1=screenRight*v.x+screenUp*v.z,b1=screenRight*v2.x+screenUp*v2.z;
         quad(p+a1*r,p+b1*r,p+b1*r*.61f,p+a1*r*.61f,c,c,sun,sun);
     }
-    spark(p,screenUp*r*.98f,X*r*.61f,sun,c);
+    spark(p,screenUp*r*.98f,screenRight*r*.61f,sun,c);
 }
 }
 void Effects::build(){
@@ -392,14 +392,23 @@ void Effects::update(float dt){
     pulses.erase(std::remove_if(pulses.begin(),pulses.end(),[](auto& p){return p.age>=p.duration;}),pulses.end());
 }
 
-void Effects::draw(const Battle& world,bool mild){
+void Effects::draw(const Battle& world,bool mild,bool photo,bool solo){
     active=0;
+    mild|=photo;
     seals(world,mild);
+    if(solo){
+        // Hide transient lights along with their sources. Leave every pulse
+        // and particle at the frozen time so toggling back restores the shot.
+        for(auto id:lamps)stage().lights.GetComponent(id)->intensity=0;
+        return;
+    }
     if(world.finale()>=0)finishGuardian(world,mild);
     else magic(world,mild);
-    if(world.phase==Phase::Fight)for(const auto& e:world.foes)if(e.alive())tell(e,world.clock);
-    for(const auto& m:world.marks)if(m.active)
-        telegraph(lift(m.pos,.047f),m.radius,m.time/m.delay,true);
+    if(!photo){
+        if(world.phase==Phase::Fight)for(const auto& e:world.foes)if(e.alive())tell(e,world.clock);
+        for(const auto& m:world.marks)if(m.active)
+            telegraph(lift(m.pos,.047f),m.radius,m.time/m.delay,true);
+    }
     for(auto& b:world.bolts)if(b.life>0){
         comet(b);
         if(b.shot==Shot::Lance)light(lift(b.pos,.95f),0xffcf48,6.42f,5.51f);
@@ -433,11 +442,11 @@ void Effects::draw(const Battle& world,bool mild){
             float radius=s.size*v*power;
             P center=lift(s.pos,s.kind==Kind::Hound?.94f:s.kind==Kind::Regent?1.87f:1.31f)+toward*.36f;
             Ink c=s.type==Cue::Hurt?pink:s.type==Cue::Impact?sea:gleam;
-            P axis=(X+screenUp*.47f).unit();
+            P axis=(screenRight+screenUp*.47f).unit();
             star(center,radius*.98f,alpha(sun,v));
-            spark(center,axis*radius*1.16f,(screenUp-X*.47f)*radius*.061f,alpha(c,.91f),alpha(sun,.3f));
+            spark(center,axis*radius*1.16f,(screenUp-screenRight*.47f)*radius*.061f,alpha(c,.91f),alpha(sun,.3f));
             flare(center,.91f*radius,alpha(c,.46f*v));
-            light(center,s.type==Cue::Hurt?0xff172c:0xffbd56,6.6f*v*power,3.8f);
+            light(center,s.type==Cue::Hurt?0xff172c:0xffbd56,(photo?1.57f:6.6f)*v*power,3.8f);
             break;
         }
         case Cue::Dash:{
@@ -499,7 +508,7 @@ void Effects::draw(const Battle& world,bool mild){
             float r=sat(1-u*2.7f)*s.size;
             glow(o,X*(1.008f*s.size),Z*(.82f*s.size),{.002f,.003f,.014f,.79f*a},24);
             if(r<=0)break;
-            glow(p,X*.86f*r,screenUp*1.41f*r,alpha(c,.39f*power));
+            glow(p,screenRight*.86f*r,screenUp*1.41f*r,alpha(c,.39f*power));
             star(p,r*.686f,alpha(gleam,.74f*a));
             float rim=fall(sat(u*2.7f))*1.41f*s.size;
             band(o,rim,rim+r*.164f,alpha(c,0),alpha(c,r*.39f));
@@ -536,7 +545,7 @@ void Effects::draw(const Battle& world,bool mild){
         float f=1-m.age/m.ttl;
         Ink c=alpha(m.tint,1-sq(1-f));
         P along=m.velocity*.029f+screenUp*.019f;
-        P wide=cross(along,toward).unit()*m.width*(.38f+.62f*f);
+        P wide=cross(along,toward).unit()*m.width*(.38f+.62f*f)*(photo?.58f:1.f);
         if(m.shard){
             P p=m.pos;
             P w=wide*(1.21f+std::sin(12*m.age));

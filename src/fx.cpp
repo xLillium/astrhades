@@ -33,14 +33,14 @@ void fire(P p,float s,float t,int seed,int realm){
         float w=s*k*r.range(.105f,.205f);
         P base=p+P{shift*.351f*k,-.044f,.122f*r.sym()}*s+toward*(.019f*i*s);
         Ink a=i<7?gold:core,b=i<7?red:gold;
-        P left=base-X*w*.75f,right=base+X*w*.75f;
+        P left=base-screenRight*w*.75f,right=base+screenRight*w*.75f;
         Ink prev=a;
         for(int j=1;j<=7;++j){
             float v=j/7.f;
             float curl=s*(.084f*std::sin(phase-6.57f*v)+.127f*std::sin(phase*.51f-2*v));
-            P c=base+Y*(h*v)+X*(curl*v+v*v*s*.125f);
+            P c=base+Y*(h*v)+screenRight*(curl*v+v*v*s*.125f);
             float radius=w*(.76f+.34f*std::sin(v*4.7f+phase*.47f))*(1-sq(v));
-            P width=X*radius;
+            P width=screenRight*radius;
             Ink shade=alpha(fade(a,b,smooth(v*1.14f)),1-.84f*v*v*v);
             quad(left,right,c+width,c-width,prev,prev,shade,shade);
             left=c-width;right=c+width;prev=shade;
@@ -50,7 +50,7 @@ void fire(P p,float s,float t,int seed,int realm){
         float v=frac(t*r.range(.48f,1.27f)+r.unit()),a=r.unit()*tau;
         P loc=p+P{r.sym()*.46f+.22f*std::sin(v*4+a),.43f+1.85f*v,r.sym()*.28f}*s;
         float sz=s*r.range(.014f,.044f)*(1-v*.74f);
-        spark(loc,(screenUp+X*std::cos(a+v*3)*.65f)*sz*1.6f,X*sz*.48f,
+        spark(loc,(screenUp+screenRight*std::cos(a+v*3)*.65f)*sz*1.6f,screenRight*sz*.48f,
               alpha(gold,1-v*v),alpha(red,1-v),1);
     }
 }

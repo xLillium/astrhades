@@ -194,9 +194,12 @@ bool Battle::request(int target){
 }
 void Battle::cross(){
     float t=sat(phaseTime/crossingTime);
+    const auto previous=hero.pos;
     hero.pos=mix(travelStart,room.gate(crossing)+V{0,1.77f},smooth(t*1.17f));
-    hero.walk+=tick*22;
-    hero.velocity=hero.facing*6;
+    float travel=(hero.pos-previous).len();
+    float speed=travel/tick;
+    hero.walk+=strideAngle(travel,speed);
+    hero.velocity=hero.facing*std::min(speed,6.75f);
     if(t>=1)startWave(wave+1,crossing);
 }
 void Battle::complete(){

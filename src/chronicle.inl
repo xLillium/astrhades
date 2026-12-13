@@ -1,51 +1,72 @@
 // The reliquary is permanent. The build page and outcome reflect one descent.
 void armory()const{
-    auto& profile=ui.profile();
-    rect(cx,cy,w,h,0x080615,.74f);
-    text("Choose your weapon",cx,cy-382,54,ivory,true,1.5f);
-    text("FOR YOUR NEXT DESCENT",cx,cy-336,18.3f,gold,false,3.8f);
+    const int choice=ui.previewArm;
+    const auto& kit=aspect(Arm(choice));
+    const auto& profile=ui.profile();
+    const float x=ui.layout.armoryX(),hero=ui.layout.heroX(),edge=hero*2;
+    const float y=cy;
+    const Hue c=kit.color;
+    art(Art::Vignette,cx,y,w,h,.86f,0x030312);
+    art(Art::Shade,cx,h-73,w,146,.92f,0x050410,pi);
+    // Fade to the weapon palette while keeping the live model clear.
+    art(Art::Shade,edge-63,y,h,292,.948f,0x070717,pi*.5f);
+    rect((edge+83+w)*.5f,y,w-edge-83,h,0x070717,.948f);
+    art(Art::Aura,x,y-94,872,814,.108f,c);
+    text("THE ARMORY",x,y-383,46,ivory,true,3.2f);
+    rule(x,y-345,289,gold);
+    text("CHOOSE YOUR WEAPON",x,y-313,18.5f,gold,false,3.26f);
     for(int i=0;i<3;++i){
-        auto& kit=aspect(Arm(i));
-        Hue c=kit.color;
-        bool selected=i==ui.selected;
-        bool equipped=profile.arm==Arm(i);
-        V center=ui.layout.card(i);
-        float x=center.x,y=center.z-(selected?5:0);
-        if(selected){
-            art(Art::Aura,x,y,622,896,.44f+.09f*std::sin(ui.clock*3),c);
-            rect(x,y,367,649,gold);
-        }
-        frame(x,y,357,639,selected?ivory:equipped?gold:c);
-        rect(x,y-98,338,425,c,.092f);
+        const auto& item=aspect(Arm(i));
+        const V p=ui.layout.weapon(i);
+        const bool current=i==choice,focus=i==ui.selected;
+        const bool worn=Arm(i)==profile.arm;
+        Hue trim=focus?ivory:current?item.color:worn?gold:0x736284;
+        float z=p.z-(focus?4:0);
+        if(current)art(Art::Aura,p.x,z,301,427,.64f+.075f*std::sin(ui.clock*3),item.color);
+        rect(p.x,z,focus?167.f:163.f,focus?274.f:270.f,trim);
+        rect(p.x,z,159,266,ink);
+        illustration(Art::Arms,i,p.x,z,153,260,1,current?0xffffff:0xb1a2b9);
+        if(!current)rect(p.x,z,153,260,0x110922,.25f);
         for(float side:{-1.f,1.f}){
-            float line=x+side*111;
-            rect(line,y-98,1.6f,425,c,.676f);
-            for(int j=0;j<7;j++){
-                float level=y-98+(j-3)*49.f;
-                float col=x+side*143;
-                rhombus(col,level,9,c,.37f);
-                rhombus(col,level,6,ink,.88f);
-            }
+            rhombus(p.x+side*80,z-133,9,trim);
+            rhombus(p.x+side*80,z+133,9,trim);
         }
-        illustration(Art::Arms,i,x,y-98,213,425,1,selected?0xffffff:0xe9dae7);
         if(!ui.pad){
-            rhombus(x-143,y-280,33,c);
-            rhombus(x-143,y-280,30,ink);
-            text(std::to_string(i+1),x-143,y-280,22,c,true,.18f);
+            rhombus(p.x-58,z-110,24,trim);
+            rhombus(p.x-58,z-110,21,ink);
+            text(std::to_string(i+1),p.x-58,z-110,18.5f,ivory,true);
         }
-        if(equipped){
-            rect(x,y+104,152,29,gold);
-            rect(x,y+104,149,26,0x551529);
-            text("EQUIPPED",x,y+104,16.3f,ivory,false,1.78f);
+        if(worn){
+            rect(p.x,z+115,152,29,gold);
+            rect(p.x,z+115,152,26,0x461727);
+            text("EQUIPPED",p.x,z+115,16.3f,ivory,false,1.77f);
         }
-        text(kit.title,x,y+142,18.1f,c,false,2.4f);
-        text(kit.name,x,y+184,36,ivory,true,.4f);
-        rule(x,y+211,175,c);
-        paragraph(kit.effect,x,y+239,313,21,0xffebd8);
     }
-    caption(cx,cy+384,323,"BACK",ui.selected==3);
-    text(ui.pad?"A    Equip":"Click or press 1 - 3 to equip",cx-544,cy+384,19.5f,ivory,false,.5f,1,WIFALIGN_LEFT);
-    text(ui.pad?"B    Back":"Esc    Back",cx+544,cy+384,19.5f,ivory,false,.5f,1,WIFALIGN_RIGHT);
+    text(kit.title,x,y+28,17.4f,c,false,3.32f);
+    text(kit.name,x,y+76,49,ivory,true,.68f);
+    rule(x,y+116,225,c);
+    paragraph(kit.effect,x,y+150,506,22.7f,0xffebd8);
+    const auto& v=kit.damage;
+    text("COMBO DAMAGE",x-129,y+234,16.7f,gold,false,2.01f);
+    text(std::to_string(v[0])+"   /   "+std::to_string(v[1])+"   /   "+std::to_string(v[2]),x-129,y+264,23.5f,ivory,true);
+    text("MAX REACH",x+129,y+234,16.7f,gold,false,2.01f);
+    text(value(std::max({kit.reach[0],kit.reach[1],kit.reach[2]}))+" m",x+129,y+264,24.3f,ivory,true);
+    rect(x,y+249,1,48,gold,.46f);
+    rhombus(x,y+249,6,gold);
+    text(ui.pad?"A    Equip      /      B    Back":"Click or press 1 - 3 to equip",x,y+322,20,ivory,false,.5f);
+    caption(x,y+378,311,"BACK",ui.selected==3);
+    rect(hero,y+381,595,59,ink,.38f);
+    const char* inspect=ui.previewSlow?"Quarter speed":"Hold to slow";
+    if(ui.pad){
+        if(ui.previewPlaying)hint(hero-242,y+381,"LT",inspect,43);
+        else hint(hero-242,y+381,"X","Preview combo",30);
+        hint(hero-11,y+381,"RS","Rotate and zoom",43);
+    }else{
+        if(ui.previewPlaying)hint(hero-276,y+381,"SHIFT",inspect,74);
+        else hint(hero-276,y+381,"SPACE","Preview combo",74);
+        hint(hero-35,y+381,"DRAG","Rotate",64);
+        hint(hero+129,y+381,"WHEEL","Zoom",75);
+    }
 }
 void shrine()const{
     const Profile& p=ui.profile();

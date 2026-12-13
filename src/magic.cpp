@@ -246,7 +246,7 @@ void traces(const Battle& world){
             for(int j=0;j<11;j++){
                 float q=frac(1.84f*t+j*.387f);
                 P p=root+lift(dir(j*1.73f+t))*(e.radius+.092f)+Y*(q*1.48f);
-                spark(p,screenUp*.268f,X*.082f,alpha(gold,1-q),alpha(flicker,.45f*(1-q)));
+                spark(p,screenUp*.268f,screenRight*.082f,alpha(gold,1-q),alpha(flicker,.45f*(1-q)));
                 flare(p,.293f,alpha(flicker,.47f*(1-q)));
             }
         }
@@ -383,7 +383,7 @@ void Effects::magic(const Battle& world,bool mild){
                 float q=sat(v*1.24f-j*.047f);
                 P p=mix(from,head,smooth(q))+P{std::sin(j*3.836f)*.49f,1.113f+.135f*j,.03f}*std::sin(q*pi);
                 if(q<1){
-                    spark(p,screenUp*.14f,X*(.05f+.052f*sq(std::cos(q*14))),gold,flicker);
+                    spark(p,screenUp*.14f,screenRight*(.05f+.052f*sq(std::cos(q*14))),gold,flicker);
                     flare(p,.245f,alpha(gold,.39f));
                 }
             }

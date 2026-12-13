@@ -6,9 +6,9 @@ music stems and keep the original action sounds aligned across the cuts.
 import subprocess as sp
 import shutil
 import numpy as np
-from record import read, ROOT, BIN, SOUNDS, SR, FPS
+from record import read, ROOT, BIN, SOUNDS, SR, FPS, RELEASE
 
-DEST = ROOT/'release'/'v0.2.0'
+DEST = RELEASE
 MOVIE = DEST/'AshenVow-Descent-gameplay.mp4'
 OUT = DEST/'AshenVow-Descent-showcase.mp4'
 FIRST_FRAME = 19

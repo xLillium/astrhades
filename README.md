@@ -125,11 +125,13 @@ Use the **scroll wheel** to zoom, **F11** for fullscreen, **H** to toggle hints 
 
 ## Inside the game
 
-- [Combat](src/combat.cpp) advances at 120 Hz. The weapon animation, hit detection and [trails](src/effects.cpp) share the same swing. The [guardian attacks](src/rituals.cpp) use the same positions for warnings and damage.
+The **0.3.0 source build** adds a [rigged hero](assets/characters/hero/README.md), a live Armory and [Photo Mode](docs/field-guide.md#inspect-your-hero). Press **Space** in the Armory to preview a combo. Hold **Shift** to watch it at quarter speed, or press **F2** during a fight to freeze a strike and orbit the scene. The **0.2.0** download and footage above show the previous build.
+
+- [Combat](src/combat.cpp) advances at 120 Hz. The [animation mixer](src/hero.cpp) follows the same clock, solves the grip and passes the blade tip to [Wicked's trail renderer](src/trails.cpp). The [guardian attacks](src/rituals.cpp) use the same positions for warnings and damage.
 - [Room generation](src/journey.cpp) shuffles floor plans, enemy packs and rewards from separate random streams. [The run state](src/descent.cpp) tracks choices and [the archive](src/archive.cpp) saves checkpoints separately from the player profile.
-- [Wicked Engine](src/presentation.cpp) renders the [courts](src/courts.cpp), [landmarks](src/landmarks.cpp) and [characters](src/actors.cpp) with shadows, reflections, ambient occlusion, volumetric light, bloom and 4× MSAA.
+- [Wicked Engine](src/presentation.cpp) renders the [courts](src/courts.cpp), [landmarks](src/landmarks.cpp) and [characters](src/actors.cpp) with shadows, reflections, volumetric light and bloom. Balanced adds ambient occlusion and 2× MSAA. Ultra runs at native resolution with 4× MSAA and screen-space global illumination.
 - [The mixer](src/audio.cpp) blends five synchronized musical parts with each realm’s ambience. The [original score](tools/score.py) and [new arrangements](tools/descent_score.py) are synthesized offline.
-- The [title illustration](art/illustration.md) and [Descent paintings](art/descent.md) were made with image generation. The game builds the 3D meshes in C++ and uses [procedural materials](tools/realm_materials.py).
+- The [title illustration](art/illustration.md) and [Descent paintings](art/descent.md) were made with image generation. The hero uses an embedded Wicked scene. C++ builds the [weapons](src/armory.cpp), [cloth streamers](src/scarf.cpp), creatures and architecture with [procedural materials](tools/realm_materials.py).
 
 ### Run the combat tests
 
@@ -141,7 +143,7 @@ cmake --build build/tests --config Release
 ctest --test-dir build/tests -C Release --output-on-failure
 ```
 
-[Build the Windows game](docs/building.md) · [Verification report](docs/verification.md) · [Release history](CHANGELOG.md) · [Title screen](docs/media/title-descent.webp) · [Report a bug](https://github.com/xLillium/astrhades/issues/new)
+[Build the Windows game](docs/building.md) · [Hero build verification](docs/hero-verification.md) · [v0.2.0 verification](docs/verification.md) · [Release history](CHANGELOG.md) · [Title screen](docs/media/title-descent.webp) · [Report a bug](https://github.com/xLillium/astrhades/issues/new)
 
 <p align="center">
   <sub>Created in <a href="https://t3.codes">T3 Code</a> &nbsp;◆&nbsp; Powered by <a href="https://github.com/turanszkij/WickedEngine">Wicked Engine</a></sub>

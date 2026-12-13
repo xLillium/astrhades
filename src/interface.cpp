@@ -189,7 +189,7 @@ struct Painter {
                 text(ui.archive.readonly?"Save format is newer. Progress is read-only.":ui.archive.failed?
                     "Save unavailable. Progress may not persist.":"Recovered the previous save.",cx,h-28,19,ivory);
             }
-            text("THE DESCENT     /     0.2.0",w-34,h-29,16.3f,muted,false,1.63f,.95f,WIFALIGN_RIGHT);
+            text("THE DESCENT     /     " ASHEN_VERSION_TEXT,w-34,h-29,16.3f,muted,false,1.63f,.95f,WIFALIGN_RIGHT);
         }
     }
     void panel(float sx,float sy,float width,float height){
@@ -222,15 +222,16 @@ struct Painter {
         }
         text("Dash, then strike for +18 damage. A perfect dodge raises it to +50.",cx,cy+179,22.5f,cyan);
         text("Third hits destroy bolts. Slam foes into walls or pillars for 34 damage.",cx,cy+211,22,ivory);
-        text("Wheel    Zoom       /       F11    Fullscreen       /       H    Toggle hints",cx,cy+246,20.5f,gold);
+        text(ui.pad?"Click RS    Photo mode     /     Right stick    Aim":
+          "Wheel   Zoom     /     F2   Photo mode     /     F11   Fullscreen     /     H   Hints",cx,cy+246,20.5f,gold);
         button(0,"BACK");
     }
     void settings(){
-        panel(cx,cy,769,636);
-        text("OPTIONS",cx,cy-243,51,ivory,true,3);
-        rule(cx,cy-196,394);
-        const char* labels[]={"Sound effects","Music","Camera shake","Reduced motion","Reduced flashes"};
-        for(int i=0;i<5;i++){
+        panel(cx,cy,769,701);
+        text("OPTIONS",cx,cy-272,51,ivory,true,3);
+        rule(cx,cy-222,394);
+        const char* labels[]={"Sound effects","Music","Camera shake","Reduced motion","Reduced flashes","Graphics"};
+        for(int i=0;i<6;i++){
             float y=ui.layout.button(Screen::Settings,i).z;
             bool sel=i==ui.selected;
             if(sel){
@@ -244,20 +245,60 @@ struct Painter {
                 int n=i==0?ui.options.effects:i==1?ui.options.music:ui.options.shake;
                 for(int j=0;j<10;j++)rhombus(cx+11+j*18,y,10.45f,j<n?gold:0x433849);
                 text(std::to_string(n*10)+"%",cx+242,y,23,ivory);
+            }else if(i==5){
+                const char* profiles[]={"PERFORMANCE","BALANCED","ULTRA"};
+                text(profiles[ui.options.graphics],cx+177,y,21.5f,cyan,false,1.56f);
             }else{
                 bool on=i==3?ui.options.gentle:ui.options.mild;
                 text(on?"ON":"OFF",cx+177,y,24,on?cyan:ivory,false,1.56f);
             }
         }
-        button(5,"BACK");
-        text(ui.pad?"D-pad to adjust     /     B to return":"Left / right to adjust     /     Esc to return",cx,cy+282,19.5f,muted);
+        button(6,"BACK");
+        text(ui.pad?"D-pad to adjust     /     B to return":"Left / right to adjust     /     Esc to return",cx,cy+302,19.5f,muted);
     }
-    void pause(){
+    void pause(const Battle& b){
         panel(cx,cy,516,627);
         text("PAUSED",cx,cy-194,69,ivory,true,4);
         rule(cx,cy-132,343);
+        if(GameUI::canPhotograph(b))text(ui.pad?"CLICK RS   /   PHOTO MODE":"F2   /   PHOTO MODE",cx,cy-100,18,cyan,false,2);
         button(0,"RESUME");button(1,"CONTROLS");button(2,"OPTIONS");button(3,"NEW RUN");button(4,"SAVE & LEAVE");
         text("Continue from the last room checkpoint.",cx,cy+262,20,muted);
+    }
+    void photograph()const{
+        if(ui.photoControls){
+            art(Art::Shade,cx,82,w,164,.74f,ink);
+            art(Art::Shade,cx,h-86,w,172,.94f,ink,pi);
+            text("PHOTO MODE",114,45,24,ivory,true,1.56f);
+            rule(114,72,151,gold);
+            const char* focus[]={"DEEP","NATURAL","PORTRAIT"};
+            text(std::string("FOCUS   /   ")+focus[ui.lens],w-34,44,18.3f,gold,false,1.96f,1,WIFALIGN_RIGHT);
+            hint(w-226,83,ui.pad?"RB":"I",ui.photoSolo?"Show enemies":"Isolate hero",ui.pad?41.f:31.f);
+            float y=h-48;
+            if(ui.pad){
+                hint(cx-578,y,"RS","Orbit",40);
+                hint(cx-438,y,"LS","Frame",40);
+                hint(cx-285,y,"LT / RT","Zoom",75);
+                hint(cx-99,y,"LB","Focus",39);
+                hint(cx+37,y,"X","Reset",32);
+                hint(cx+166,y,"Y","Hide",32);
+                hint(cx+294,y,"A","Capture",32);
+                hint(cx+471,y,"B","Back",32);
+            }else{
+                hint(cx-620,y,"DRAG","Orbit",68);
+                hint(cx-458,y,"WASD","Frame",69);
+                hint(cx-278,y,"WHEEL","Zoom",77);
+                hint(cx-99,y,"F","Focus",31);
+                hint(cx+33,y,"R","Reset",31);
+                hint(cx+161,y,"H","Hide",31);
+                hint(cx+287,y,"F12","Capture",46);
+                hint(cx+471,y,"ESC","Back",51);
+            }
+        }
+        if(ui.shutter>0){
+            float opacity=sat(ui.shutter*4);
+            rect(cx,59,369,46,ink,.87f*opacity);
+            text(ui.saved?"Saved to screenshots":"Could not save screenshot",cx,59,21,ui.saved?cyan:red,false,.41f,opacity);
+        }
     }
     #include "rewards.inl"
     #include "collection.inl"
@@ -439,6 +480,8 @@ struct Painter {
 void GameUI::draw(wi::graphics::CommandList cmd,const Battle& b,const Effects& fx,const Device& input,const View& view)const{
     Painter p(*this,cmd);
     if(preparing){p.title();return;}
+    if(screen==Screen::Photo){p.photograph();return;}
+    if(screen==Screen::Armory){p.armory();return;}
     if(overTitle())p.title();
     else{
         bool hurt=b.hero.hit>0;
@@ -469,12 +512,11 @@ void GameUI::draw(wi::graphics::CommandList cmd,const Battle& b,const Effects& f
     p.rect(p.cx,p.cy,p.w,p.h,0x030514,opacity);
     if(library>=0){p.collection(b);return;}
     if(screen==Screen::Settings)p.settings();
-    if(screen==Screen::Pause)p.pause();
+    if(screen==Screen::Pause)p.pause(b);
     if(screen==Screen::Guide)p.guide();
     if(screen==Screen::End)p.outcome(b);
     if(screen==Screen::Shrine)p.shrine();
     if(screen==Screen::Oaths)p.oaths();
-    if(screen==Screen::Armory)p.armory();
     if(screen==Screen::Build)p.grimoire(b);
     if(screen==Screen::Abandon)p.abandon();
 }

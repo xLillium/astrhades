@@ -112,7 +112,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
     auto& game=app.game;
     game.test=arg("--qa");
     if(game.test)std::ofstream("run.txt")<<"Starting DirectX 12 and Wicked Engine\n";
-    game.frames=option(line,L"--frames=",arg("--tour")?33000:arg("--menus")?360:arg("--idle")?1200:
+    game.frames=option(line,L"--frames=",arg("--poses")?720:arg("--hero")?830:arg("--tour")?33000:arg("--menus")?360:arg("--idle")?1200:
                       arg("--soak")?120000:arg("--inputs")?671:(arg("--film")||arg("--rehearse"))?34000:arg("--gallery")?1558:140);
     std::wstring options(line);
     auto seedArg=options.find(L"--seed=");
@@ -180,9 +180,18 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
         if(!game.snap.empty() && app.started){
             discard=3;
             std::string folder="../screenshots/";
-            std::filesystem::create_directories(folder);
-            if(game.snap=="manual") game.snap="AshenVow-"+wi::helper::getCurrentDateTimeAsString();
-            if(!wi::helper::saveTextureToFile(before,folder+game.snap+".png")) game.failed=true;
+            std::error_code error;
+            std::filesystem::create_directories(folder,error);
+            const bool manual=game.snap=="manual";
+            if(manual){
+                const std::string name="AshenVow-"+wi::helper::getCurrentDateTimeAsString();
+                game.snap=name;
+                for(int n=2;!error&&std::filesystem::exists(folder+game.snap+".png",error);n++)
+                    game.snap=name+"-"+std::to_string(n);
+            }
+            const bool saved=!error&&wi::helper::saveTextureToFile(before,folder+game.snap+".png");
+            if(manual){game.ui.saved=saved;game.ui.shutter=1.44f;}
+            if(!saved&&game.test)game.failed=true;
             game.snap.clear();
         }
     }
@@ -203,11 +212,19 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
         out<<"Seed "<<game.battle.seed<<" gifts "<<game.battle.book.count<<" calls "<<game.battle.invocations<<" perfect "<<game.battle.perfect<<" time "<<game.battle.time<<"\n";
         out<<"Weapon "<<vow::aspect(game.battle.arm).name<<" feats "<<game.battle.feats<<" damage taken "<<game.battle.damageTaken<<" routes "<<game.battle.journeyMask<<"\n";
         out<<game.audio.report()<<"\n"<<game.report;
+        auto resolution=game.GetInternalResolution();
+        out<<"Graphics "<<game.graphics<<" / "<<resolution.x<<"x"<<resolution.y<<" / "
+           <<game.getMSAASampleCount()<<"x MSAA / SSR "<<game.getSSREnabled()
+           <<" / SSGI "<<game.getSSGIEnabled()<<" / FSR "<<game.getFSREnabled()<<"\n";
         out<<"Renderer warmup "<<game.warming<<" frames, peak "<<game.maxPending<<" pipeline jobs, "<<game.warmTime<<" s\n";
+        const auto& rig=game.rigMetrics;
+        if(rig.samples)out<<"Rig "<<rig.samples<<" poses / max wrist "<<std::acos(std::clamp(rig.alignment,-1.f,1.f))*180/pi
+            <<" deg / support gap "<<rig.supportGap*1000<<" mm / low point "<<rig.clearance
+            <<" m / boot clearance "<<rig.soleHeight*1000<<" mm\n";
         if(game.film)out<<"Video starts at "<<Presentation::firstVideoFrame<<"\n";
         if(game.tour&&game.battle.heat==3&&(game.inspected&504)==504)
             out<<"Ember III verified all three rematch warnings and attacks\n";
-        if(game.inputs||game.soak||game.tour)out<<"Passed "<<game.passed<<" live checks\n";
+        if(game.inputs||game.soak||game.tour||game.inspectHero)out<<"Passed "<<game.passed<<" live checks\n";
         out<<wi::backlog::getText();
     }
     return game.failed?1:0;

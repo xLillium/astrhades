@@ -3,6 +3,7 @@
 #include <string>
 #include "temple.hpp"
 #include "actors.hpp"
+#include "armory_view.hpp"
 #include "interface.hpp"
 #include "audio.hpp"
 #include "../tests/pilot.hpp"
@@ -11,8 +12,11 @@ namespace vow {
 struct Presentation final : wi::RenderPath3D {
     Temple temple;
     Actors actors;
+    RigMetrics rigMetrics;
+    ArmoryView armory;
     Battle battle;
     View view;
+    PhotoView photo;
     Device device;
     Input pending;
     GameUI ui;
@@ -29,16 +33,18 @@ struct Presentation final : wi::RenderPath3D {
     uint32_t forcedSeed=0;
     int checkpointID=-1,savedUrns=-1,lastRoom=0;
     qa::Pilot pilot;
-    bool roster=false;
+    bool roster=false,inspectHero=false,heroReel=false,talonReel=false,poses=false;
     float clock=0;
     bool test=false, windowless=false, done=false, failed=false, hideCursor=false;
     int frames=140, frame=0;
     int warming=0,maxPending=0,settled=0;
+    int graphics=-1;
     float warmTime=0;
     float elapsed=0;
     std::string snap;
     HWND window=nullptr;
     void Load() override;
+    void applyGraphics();
     void Update(float dt) override;
     void Compose(wi::graphics::CommandList cmd) const override;
     void lostFocus();
@@ -49,6 +55,9 @@ struct Presentation final : wi::RenderPath3D {
     void galleryInput();
     void tourCapture();
     void injectInput(XINPUT_STATE& state);
+    void inspectRig();
+    void studyPose();
+    void heroTake();
     void checkInput();
     void check(bool result,const char* name);
     void repeatEncounter();

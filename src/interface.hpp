@@ -5,11 +5,11 @@
 #include "archive.hpp"
 
 namespace vow {
-enum class Screen{Title,Fight,Pause,Guide,Settings,End,Shrine,Build,Abandon,Armory,Oaths};
+enum class Screen{Title,Fight,Pause,Guide,Settings,End,Shrine,Build,Abandon,Armory,Oaths,Photo};
 enum class Choice{Quiet,Move,Confirm,Play,Resume,Pause,Title,Exit,Changed,Stored,Continue,Retry,Select,Travel};
 
 struct Preferences {
-    int effects=8,music=6,shake=7;
+    int effects=8,music=6,shake=7,graphics=1;
     bool gentle=false,mild=false;
     void read();
     void save()const;
@@ -24,6 +24,9 @@ struct Layout {
     V button(Screen screen,int i)const;
     float halfWidth(Screen screen)const;
     V card(int i)const{return {w*.5f+(i-1)*391.f,h*.5f+6};}
+    float armoryX()const{return w-std::max(324.f,w*.234f);}
+    float heroX()const{return .5f*(armoryX()-std::max(314.f,w*.223f));}
+    V weapon(int i)const{return {armoryX()+(i-1)*181.f,h*.5f-146};}
     V pact(int i)const{return {w*.5f+242,h*.5f-54+i*139.f};}
     V shop(int i)const{return {w*.5f,h*.5f-82+i*119.f};}
     V shrine(int i)const;
@@ -50,6 +53,16 @@ struct GameUI {
     Screen screen=Screen::Title,from=Screen::Title;
     int selected=0,lastSelected=0,card=1,hotGate=-1;
     int leaf=0,library=-1,highlight=0;
+    int previewArm=0;
+    bool turningHero=false,previewPlaying=false,previewSlow=false;
+    Screen photoReturn=Screen::Fight;
+    int lens=1,photoSelection=0;
+    bool photoControls=true,photoSolo=false;
+    float shutter=0;
+    bool saved=false;
+    static bool canPhotograph(const Battle& b){
+        return b.result==Result::Active&&(b.phase==Phase::Fight||b.phase==Phase::Clear||b.phase==Phase::Exits);
+    }
     int seen=0,previousBest=0,previousOath=0,lastPhase=-1;
     Archive archive;
     bool intercepted=false;

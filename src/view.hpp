@@ -1,6 +1,7 @@
 #pragma once
 #include "combat.hpp"
 #include "geometry.hpp"
+#include "controls.hpp"
 
 namespace vow {
 struct View {
@@ -12,5 +13,12 @@ struct View {
                 float dt,float shake,float wheel,bool reduced,bool overview);
     V project(P world)const;
     V aim(V cursor,V hero)const;
+};
+struct PhotoView {
+    bool active=false;
+    float angle=0,elevation=0,distance=0,desired=0;
+    V shift{},last{};
+    void show(wi::scene::CameraComponent& camera,const Battle& b,const Device& input,
+              float aspect,float dt,int lens);
 };
 }

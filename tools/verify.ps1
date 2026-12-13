@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.Drawing
 $root = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
-$zip = Join-Path $root 'release\v0.2.0\AshenVow-Descent-Windows-x64.zip'
+$zip = Join-Path (& (Join-Path $PSScriptRoot 'release-dir.ps1')) 'AshenVow-Descent-Windows-x64.zip'
 $target = Join-Path $root ('build\Release check ' + [Guid]::NewGuid().ToString('N').Substring(0,8))
 [System.IO.Compression.ZipFile]::ExtractToDirectory($zip,$target)
 $game = Join-Path $target 'Ashen Vow'
@@ -19,6 +19,10 @@ $shots = Join-Path $game 'screenshots'
 Write-Output "Testing $game"
 if ((Get-FileHash -LiteralPath $exe).Hash -ne (Get-FileHash -LiteralPath (Join-Path $root 'bin\AshenVow.exe')).Hash) {
     throw 'The packaged executable differs from the local build.'
+}
+$scene = 'assets\characters\hero\AshenVow.wiscene'
+if ((Get-FileHash -LiteralPath (Join-Path $root $scene)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $game $scene)).Hash) {
+    throw 'The packaged hero differs from the verified scene.'
 }
 function Invoke-AshenCheck {
     param([string]$Name,[string]$Flags,[string]$Match)
@@ -38,6 +42,19 @@ function Invoke-AshenCheck {
     }
     if ($output -notmatch 'Audio 55/55 clips' -or $output -notmatch 'music frames [1-9]') {
         throw "Audio did not play during $Name"
+    }
+    if ($output -match 'Rig ([0-9]+) poses / max wrist ([0-9.]+) deg / support gap ([0-9.eE+-]+) mm / low point ([0-9.eE+-]+) m / boot clearance ([0-9.eE+-]+) mm') {
+        $culture = [Globalization.CultureInfo]::InvariantCulture
+        $bend = [double]::Parse($Matches[2],$culture)
+        $slip = [double]::Parse($Matches[3],$culture)
+        $endpoint = [double]::Parse($Matches[4],$culture)
+        $boot = [double]::Parse($Matches[5],$culture)
+        if ($bend -gt 33 -or $slip -gt 0.5 -or $endpoint -lt 0 -or $boot -lt -0.01) {
+            throw "Unexpected rig movement during $Name. See $log"
+        }
+        Write-Output $Matches[0]
+    } elseif ($Name -in @('hero','poses','tour','rematches','soak')) {
+        throw "Missing rig measurements for $Name"
     }
 }
 function Test-AshenFrame {
@@ -92,6 +109,17 @@ Write-Output ("Checked all three realms in {0} gameplay captures" -f $trials.Cou
 Invoke-AshenCheck 'menus' '--menus --width=1600 --height=900' 'Frames 360'
 Invoke-AshenCheck 'defeat' '--idle --width=1280 --height=720' 'Wave 1 kills 0 hp 0 result 2'
 Invoke-AshenCheck 'input' '--inputs' 'Passed 71 live checks'
+Invoke-AshenCheck 'hero' '--hero' 'Passed [1-9][0-9]+ live checks'
+foreach ($name in @('hero','helm','talons','meridian','photo','isolated','strike','returned')) {
+    if (!(Test-Path -LiteralPath (Join-Path $shots ($name+'.png')))) { throw "Missing $name" }
+}
+Invoke-AshenCheck 'poses' '--poses --ultra --width=1440 --height=810' 'Rig 720 poses'
+$poses = @(Get-ChildItem -LiteralPath $shots -Filter 'study-*.png')
+if ($poses.Count -ne 53) { throw 'Incomplete hero pose captures' }
+foreach ($pose in $poses) {
+    if ($pose.Length -lt 100000) { throw "Missing geometry in $($pose.Name)" }
+}
+Write-Output 'All 53 hero poses captured.'
 foreach ($name in @('preparing','title','options','controls','pause','input','gamepad','resized','victory','defeat',
                     'armory','reliquary','build','opening','map-pad','bonds-pad','collection-pad','path','visitor-5','visitor-9',
                     'guardian-4','guardian-8','guardian-12','fallen-4-33','fallen-8-33','fallen-12-33',

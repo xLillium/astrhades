@@ -4,7 +4,7 @@ param([string]$WickedHome = $env:WICKED_HOME)
 $ErrorActionPreference = 'Stop'
 if (-not $WickedHome) { $WickedHome = Join-Path $env:USERPROFILE 'tools\WickedEngine' }
 $root = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
-$destination = Join-Path $root 'release\v0.2.0'
+$destination = & (Join-Path $PSScriptRoot 'release-dir.ps1')
 [void][System.IO.Directory]::CreateDirectory($destination)
 $zipPath = Join-Path $destination 'AshenVow-Descent-Windows-x64.zip'
 Add-Type -AssemblyName System.IO.Compression
@@ -12,7 +12,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $files = [ordered]@{}
 foreach ($relative in @('Play.bat','How to play.txt','bin/AshenVow.exe','bin/AshenVow.exe.manifest',
-                         'bin/dxcompiler.dll','bin/splash_screen.png')) {
+                         'bin/dxcompiler.dll','bin/splash_screen.png','assets/characters/hero/AshenVow.wiscene')) {
     $files[$relative] = (Get-Item -LiteralPath (Join-Path $root $relative)).FullName
 }
 foreach ($subdir in @('assets/art','assets/audio','assets/surface','bin/shaders/hlsl6')) {
@@ -44,7 +44,7 @@ try {
     } finally { $archive.Dispose() }
 } finally { $stream.Dispose() }
 Write-Output ("Packed {0} files in {1}" -f $files.Count, $zipPath)
-$checksums = foreach ($name in @('AshenVow-Descent-Windows-x64.zip','AshenVow-Descent-gameplay.mp4','AshenVow-Descent-showcase.mp4')) {
+$checksums = foreach ($name in @('AshenVow-Descent-Windows-x64.zip','AshenVow-Descent-gameplay.mp4','AshenVow-Descent-showcase.mp4','AshenVow-Hero.mp4','AshenVow-Talons.mp4')) {
     $asset = Join-Path $destination $name
     if (Test-Path -LiteralPath $asset -PathType Leaf) {
         $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()

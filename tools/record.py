@@ -11,6 +11,8 @@ import shutil
 import numpy as np
 
 ROOT=Path(__file__).resolve().parents[1]
+VERSION=re.search(r'project\(AshenVow VERSION ([\d.]+)',(ROOT/'CMakeLists.txt').read_text(encoding='utf-8')).group(1)
+RELEASE=ROOT/'release'/('v'+VERSION)
 BIN=ROOT/'bin'
 SOUNDS=ROOT/'assets'/'audio'
 TAKE=ROOT/'build'/'take.mp4'
@@ -18,8 +20,12 @@ FFMPEG=shutil.which("ffmpeg")
 SR=32000
 FPS=60
 
-def take(width,height,frames):
+def take(width,height,frames,hero=False,talons=False):
     cmd=[str(BIN/'AshenVow.exe'),'--qa','--film',f'--width={width}',f'--height={height}']
+    if hero:
+        cmd.extend(['--hero-reel','--ultra'])
+        if talons:cmd.append('--talons')
+        frames=frames or (1098 if talons else 1458)  # 18 or 24 seconds plus 18 startup frames
     if frames:cmd.append(f'--frames={frames}')
     encode=[FFMPEG,'-nostdin','-hide_banner','-y','-loglevel','error','-f','rawvideo',
             '-pixel_format','rgba','-video_size',f'{width}x{height}','-framerate',str(FPS),'-i','pipe:0',
@@ -40,10 +46,11 @@ def read(path,channels):
                           '-ac',str(channels),'-f','f32le','pipe:1'])
     return np.frombuffer(data,'<f4').reshape(-1,channels)
 
-def soundtrack(start):
+def soundtrack(start,hero=False,talons=False):
     music=[]
     cues=[]
-    for line in (BIN/'take.tsv').read_text().splitlines():
+    sheet=BIN/('take-talons.tsv' if talons else 'take-hero.tsv' if hero else 'take.tsv')
+    for line in sheet.read_text().splitlines():
         frame,name,*data=line.split()
         if name=='bed':
             music.append(list(map(float,data)))
@@ -82,22 +89,26 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--width',type=int,default=1600)
     parser.add_argument('--height',type=int,default=900)
+    parser.add_argument('--hero',action='store_true',help='24 second Armory, combat and photo mode take')
+    parser.add_argument('--talons',action='store_true',help='18 second Rose Talons preview and fight')
     parser.add_argument('--frames',type=int,default=0,help='Shortened test take in the build directory')
     args=parser.parse_args()
+    if args.talons:args.hero=True
     if not FFMPEG or os.name!='nt':
         raise RuntimeError('Run on Windows with ffmpeg.exe on PATH')
     if not (BIN/'AshenVow.exe').is_file():
         raise RuntimeError('Run Build.bat before recording')
     if args.frames and args.frames<80:
         raise ValueError('Specify at least 80 frames')
-    take(args.width,args.height,args.frames)
+    take(args.width,args.height,args.frames,args.hero,args.talons)
     info=(BIN/'run.txt').read_text(errors='replace')
     print(info[:info.index('Created GraphicsDevice')])
     start=int(re.search(r'Video starts at (\d+)',info).group(1))
-    if not args.frames and not re.search(r'Wave 12 kills [0-9]+ hp [1-9][0-9]* result 1', info):
+    if not args.frames and not args.hero and not re.search(r'Wave 12 kills [0-9]+ hp [1-9][0-9]* result 1', info):
         raise RuntimeError('Test player missed the victory')
-    audio=soundtrack(start)
-    out=ROOT/'build'/'review.mp4' if args.frames else ROOT/'release'/'v0.2.0'/'AshenVow-Descent-gameplay.mp4'
+    audio=soundtrack(start,args.hero,args.talons)
+    name='AshenVow-Talons.mp4' if args.talons else 'AshenVow-Hero.mp4' if args.hero else 'AshenVow-Descent-gameplay.mp4'
+    out=ROOT/'build'/'review.mp4' if args.frames else RELEASE/name
     out.parent.mkdir(exist_ok=True,parents=True)
     sp.run([FFMPEG,'-nostdin','-hide_banner','-loglevel','error','-y','-i',str(TAKE),
             '-f','f32le','-ar',str(SR),'-ac','2','-i','pipe:0','-c:v','copy','-c:a','aac',

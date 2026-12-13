@@ -1,5 +1,16 @@
 # Ashen Vow · Release history
 
+## 0.3.0 · Unreleased
+
+The hero from the title painting now fights in all twelve chambers. Visit the **Armory**, hover over the Rose Talons and press **Space**. Hold **Shift** during the spin to watch the two trails separate, then drag the model to see how the arms cross on the return.
+
+- **Three distinct stances.** Dawnfire rises across the chest and drops into a lower carry while running. The Rose Talons frame the visor and flare outward. Both hands follow Meridian through its lunges and turning sweep. The [hero guide](assets/characters/hero/README.md) includes the in-game combo loop.
+- **Movement and impact.** Steps follow distance travelled. The hero leans into the dash, plants a foot on impact and turns toward the cursor as the dash ends. Both scarf tails move with the body. The Armory uses the same rig and weapon geometry as a fight.
+- **Photo Mode.** Press **F2** during combat to freeze the action. Orbit, zoom, adjust focus or press **I** to isolate the hero. **F12** saves a clean image. Return to the same moment with **F2** or **Esc**.
+- **Rendering.** Performance, Balanced and Ultra adjust shadows, reflections and scene resolution. Ultra adds screen-space indirect lighting and 4× MSAA. The interface stays at the window’s native resolution.
+
+[Camera and controller inputs](docs/field-guide.md#inspect-your-hero) · [Build from source](docs/building.md) · [Windows test results](docs/hero-verification.md)
+
 ## [v0.2.0 · The Descent](https://github.com/xLillium/astrhades/releases/tag/v0.2.0) · 12 December 2026
 
 **[Download the Windows x64 game · 90.2 MiB](https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-Windows-x64.zip)** &nbsp;·&nbsp; [48-second trailer](https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-showcase.mp4) &nbsp;·&nbsp; [Full run · 1080p60](https://github.com/xLillium/astrhades/releases/download/v0.2.0/AshenVow-Descent-gameplay.mp4) &nbsp;·&nbsp; [Checksums](https://github.com/xLillium/astrhades/releases/download/v0.2.0/SHA256SUMS.txt)

@@ -60,6 +60,7 @@ void Temple::change(const Chamber& room){
         sc.lights.GetComponent(gateLight)->color=xyz(linear(glow[realm]));
     }
     roomKey=room.seed;layout=room.layout;
+    sc.probes.GetComponent(reflection)->SetDirty();
     auto& ground=*sc.materials.GetComponent(material(Pavement));
     // Place a paired medallion around the twin pools, a smaller tiled inset on
     // long courts, and a broad motif beneath each guardian.
@@ -156,7 +157,7 @@ void Temple::accents(const Battle& world,float t){
         P pos=lift(v,-1.33f+phase*r.range(2.44f,6.9f))+P{.63f*std::sin(i+5*phase),0,.23f*std::cos(7*phase+i)};
         float sz=r.range(.007f,.033f);
         if(realm==0){
-            fx::spark(pos,fx::screenUp*sz*1.6f+X*sz*.45f,X*sz*.63f,{4,1.3f,.04f,1-phase},{2,.17f,.03f,0},2.2f);
+            fx::spark(pos,fx::screenUp*sz*1.6f+fx::screenRight*sz*.45f,fx::screenRight*sz*.63f,{4,1.3f,.04f,1-phase},{2,.17f,.03f,0},2.2f);
         }else if(realm==1){
             fx::star(pos,sz*2.74f,{.096f,1.46f,2.63f,1-phase});
             if(i%7==1)fx::flare(pos,.23f,{.023f,.949f,1.28f,.42f*(1-phase)});
@@ -164,8 +165,8 @@ void Temple::accents(const Battle& world,float t){
             float a=3.7f*t+i;
             if(i%4==0)pos=lift({r.sym()*10,r.sym()*7},5.3f-5.253f*phase);
             P c=pos+P{std::sin(a*.46f)*1.11f,0,std::cos(a*.67f)*.63f};
-            P n=fx::screenUp*std::sin(a)+X*std::cos(a);
-            P tangent=fx::screenUp*std::cos(a)-X*std::sin(a);
+            P n=fx::screenUp*std::sin(a)+fx::screenRight*std::cos(a);
+            P tangent=fx::screenUp*std::cos(a)-fx::screenRight*std::sin(a);
             fx::Ink pink={1.61f,.07f,.216f,std::sin(phase*pi)};
             fx::spark(c,n*sz*3.18f,tangent*sz*1.71f,pink,fx::gain(pink,.45f));
         }

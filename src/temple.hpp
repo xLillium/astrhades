@@ -7,7 +7,7 @@ struct Hearth{P p;float scale;Id light;float energy;};
 struct Temple{
     std::vector<Hearth> fires;
     std::vector<Id> lavaLights;
-    Id gateLight{},sun{};
+    Id gateLight{},sun{},reflection{};
     Id courts[7]{},haze[7]{},props[3]{},forge{},throne{};
     Id gate[2]{},doors[2]{},archLights[2]{},store{},shopLight{};
     Id urns[maxUrns]{},cover[maxPillars]{};

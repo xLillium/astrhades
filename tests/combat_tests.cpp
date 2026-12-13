@@ -1,4 +1,5 @@
 #include "../src/combat.hpp"
+#include "../src/motion.hpp"
 #include "pilot.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -20,6 +21,29 @@ static void step(Battle& b,int n,Input in={}){
         b.advance(in);
         in.attackPressed=in.dash=in.special=false;
     }
+}
+static void gait(){
+    CHECK(std::abs(strideAngle(1.84f,1.8f)-tau)<.0001f);
+    CHECK(std::abs(strideAngle(3.94f,6.75f)-tau)<.0001f);
+    Battle b=exercise();
+    auto steps=[&](){
+        return std::count_if(b.events.begin(),b.events.end(),[](const Signal& e){return e.type==Cue::Foot;});
+    };
+    Input i;i.move={1,0};
+    step(b,120,i);
+    CHECK(steps()==3);
+    CHECK(b.hero.walk>=3*pi&&b.hero.walk<4*pi);
+    // Holding run at a closed edge and dashing both move the feet off the
+    // normal gait. Neither should add a running step to the sound mix.
+    step(b,140,i);
+    float stopped=b.hero.walk;
+    b.events.clear();
+    step(b,32,i);
+    CHECK(steps()==0&&b.hero.walk==stopped);
+    b=exercise();i.dash=true;
+    step(b,16,i);
+    CHECK(b.hero.act==Act::Dash&&b.hero.pos.x>2);
+    CHECK(steps()==0&&b.hero.walk==0);
 }
 static void mechanics(){
     // A held attack should sequence three distinct strikes and never hit twice per swing.
@@ -180,8 +204,11 @@ static void play(int style,Arm arm=Arm::Dawnfire){
 #include "descent_checks.hpp"
 #include "oath_checks.hpp"
 #include "balance.hpp"
+#include "motion_checks.hpp"
 int main(int argc,char** argv){
     if(argc==2&&std::string(argv[1])=="--balance")return balanceReport();
+    gait();
+    armsInMotion();
     mechanics();
     timing();
     routes();

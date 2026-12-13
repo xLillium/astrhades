@@ -14,6 +14,30 @@ You start with two dashes. Press dash while moving to follow your movement, or w
 
 **[Use the pillars.](media/wall.webp)** Keep a stone column or wall behind a Hound, Reaper, Harpy or Seer. Launch it into the stone with your third hit, a dash strike or Sunlance. A slam deals 34 base damage, stuns survivors and gives you 5 charge. Flying enemies can even break urns along the way. Break an elite’s armor first. Pool edges, grazing hits and heavy enemies resist this tactic.
 
+## Inspect your hero
+
+The 0.3 build adds a live Armory and a battle camera. On the title screen, open **Armory** and hover over the cards to compare weapons. Press **Space** to play all three strikes. Drag on the left to turn the hero, scroll for a closer look and right-click to reset the view. Click a weapon or press **1–3** to take it on your next descent. Backing out keeps your last selection. A saved descent always keeps its original weapon.
+
+On a controller, move between cards with the D-pad. Use the right stick to turn or zoom and click it to reset. Press **X** to preview a combo, **A** to equip or **B** to return.
+
+Hold **Shift** or **LT** during a preview for quarter speed. You can still turn the camera. Try a three-quarter view of Dawnfire's diagonal stance, the two trails and crossed finish of the Rose Talons, or a side view of Meridian's two-handed lunge.
+
+**Photo Mode** freezes combat during a fight or at the exits. Press **F2** or click the right stick. You can also enter from the pause screen. Saving creates a PNG without the photo controls in the `screenshots` folder next to `Play.bat`.
+
+| Action | Keyboard and mouse | Controller |
+| --- | --- | --- |
+| Orbit | Drag or arrow keys | Right stick |
+| Reframe | WASD or ZQSD | Left stick |
+| Zoom | Wheel | Triggers |
+| Cycle deep, natural and portrait focus | F | LB |
+| Isolate the hero or restore enemies and spell effects | I | RB |
+| Reset the camera | R | X |
+| Show or hide controls | H | Y |
+| Save a photo | F12 or Enter | A |
+| Return | Esc or F2 | B or click right stick |
+
+Use **Options → Graphics** to select Performance, Balanced or Ultra. Performance reduces reflections and shadow resolution. Balanced preserves chamber reflections and contact shading. Ultra adds screen-space indirect lighting, higher resolution shadows and four-sample anti-aliasing. It runs at your window's native resolution. If a large fullscreen display slows down close combat, try Balanced.
+
 ## Read the gates
 
 A fork gives you two rooms to choose from. Hover over the signs or press **M** to see what the powers do. The preview names one of the three cards in that room’s first draw. Redrawing replaces the offer, including the preview.

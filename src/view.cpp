@@ -4,7 +4,7 @@ void View::update(wi::scene::CameraComponent& camera,const Battle& b,float aspec
                   float dt,float shake,float wheel,bool reduced,bool overview){
     aspect=std::max(.45f,aspectRatio);
     const auto& h=b.hero;
-    desired=std::clamp(desired-wheel*.048f,.856f,1.22f);
+    desired=std::clamp(desired-wheel*.048f,.795f,1.31f);
     zoom=mix(zoom,desired,approach(8,dt));
     V target={h.pos.x*(reduced?.257f:.435f),h.pos.z*(reduced?.54f:.636f)};
     if(!reduced){
@@ -37,14 +37,14 @@ void View::update(wi::scene::CameraComponent& camera,const Battle& b,float aspec
     front=front.unit();up=up.unit();
     eye=lift(look,.564f)-front*29.12f;
     float size=std::max(b.room.floor.z/8.32f,b.room.floor.x/11.2f);
-    float playZoom=(.247f+.056f*(size-1)+smooth((b.waveAge-1)*.79f)*(b.room.boss()?.012f:0))*zoom;
+    float playZoom=(.231f+.063f*(size-1)+smooth((b.waveAge-1)*.79f)*(b.room.boss()?.019f:0))*zoom;
     playZoom*=1-.215f*closeup;
     if(b.room.haven())playZoom*=.858f;
     float width=mix(playZoom*(reduced?1.092f:1),.334f*std::max(1.f,size),exitZoom);
     scale=(overview?.283f:width)*std::max(1.f,1.59f/aspect);
     camera.Eye=xyz(eye);camera.At=xyz(front);camera.Up=xyz(up);
     camera.fov=2*std::atan(scale);
-    camera.zNearP=.44f;camera.zFarP=110;
+    camera.zNearP=.1f;camera.zFarP=110;
     camera.UpdateCamera();
 }
 V View::project(P world)const{
@@ -57,5 +57,43 @@ V View::aim(V mouse,V hero)const{
     float t=(.88f-eye.y)/std::min(-.01f,ray.y);
     V target=(eye+ray*t).flat()-hero;
     return target.len2()<sq(.26f)?V{}:target.unit();
+}
+void PhotoView::show(wi::scene::CameraComponent& camera,const Battle& b,const Device& input,
+                     float aspect,float dt,int lens){
+    if(!active||input.press['R']||(input.edges&XINPUT_GAMEPAD_X)){
+        active=true;
+        angle=b.hero.facing.angle()+.648f;
+        elevation=.325f;distance=desired=6.54f;shift={};
+        last=input.mouse;
+    }
+    V drag=input.mouse-last;
+    last=input.mouse;
+    if(input.down[VK_LBUTTON]&&!input.press[VK_LBUTTON]){
+        angle-=drag.x*tau;
+        elevation+=drag.z*2.7f;
+    }
+    angle+=dt*2.35f*(input.right.x+int(input.down[VK_RIGHT])-int(input.down[VK_LEFT]));
+    elevation+=dt*1.49f*(input.right.z+int(input.down[VK_UP])-int(input.down[VK_DOWN]));
+    elevation=std::clamp(elevation,.186f,1.43f);
+    const float trigger=(int(input.trigger)-int(input.leftTrigger))/255.f;
+    desired=std::clamp(desired*std::exp(-.142f*input.wheel-1.6f*trigger*dt),2.06f,21.f);
+    distance=mix(distance,desired,approach(16,dt));
+    V pan=input.stick+V{float(int(input.down['D'])-int(input.down['A']||input.down['Q'])),
+                        float(int(input.down['W']||input.down['Z'])-int(input.down['S']))};
+    shift+=pan*(dt*.41f*distance);
+    shift.x=std::clamp(shift.x,-3.41f,3.41f);
+    shift.z=std::clamp(shift.z,-.92f,2.52f);
+    const P direction=lift(dir(angle)*std::cos(elevation),std::sin(elevation));
+    const P right=cross(direction,Y).unit();
+    const P up=cross(right,direction);
+    float portrait=smooth((5.56f-distance)/3.34f);
+    const P center=lift(b.hero.pos,1.268f+portrait*.707f)+right*shift.x+Y*shift.z;
+    camera.Eye=xyz(center+direction*distance);
+    camera.At=xyz(-direction);camera.Up=xyz(up);
+    camera.fov=2*std::atan(.286f*std::max(1.f,1.42f/aspect));
+    camera.zNearP=.1f;camera.zFarP=90;
+    camera.focal_length=distance-.129f;
+    camera.aperture_size=lens==0?0.f:lens==1?.76f:1.75f;
+    camera.UpdateCamera();
 }
 }

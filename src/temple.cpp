@@ -290,10 +290,18 @@ void Temple::build(){
     l.SetVolumetricsEnabled(true);
     l.volumetric_boost=.055f;
     l.cascade_distances={51.f,112.f};
-    l.forced_shadow_resolution=2048;
     l.radius=.162f;
     place(sun,upAxis({-.714f,1,.645f}));
-    wi::renderer::SetShadowProps2D(2048);
+    // Capture the architecture once per chamber. This also supplies off-screen
+    // reflections for the polished armor and floor when SSR leaves the view.
+    // The central plinth and the rotating beacon fill the middle of some
+    // layouts. Capture above their entire swept volume, clear of the emitters.
+    reflection=sc.Entity_CreateEnvironmentProbe("Temple light",{.9f,5.21f,-1.23f});
+    auto& probe=*sc.probes.GetComponent(reflection);
+    probe.resolution=128;
+    probe.view_distance=40;
+    probe.SetRealTime(false);
+    sc.layers.GetComponent(reflection)->layerMask=1;
     materials();
     for(int i=0;i<7;i++){
         courts[i]=court(layoutFloor(i));

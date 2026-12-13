@@ -29,7 +29,7 @@ class Audio {
     void play(Track id,float volume,float lock=.03f,float x=0);
     void loop(Track id,float value,float dt,float speed=3);
 public:
-    void load(bool mute,bool record=false);
+    void load(bool mute,const char* recording=nullptr);
     void focus(bool active);
     void menu(Choice c);
     void emit(const Signal& e,V listener);

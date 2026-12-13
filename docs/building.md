@@ -4,6 +4,10 @@ For the ready-to-play game, [download the Windows ZIP](https://github.com/xLilli
 
 The game uses C++17, MSVC x64, CMake 3.20 or newer, Ninja, a Windows SDK and the static Release build of [Wicked Engine 0.72.157](https://github.com/turanszkij/WickedEngine/tree/42f03d3b89adf2afe6087555b8d96e6399a24dd2). The game repository includes its runtime artwork, textures and sound. You can build and play without Python.
 
+## Hero assets
+
+The 0.3 build loads [the native scene](../assets/characters/hero/AshenVow.wiscene) at startup. The [hero guide](../assets/characters/hero/README.md) explains how to inspect the skeleton and rebuild the archive with the matching Wicked Editor glTF importer. The 0.2.0 download predates these changes.
+
 ## Use an existing engine build
 
 Open an **x64 Native Tools Command Prompt for Visual Studio** in the game repository. Set `WICKED_HOME` to the **parent** of the Wicked Engine checkout named `source`. The default is `%USERPROFILE%\tools\WickedEngine`.
@@ -80,12 +84,12 @@ if ($game.ExitCode -ne 0) { throw 'See bin\run.txt' }
 .\tools\session-check.ps1 -CloseDuringStartup
 ```
 
-[Packaging](../tools/package.ps1) writes the following files under `release\v0.2.0`.
+[Packaging](../tools/package.ps1) writes the following files under `release\v0.3.0`.
 
 - `AshenVow-Descent-Windows-x64.zip` contains the game, launcher, controls, runtime assets, precompiled DX12 shaders, compiler DLL and notices. It leaves out personal saves, preferences, logs, test captures and shader dependency metadata.
-- `SHA256SUMS.txt` covers the ZIP and both videos when present. Run the package script again after recording to update the checksums.
+- `SHA256SUMS.txt` covers the ZIP and any recorded videos in the same folder. Run the package script again after recording to update the checksums.
 
-[Verification](../tools/verify.ps1) extracts the ZIP into a new directory under `build`, compares the executable hash and launches the game from outside the extracted folder. The test needs working DirectX 12 and audio devices. The optional `-LaunchChecks 12` starts twelve fresh processes before the playthrough, cycling through four resolutions. Each must produce a new, correctly sized image with **Begin** selected. Driver caches stay intact. Use `-Soak` for a full Ember III descent and six consecutive outcomes in one process. The [session check](../tools/session-check.ps1) runs the regular game twice in hidden windows. The optional `-CloseDuringStartup` first closes three newly created game windows at different points during startup. Each must exit cleanly without creating a run checkpoint. It sends keyboard messages to the two processes by window class and process ID and captures F12 frames for inspection. Its profile lives in the temporary extraction folder. It checks the captured first menu row for a selection before starting. On slower hardware, increase the initial wait with `-StartupSeconds 20`. See the [verification report](verification.md) for what the checks cover.
+[Verification](../tools/verify.ps1) extracts the ZIP into a new directory under `build`, compares the executable hash and launches the game from outside the extracted folder. The test needs working DirectX 12 and audio devices. The optional `-LaunchChecks 12` starts twelve fresh processes before the playthrough, cycling through four resolutions. Each must produce a new, correctly sized image with **Begin** selected. Driver caches stay intact. Use `-Soak` for a full Ember III descent and six consecutive outcomes in one process. The [session check](../tools/session-check.ps1) runs the regular game twice in hidden windows. The optional `-CloseDuringStartup` first closes three newly created game windows at different points during startup. Each must exit cleanly without creating a run checkpoint. It sends keyboard messages to the two processes by window class and process ID and captures F12 frames for inspection. Its profile lives in the temporary extraction folder. It checks the captured first menu row for a selection before starting. On slower hardware, increase the initial wait with `-StartupSeconds 20`. See the [hero build verification](hero-verification.md) for measured results. The [v0.2.0 report](verification.md) covers the earlier public release.
 
 ### Inspect a build
 
@@ -103,6 +107,9 @@ Get-Content .\bin\run.txt -TotalCount 8
 | `--rehearse` | The showcase route with menus and longer holds, captured as sample frames |
 | `--title` | Load the engine, capture the title and exit |
 | `--menus` | Title, Armory, Reliquary, settings, controls and pause |
+| `--hero` | Inspect, rotate and zoom the hero, preview all combos, enter a run, freeze and capture a strike, return to combat |
+| `--poses` | Render 720 frames and save 53 posed studies of the three weapons, hands, movement, dash, casts and combos |
+| `--fast` or `--ultra` | Select a graphics preset during any renderer check. The default is Balanced. |
 | `--inputs` | Keyboard, mouse, simulated controller, journal, resize, resume and oath selection |
 | `--idle` | Death without player input |
 | `--soak` | Consecutive runs with different weapons and input policies |
@@ -120,6 +127,10 @@ The optional [balance report](../tests/balance.hpp) runs 1,728 simulations on th
 
 ## Record gameplay
 
+For a 24-second close look at the hero, run `python tools/record.py --hero --width=1920 --height=1080`. It records the three weapon combos, an opening battle and a Photo Mode orbit in one take on Ultra. The result is `release\v0.3.0\AshenVow-Hero.mp4` with a separate cue sheet in `bin\take-hero.tsv`.
+
+Run `python tools/record.py --talons --width=1920 --height=1080` for the 18-second Rose Talons take, including a quarter-speed Armory preview and a Photo Mode orbit around the crossed finish. It writes `AshenVow-Talons.mp4` in the same folder and `bin\take-talons.tsv`.
+
 From the repository root on Windows with Python, NumPy and FFmpeg on the path, run the commands below in order. The first command captures the game’s swap chain and writes timing data to `bin\take.tsv`. The second command reads those cues and the full recording, so keep both from the same take.
 
 ```powershell
@@ -128,7 +139,7 @@ python tools/showcase.py
 .\tools\package.ps1
 ```
 
-The output files are `AshenVow-Descent-gameplay.mp4` and `AshenVow-Descent-showcase.mp4` under `release\v0.2.0`. The [edit list](../tools/showcase.py) uses the game’s audio cues to find gates, guardian encounters and rewards on the Dawnfire route through seed 37031. Review the cuts after changing the pilot or combat timing.
+The output files are `AshenVow-Descent-gameplay.mp4` and `AshenVow-Descent-showcase.mp4` under `release\v0.3.0`. The [edit list](../tools/showcase.py) uses the game’s audio cues to find gates, guardian encounters and rewards on the Dawnfire route through seed 37031. Review the cuts after changing the pilot or combat timing.
 
 ## Optional production tools
 

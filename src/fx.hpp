@@ -19,15 +19,19 @@ inline void stroke(P a,P b,float width,Ink ink){
     P v={t.z,0,-t.x};
     quad(a+v*width,b+v*width,b-v*width,a-v*width,ink);
 }
-inline const P screenUp={0,.675f,.738f};
-inline const P toward={0,.738f,-.675f};
+inline P screenUp={0,.675f,.738f},screenRight=X,toward={0,.738f,-.675f};
+inline void cameraAxes(const wi::scene::CameraComponent& camera){
+    toward=-P{camera.At.x,camera.At.y,camera.At.z}.unit();
+    screenRight=cross(toward,Y).unit();
+    screenUp=cross(screenRight,toward);
+}
 inline void spark(P c,P a,P b,Ink f,Ink tip,float bias=1){
     tri(c-a*bias,c+b,c-b,tip,f,f);
     tri(c+a,c+b,c-b,f,f,f);
 }
 inline void star(P p,float r,Ink c){
-    spark(p,X*r,screenUp*(r*.095f),c,c);
-    spark(p,screenUp*r*.85f,X*r*.105f,c,c);
+    spark(p,screenRight*r,screenUp*(r*.095f),c,c);
+    spark(p,screenUp*r*.85f,screenRight*r*.105f,c,c);
 }
 inline void glow(P p,P x,P y,Ink c,int n=12){
     Ink edge=alpha(c,0);
@@ -39,7 +43,7 @@ inline void glow(P p,P x,P y,Ink c,int n=12){
         prev=next;
     }
 }
-inline void flare(P p,float r,Ink c){glow(p,X*r,screenUp*r,c);}
+inline void flare(P p,float r,Ink c){glow(p,screenRight*r,screenUp*r,c);}
 inline void disc(P p,float r,Ink c,int n=36){
     P a=p+Z*r;
     for(int i=1;i<=n;i++){

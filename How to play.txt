@@ -1,8 +1,10 @@
-ASHEN VOW    /    THE DESCENT                               v0.2.0
+ASHEN VOW    /    THE DESCENT                               v0.3.0
 A single-player action roguelite for Windows x64, built with Wicked Engine.
 
 Extract the whole ZIP. Open the Ashen Vow folder and double-click Play.bat.
 You can also open bin\AshenVow.exe. Keep bin and assets together.
+The first launch can take a little longer while DirectX prepares the
+graphics for your PC. Wait for the title menu to appear.
 
 Choose BEGIN to take Dawnfire into the Cinderworks. The ARMORY also offers
 the Rose Talons and Meridian from the start. Pick a blessing, clear the
@@ -28,6 +30,38 @@ New run after an outcome    R                              Y
 
 Use the mouse or arrows and Enter in menus. Esc or B goes back. On the
 controller, release the right stick to aim at the closest available foe.
+
+
+THE ARMORY
+
+  Hover over a weapon or move left and right to inspect it. Drag the hero
+  to turn, scroll to zoom, and right-click to reset. Press Space to see
+  all three strikes. Hold Shift to watch at quarter speed. Click a card
+  or press 1, 2 or 3 to equip it.
+
+  On a controller, move the right stick to turn or zoom. Click the stick
+  to reset. Press X to see the combo, hold LT for quarter speed, press
+  A to equip or B to go back.
+
+
+PHOTO MODE
+
+  In a fight, press F2 or click the right stick. Time stops while you
+  frame the hero. You can also enter from Pause. Your screenshots are
+  saved as PNG files in the screenshots folder next to Play.bat.
+
+  Orbit                     Drag or arrow keys             Right stick
+  Frame                     WASD or ZQSD                   Left stick
+  Zoom                      Mouse wheel                    LT and RT
+  Cycle focus               F                              LB
+  Isolate hero / show foes  I                              RB
+  Reset camera              R                              X
+  Hide controls             H                              Y
+  Save without controls     F12 or Enter                   A
+  Return                    Esc or F2                      B
+
+  In Options, choose Balanced for normal play, Performance for a higher
+  frame rate, or Ultra for native-resolution captures and indirect light.
 
 
 WIN THE FIGHT
