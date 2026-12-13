@@ -1,12 +1,38 @@
 # Run from any directory after Build.bat and one launch, which warms the shader cache.
 [CmdletBinding()]
-param([string]$WickedHome = $env:WICKED_HOME)
+param(
+    [string]$WickedHome = $env:WICKED_HOME,
+    [switch]$ChecksumsOnly
+)
 $ErrorActionPreference = 'Stop'
 if (-not $WickedHome) { $WickedHome = Join-Path $env:USERPROFILE 'tools\WickedEngine' }
 $root = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
 $destination = & (Join-Path $PSScriptRoot 'release-dir.ps1')
 [void][System.IO.Directory]::CreateDirectory($destination)
 $zipPath = Join-Path $destination 'AshenVow-Descent-Windows-x64.zip'
+
+function Write-ReleaseChecksums {
+    if (-not (Test-Path -LiteralPath $zipPath -PathType Leaf)) {
+        throw "Package the verified Windows build first. Missing $zipPath"
+    }
+    $checksums = foreach ($name in @('AshenVow-Descent-Windows-x64.zip','AshenVow-Descent-gameplay.mp4','AshenVow-Descent-showcase.mp4','AshenVow-Hero.mp4','AshenVow-Talons.mp4','AshenVow-Footwork.mp4')) {
+        $asset = Join-Path $destination $name
+        if (Test-Path -LiteralPath $asset -PathType Leaf) {
+            $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $name"
+        }
+    }
+    $sumPath = Join-Path $destination 'SHA256SUMS.txt'
+    [System.IO.File]::WriteAllText($sumPath, ($checksums -join "`n") + "`n", [System.Text.Encoding]::ASCII)
+    Get-Content -LiteralPath $sumPath
+}
+
+# Recordings may finish after the ZIP has been verified. Keep those bytes intact.
+if ($ChecksumsOnly) {
+    Write-ReleaseChecksums
+    return
+}
+
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
@@ -44,13 +70,4 @@ try {
     } finally { $archive.Dispose() }
 } finally { $stream.Dispose() }
 Write-Output ("Packed {0} files in {1}" -f $files.Count, $zipPath)
-$checksums = foreach ($name in @('AshenVow-Descent-Windows-x64.zip','AshenVow-Descent-gameplay.mp4','AshenVow-Descent-showcase.mp4','AshenVow-Hero.mp4','AshenVow-Talons.mp4','AshenVow-Footwork.mp4')) {
-    $asset = Join-Path $destination $name
-    if (Test-Path -LiteralPath $asset -PathType Leaf) {
-        $hash = (Get-FileHash -LiteralPath $asset -Algorithm SHA256).Hash.ToLowerInvariant()
-        "$hash  $name"
-    }
-}
-$sumPath = Join-Path $destination 'SHA256SUMS.txt'
-[System.IO.File]::WriteAllText($sumPath, ($checksums -join "`n") + "`n", [System.Text.Encoding]::ASCII)
-Get-Content -LiteralPath $sumPath
+Write-ReleaseChecksums

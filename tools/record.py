@@ -20,7 +20,7 @@ FFMPEG=shutil.which("ffmpeg")
 SR=32000
 FPS=60
 
-def take(width,height,frames,hero=False,talons=False,footwork=False):
+def take(width,height,frames,hero=False,talons=False,footwork=False,ultra=False):
     cmd=[str(BIN/'AshenVow.exe'),'--qa','--film',f'--width={width}',f'--height={height}']
     if footwork:
         cmd.extend(['--movement-reel','--ultra'])
@@ -29,6 +29,8 @@ def take(width,height,frames,hero=False,talons=False,footwork=False):
         cmd.extend(['--hero-reel','--ultra'])
         if talons:cmd.append('--talons')
         frames=frames or (1098 if talons else 1458)  # 18 or 24 seconds plus 18 startup frames
+    elif ultra:
+        cmd.append('--ultra')
     if frames:cmd.append(f'--frames={frames}')
     encode=[FFMPEG,'-nostdin','-hide_banner','-y','-loglevel','error','-f','rawvideo',
             '-pixel_format','rgba','-video_size',f'{width}x{height}','-framerate',str(FPS),'-i','pipe:0',
@@ -92,6 +94,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--width',type=int,default=1600)
     parser.add_argument('--height',type=int,default=900)
+    parser.add_argument('--ultra',action='store_true',help='Use native scene resolution and 4x MSAA for the full run')
     cuts=parser.add_mutually_exclusive_group()
     cuts.add_argument('--hero',action='store_true',help='24 second Armory, combat and photo mode take')
     cuts.add_argument('--talons',action='store_true',help='18 second Rose Talons preview and fight')
@@ -105,7 +108,7 @@ def main():
         raise RuntimeError('Run Build.bat before recording')
     if args.frames and args.frames<80:
         raise ValueError('Specify at least 80 frames')
-    take(args.width,args.height,args.frames,args.hero,args.talons,args.footwork)
+    take(args.width,args.height,args.frames,args.hero,args.talons,args.footwork,args.ultra)
     info=(BIN/'run.txt').read_text(errors='replace')
     print(info[:info.index('Created GraphicsDevice')])
     start=int(re.search(r'Video starts at (\d+)',info).group(1))
