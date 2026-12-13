@@ -4,7 +4,7 @@ The winged helm, red scarf and solar clasps come from the game's original portra
 
 ![The Rose Talons combo in the live Armory, ending with both forearms crossed](../../../docs/media/rose-talons.gif)
 
-*Rose Talons in the Armory. Press Space to preview the combo and hold Shift for quarter speed. Drag the hero to inspect the hand placement from another angle.*
+*Rose Talons in the live Armory. Press H for full view, Space to play and F2 to freeze either cut. Drag to turn the hero and both trails together.*
 
 | File | Purpose |
 | --- | --- |
@@ -38,14 +38,16 @@ The 120 Hz gameplay simulation owns position, attack timing, invulnerability and
 | Loadout | Motion |
 | --- | --- |
 | Dawnfire | Rising diagonal stance, lower running carry, two sweeping strikes and a full turn |
-| Rose Talons | Matching reverse grips, one hand high and one at chest level, alternating cuts, twin trails and a crossed recovery |
+| Rose Talons | Matching reverse grips, one glove near the visor and one across the chest. A falling cut, a rising reply and a two-level spiral finish in a crossed pose. |
 | Meridian | Two hands on the same shaft, two lunges and a turning sweep |
 
 The arms follow shoulder, elbow and wrist rotations. Each glove has its own attachment offset measured from the closed finger pose. The two-handed solve adjusts the elbows after the imported collarbones move. An interrupted action blends its remaining rotation into the next pose. The visual turn follows rapid changes of aim without changing the combat clock.
 
 The standing pose staggers the boots and transfers weight across the lead step. During movement the mixer synchronizes stride and footsteps with ground speed. It samples the skinned tread vertices of each boot to keep the feet above the floor.
 
-The [scarf](../../../src/scarf.cpp) is a separate skinned mesh with two joint chains, cloth sheen and gold trim. The [trail renderer](../../../src/trails.cpp) stores each active blade tip after the wrist solve. A paused or frozen frame adds no duplicate trail samples. Combat, Photo Mode and the Armory share the rig and weapon scale.
+For the Talons, the mixer applies a separate set of local rotations to the fifteen finger joints on each glove. The [rose profile](../../../src/talons.hpp) places the bright lip on local −X. In the ready pose both lips face the hero's forward axis, with the tips at different depths. The hand paths open sideways before dropping into a run, dash or cast.
+
+The [scarf](../../../src/scarf.cpp) is a separate skinned mesh with two joint chains, cloth sheen and gold trim. The [trail renderer](../../../src/trails.cpp) stores each active blade tip after the wrist solve. Turning a frozen preview rotates both trail histories and the cloth with the hero. A frozen frame adds no duplicate samples. Combat, Photo Mode and the Armory share the rig and weapon scale.
 
 ## Check the animation
 

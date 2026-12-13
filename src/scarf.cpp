@@ -92,7 +92,11 @@ void Scarf::build(){
     mesh.CreateRenderData();
 }
 
-void Scarf::draw(Frame collar,V velocity,float run,float dash,float clock,bool display){
+void Scarf::turn(float radians){
+    for(auto& band:cloth)for(float& a:band.angle)a=wrapAngle(a+radians);
+}
+
+void Scarf::draw(Frame collar,V wind,float run,float dash,float clock,bool display){
     float dt=clock-last;
     bool reset=last<0||dt<0||dt>.15f||(previous-collar.o).len2()>12;
     previous=collar.o;last=clock;
@@ -102,9 +106,8 @@ void Scarf::draw(Frame collar,V velocity,float run,float dash,float clock,bool d
     o.rimHighlightFalloff=3.1f;
     place(item,move(collar.o));
     V back=-collar.z.flat().unit();
-    const float wind=display?1.493f:(-velocity).angle();
     const float flow=display?1.f:std::max(run,dash);
-    const float bend=std::clamp(wrapAngle(wind-back.angle()),-1.94f,1.94f);
+    const float bend=std::clamp(wrapAngle(wind.angle()-back.angle()),-1.94f,1.94f);
     for(int k=0;k<2;k++){
         auto& band=cloth[k];
         const float side=k?-1.f:1.f;

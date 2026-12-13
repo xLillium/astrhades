@@ -7,7 +7,7 @@ namespace vow {
 // weapons and attack curves without advancing the current descent.
 struct ArmoryView {
     Id dial{},rim{},weaponLight{};
-    float yawOffset=0,zoom=0,desiredZoom=0,lastX=0,elapsed=0,wide=0,poseTime=0;
+    float yawOffset=0,previousYaw=0,zoom=0,desiredZoom=0,lastX=0,elapsed=0,wide=0,poseTime=0;
     bool active=false,drag=false,playing=false;
     int arm=-1,cut=0;
     void build();

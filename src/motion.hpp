@@ -2,6 +2,7 @@
 #include "combat.hpp"
 
 namespace vow::motion {
+inline constexpr float returnTime=.226f;
 // Degrees about anatomical axes. Positive bank opens either elbow, so the same
 // timing data can drive a cut on either side without reflecting a joint matrix.
 struct ArmKey {
@@ -27,6 +28,8 @@ struct Facing {
 };
 struct Playback {
     Pose value{},offset{};
+    Stance previous{};
+    bool skipReturn=false;
     float elapsed=0,interval=0;
     Act act=Act::Free;
     Arm arm=Arm::Dawnfire;

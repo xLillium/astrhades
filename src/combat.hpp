@@ -53,6 +53,7 @@ struct Input {
     bool attack=false,attackPressed=false,dash=false,special=false,invoke=false;
 };
 struct Hero {
+    static constexpr float comboWindow=.53f;
     V pos={0,-1.62f},velocity={},knock={},facing={0,1},dashDir={},seek={0,1};
     int hp=maxHealth;
     Act act=Act::Free;

@@ -294,6 +294,9 @@ struct Painter {
                 hint(cx+471,y,"ESC","Back",51);
             }
         }
+        captureNotice();
+    }
+    void captureNotice()const{
         if(ui.shutter>0){
             float opacity=sat(ui.shutter*4);
             rect(cx,59,369,46,ink,.87f*opacity);

@@ -18,6 +18,7 @@ class Scarf {
 public:
     void build();
     Id object()const{return item;}
-    void draw(Frame collar,V velocity,float run,float dash,float clock,bool display);
+    void turn(float radians);
+    void draw(Frame collar,V wind,float run,float dash,float clock,bool display);
 };
 }

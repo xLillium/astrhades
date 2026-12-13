@@ -1,5 +1,6 @@
 #include "actors.hpp"
 #include "fx.hpp"
+#include "talons.hpp"
 
 namespace vow {
 void Puppet::put(Id mesh,Frame f){
@@ -148,7 +149,7 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
     }
     const auto grip=pose.primary,fist=pose.secondary;
     // Keep a single physical size on the dais, in a fight and in photos.
-    const float weaponSize=spear?.729f:paired?.711f:.756f;
+    const float weaponSize=spear?.729f:paired?talon::size:.756f;
     if(display){r.shade={.71f,.72f,.75f,1};r.rim={.9f,.68f,.27f,.044f};}
     auto sword=grip.scaled(weaponSize);
     supportGap=spear?r.base.vec(cross(fist.o-grip.o,grip.z)).len():0;
@@ -156,18 +157,35 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
     const bool study=display||photo;
     if(study)gleam.w*=.19f+wind*.32f;
     r.put(spear?meridian:paired?talons:dawnfire,sword);
-    const P tip=spear?Z*3.23f:paired?P{-.069f,0,1.311f}:Z*1.923f;
+    const P tip=spear?Z*3.23f:paired?talon::tip:Z*1.923f;
     if(paired){
         auto offhand=fist.scaled(weaponSize);
         r.put(talons,offhand);
         otherTip=r.base((leftSwing?sword:offhand)(tip));
-        fx::flare(otherTip,study?.087f:.166f,gleam);
+        // Light each curved lip independently. A circular flare at the very
+        // end hid the direction of the point in profile.
+        auto sheen=[&](Frame f,float delay){
+            P a=f(talon::lip(.1f)),b=f(talon::lip(.84f));
+            const P tangent=b-a;
+            const P normal=cross(tangent,fx::toward).unit();
+            fx::glow(mix(a,b,.54f),tangent*.64f,normal*(study?.114f:.173f),fx::alpha(gleam,.42f));
+            const float u=frac(t*.341f+delay)*3.2f;
+            if(display&&!mild&&u<1&&!swing){
+                float shine=sq(std::sin(pi*u));
+                P point=f(talon::lip(.12f+.84f*u));
+                fx::spark(point,tangent*.17f,normal*.012f,{6.2f,2.1f,2.7f,.63f*shine},{3,0,0,0});
+                fx::star(point,shine*.047f,{4.3f,2.68f,1.3f,shine*.72f});
+            }
+        };
+        sheen(r.base*sword,0);
+        sheen(r.base*offhand,.861f);
         if(leftSwing)sword=offhand;
     }
     bladeBase=r.base(sword({0,0,spear?2.16f:.24f}));
     bladeTip=r.base(sword(tip));
     if(!paired)otherTip=spear?r.base(sword(-Z*1.52f)):bladeTip;
-    scarf.draw(r.base*move(pose.collar)*yaw(pose.turn),dashing?h.dashDir:h.velocity,run,dash,t,display);
+    const V airflow=display?-h.facing.right():-(dashing?h.dashDir:h.velocity);
+    scarf.draw(r.base*move(pose.collar)*yaw(pose.turn),airflow,run,dash,t,display);
     if(poke)spearGlint(r.base,sword({0,0,study?1.21f:.324f}),sword({0,0,h.riposte?3.56f:3.26f}),p,study||mild);
     trail.sweep(h,armament,r.base.o,bladeTip,mild||photo);
     if(paired&&swing&&h.combo==3)secondTrail.sweep(h,armament,r.base.o,otherTip,true);
@@ -182,9 +200,11 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
         fx::glow(mix(bladeBase,bladeTip,.5f),(bladeTip-bladeBase)*.76f,
                  cross(bladeTip-bladeBase,fx::toward).unit()*.329f,{2.97f,.039f,1.19f,.73f});
     }
-    fx::flare(bladeTip,study?.094f:.166f,gleam);
-    fx::glow(mix(bladeBase,bladeTip,.5f),(bladeTip-bladeBase)*.55f,
-             cross(bladeTip-bladeBase,fx::toward).unit()*.22f,fx::alpha(gleam,.5f));
+    if(!paired){
+        fx::flare(bladeTip,study?.094f:.166f,gleam);
+        fx::glow(mix(bladeBase,bladeTip,.5f),(bladeTip-bladeBase)*.55f,
+                 cross(bladeTip-bladeBase,fx::toward).unit()*.22f,fx::alpha(gleam,.5f));
+    }
     if(cast){
         const P origin=spear?bladeTip:paired?otherTip:r.base(fist.o);
         float size=release*(photo?.275f:.54f);

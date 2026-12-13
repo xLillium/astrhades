@@ -76,7 +76,7 @@ void Battle::act(const Input& in,float dt){
         h.counter=h.precision>0;h.precision=0;
         h.riposte=h.dashStrike>0||h.counter;h.dashStrike=0;h.flourish=false;
         h.duration=aspect(arm).timing[h.combo-1]*(has(Gift::Tempo)?.8f:1)*(h.riposte?.84f:1);
-        h.comboTime=h.duration+.53f;
+        h.comboTime=h.duration+Hero::comboWindow;
         h.time=0;h.attackBuffer=0;
         h.facing=h.seek;h.serial++;h.struck=false;
         play(Cue::Swipe,h.pos,h.facing,h.combo);

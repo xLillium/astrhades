@@ -55,6 +55,7 @@ struct GameUI {
     int leaf=0,library=-1,highlight=0;
     int previewArm=0;
     bool turningHero=false,previewPlaying=false,previewSlow=false;
+    bool armorySolo=false,previewFrozen=false;
     Screen photoReturn=Screen::Fight;
     int lens=1,photoSelection=0;
     bool photoControls=true,photoSolo=false;
@@ -77,7 +78,10 @@ struct GameUI {
     void load(bool test);
     bool overTitle()const{return screen==Screen::Title||screen==Screen::Shrine||screen==Screen::Armory||screen==Screen::Oaths||
         ((screen==Screen::Guide||screen==Screen::Settings||screen==Screen::Abandon)&&from==Screen::Title);}
-    void switchTo(Screen s,int index=0){screen=s;selected=index;library=-1;age=0;}
+    void switchTo(Screen s,int index=0){
+        screen=s;selected=index;library=-1;age=0;
+        armorySolo=previewFrozen=turningHero=false;
+    }
     void update(const Battle& world,float dt);
     Choice route(const Device& input,Battle& b,const View& view);
     Choice choosePower(const Device& input,Battle& b);

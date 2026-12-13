@@ -7,6 +7,10 @@ void armory()const{
     const float y=cy;
     const Hue c=kit.color;
     art(Art::Vignette,cx,y,w,h,.86f,0x030312);
+    if(ui.armorySolo){
+        captureNotice();
+        return;
+    }
     art(Art::Shade,cx,h-73,w,146,.92f,0x050410,pi);
     // Fade to the weapon palette while keeping the live model clear.
     art(Art::Shade,edge-63,y,h,292,.948f,0x070717,pi*.5f);
@@ -55,17 +59,24 @@ void armory()const{
     rhombus(x,y+249,6,gold);
     text(ui.pad?"A    Equip      /      B    Back":"Click or press 1 - 3 to equip",x,y+322,20,ivory,false,.5f);
     caption(x,y+378,311,"BACK",ui.selected==3);
-    rect(hero,y+381,595,59,ink,.38f);
+    rect(hero,y+381,685,59,ink,.38f);
     const char* inspect=ui.previewSlow?"Quarter speed":"Hold to slow";
+    const bool playing=ui.previewPlaying&&!ui.previewFrozen;
     if(ui.pad){
-        if(ui.previewPlaying)hint(hero-242,y+381,"LT",inspect,43);
-        else hint(hero-242,y+381,"X","Preview combo",30);
-        hint(hero-11,y+381,"RS","Rotate and zoom",43);
+        if(ui.previewFrozen)hint(hero-314,y+381,"LB","Resume",43);
+        else if(playing)hint(hero-314,y+381,"LT",inspect,43);
+        else hint(hero-314,y+381,"X","Preview combo",30);
+        hint(hero-118,y+381,"RS","Rotate and zoom",43);
+        if(playing)hint(hero+82,y+381,"LB","Freeze",43);
+        hint(hero+214,y+381,"Y","Full view",32);
     }else{
-        if(ui.previewPlaying)hint(hero-276,y+381,"SHIFT",inspect,74);
-        else hint(hero-276,y+381,"SPACE","Preview combo",74);
-        hint(hero-35,y+381,"DRAG","Rotate",64);
-        hint(hero+129,y+381,"WHEEL","Zoom",75);
+        if(ui.previewFrozen)hint(hero-324,y+381,"F2","Resume",46);
+        else if(playing)hint(hero-324,y+381,"SHIFT",inspect,74);
+        else hint(hero-324,y+381,"SPACE","Preview combo",74);
+        hint(hero-96,y+381,"DRAG","Rotate",64);
+        if(playing)hint(hero+55,y+381,"F2","Freeze",46);
+        else hint(hero+55,y+381,"WHEEL","Zoom",75);
+        hint(hero+207,y+381,"H","Full view",32);
     }
 }
 void shrine()const{

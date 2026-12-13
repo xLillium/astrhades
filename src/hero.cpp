@@ -130,6 +130,29 @@ bool HeroRig::load(){
         return true;
     };
     if(!read("Idle",idle)||!read("Walk (Alt)",walk)||!read("Run",run)||!read("Attack",attack))return false;
+    // The source attack closes both hands completely. Fit the Rose pose once,
+    // in the local axes of the finger tracks, against the weighted glove mesh.
+    // The two hands are asymmetric. Each triple is a rotation vector in degrees.
+    struct Curl {const char* digit;P right[3],left[3];};
+    constexpr Curl curls[]={
+        {"Thumb", {{6,-1,3},{-3,1,8},{-2,0,-6}},     {{-1,13,-8},{7,11,-10},{5,0,10}}},
+        {"Index", {{-17,7,28},{24,8,-14},{19,4,-13}}, {{-4,2,-30},{-3,-16,-1},{19,-15,1}}},
+        {"Middle",{{-7,-6,24},{21,-5,1},{9,0,-1}},    {{-2,9,-26},{5,2,1},{5,-3,4}}},
+        {"Ring",  {{-2,-4,25},{30,8,2},{19,4,2}},     {{-10,-18,-19},{23,-9,2},{27,-9,0}}},
+        {"Pinky", {{3,-15,28},{30,22,23},{13,6,-2}},  {{-13,2,-30},{30,-18,-14},{12,-5,2}}}
+    };
+    for(int i=0;i<count;++i)talonCurl[i]=attack.keys.front()[i].rotation;
+    for(int k=0;k<2;k++){
+        const std::string prefix=k?"LeftHand":"RightHand";
+        for(const auto& digit:curls)for(int j=0;j<3;j++){
+            const int id=find(prefix+digit.digit+std::to_string(j+1));
+            if(id<0)return false;
+            const auto v=(k?digit.left:digit.right)[j];
+            const auto delta=XMQuaternionRotationAxis(XMVectorSet(v.x,v.y,v.z,0),v.len()*pi/180.f);
+            const auto q=XMQuaternionMultiply(delta,XMLoadFloat4(&talonCurl[id]));
+            XMStoreFloat4(&talonCurl[id],XMQuaternionNormalize(q));
+        }
+    }
     // The editor can play every source take. Only this mixer advances the live
     // character, including while paused, in hit-stop and in the Armory.
     for(size_t i=0;i<sc.animations.GetCount();++i)sc.animations[i].Stop();
@@ -309,14 +332,15 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     const float ground=(1-moving)*(1-dash)*(1-loss);
     pose[hip].position.y-=dash*.026f+loss*.071f+ground*(.031f+.018f*wind);
     pose[hip].position.x+=ground*(.027f-.054f*wind);
-    // The closed grip is shared by the authored finger tracks of the attack.
+    // Use the fitted curl for both Talons through every pose and interruption.
     for(int k=0;k<2;k++){
         float closed=k?1-action.open:1;
         int hand=arm[k].wrist;
         for(int i=hand+1;i<count;i++){
             int ancestor=parents[i];
             while(ancestor>hand)ancestor=parents[ancestor];
-            if(ancestor==hand)pose[i].rotation=slerp(pose[i].rotation,attack.keys[0][i].rotation,closed);
+            if(ancestor==hand)pose[i].rotation=paired?talonCurl[i]:
+                slerp(pose[i].rotation,attack.keys[0][i].rotation,closed);
         }
     }
     forwardPose(pose);

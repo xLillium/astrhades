@@ -1,5 +1,6 @@
 #include "../src/combat.hpp"
 #include "../src/motion.hpp"
+#include "../src/talons.hpp"
 #include "pilot.hpp"
 #include <cstdio>
 #include <cstdlib>

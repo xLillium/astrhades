@@ -164,16 +164,33 @@ Choice GameUI::armory(const Device& d){
     int prev=selected,target=-1;
     auto& p=archive.profile;
     V pos=pointer(layout,d);
-    if(d.press[VK_LBUTTON])turningHero=pos.x<layout.armoryX()-305;
+    if(d.press['H']||(d.edges&XINPUT_GAMEPAD_Y)||(armorySolo&&d.back)){
+        armorySolo=!armorySolo;
+        selected=previewArm;
+        turningHero=false;
+        shutter=0;
+        return Choice::Confirm;
+    }
+    if(d.press[VK_F2]||(d.edges&XINPUT_GAMEPAD_LEFT_SHOULDER))previewFrozen=!previewFrozen;
+    if(d.press[VK_SPACE]||d.press['J']||(d.edges&XINPUT_GAMEPAD_X))previewFrozen=false;
+    if(d.press[VK_LBUTTON])turningHero=armorySolo||pos.x<layout.armoryX()-305;
     if(!d.down[VK_LBUTTON])turningHero=false;
-    for(int i=0;i<3;i++)if(hover(pos,layout.weapon(i),166,269))target=i;
-    if(hover(pos,layout.button(Screen::Armory,0),332,56))target=3;
-    if(!turningHero&&(d.pointerMoved||click(d))&&target>=0)selected=target;
+    // Full view has no invisible cards or equip actions. The whole canvas
+    // can be dragged, and changing the preview never writes the profile.
+    if(!armorySolo){
+        for(int i=0;i<3;i++)if(hover(pos,layout.weapon(i),166,269))target=i;
+        if(hover(pos,layout.button(Screen::Armory,0),332,56))target=3;
+        if(!turningHero&&(d.pointerMoved||click(d))&&target>=0)selected=target;
+    }
     if(d.horizontal)selected=(std::min(selected,2)+d.horizontal+3)%3;
-    if(d.vertical)selected=selected==3?int(p.arm):3;
+    if(!armorySolo&&d.vertical)selected=selected==3?int(p.arm):3;
     int n=number(d);
     if(n>=0)selected=n;
-    if(selected<3)previewArm=selected;
+    if(selected<3&&previewArm!=selected){
+        previewFrozen=false;
+        previewArm=selected;
+    }
+    if(armorySolo)return prev!=selected?Choice::Move:Choice::Quiet;
     bool accept=(d.confirm&&!d.press[VK_SPACE])||(click(d)&&target>=0)||n>=0;
     if(d.back||(accept&&selected==3)){
         switchTo(Screen::Title,lastSelected);return Choice::Confirm;

@@ -108,12 +108,11 @@ void ArmoryView::show(wi::scene::CameraComponent& camera,Actors& actors,const Ga
         arm=chosen;wide=0;
         lastX=input.mouse.x;drag=playing=false;elapsed=0;
     }
-    active=true;
     const auto weapon=Arm(arm);
     const auto& spec=aspect(weapon);
     if(input.press[VK_LBUTTON]&&ui.turningHero)drag=true;
     if(!input.down[VK_LBUTTON])drag=false;
-    if(drag)yawOffset-=(input.mouse.x-lastX)*7.f;
+    if(drag&&!input.press[VK_LBUTTON])yawOffset-=(input.mouse.x-lastX)*7.f;
     lastX=input.mouse.x;
     yawOffset-=input.right.x*dt*3.4f;
     if(input.press[VK_RBUTTON]||(input.edges&XINPUT_GAMEPAD_RIGHT_THUMB))yawOffset=desiredZoom=0;
@@ -122,17 +121,19 @@ void ArmoryView::show(wi::scene::CameraComponent& camera,Actors& actors,const Ga
         // Give the camera a few frames to clear the blade before the wind-up.
         playing=true;elapsed=-.060f;desiredZoom=0;
     }
+    if(playing&&!ui.previewFrozen)desiredZoom=0;
     zoom=mix(zoom,desiredZoom,approach(12,dt));
     Hero hero;
     hero.pos=center.flat();
-    float t=ui.clock;
-    float poised=ui.options.gentle?0:.056f*std::sin(t*.72f);
     // Keep camera and UI controls at full speed when inspecting a strike.
     // The scarf and all socket transforms use the same time as the body.
+    const float advance=ui.previewFrozen?0.f:dt;
     const float rate=playing?(ui.previewSlow?.25f:.72f):1.f;
-    poseTime+=dt*rate;
+    poseTime+=advance*rate;
+    const float t=poseTime;
+    const float poised=ui.options.gentle?0:.056f*std::sin(t*.72f);
     if(playing){
-        elapsed+=dt*(elapsed<0?.72f:rate);
+        elapsed+=advance*(elapsed<0?.72f:rate);
         float age=std::max(0.f,elapsed);
         for(int i=0;i<3;i++){
             if(age<spec.timing[i]){
@@ -141,26 +142,55 @@ void ArmoryView::show(wi::scene::CameraComponent& camera,Actors& actors,const Ga
             }
             age-=spec.timing[i];
         }
-        if(hero.act!=Act::Swing)playing=false;
+        // Carry the same combo clock as combat through the crossed finish.
+        // Shift and the trigger continue to slow the return to guard.
+        if(hero.act!=Act::Swing){
+            playing=weapon==Arm::Talons&&age<motion::returnTime;
+            if(playing){
+                hero.combo=3;
+                hero.comboTime=Hero::comboWindow-age;
+            }
+        }
     }
-    wide=mix(wide,playing?1.f:0.f,approach(playing?20.f:6.7f,dt));
+    const bool striking=hero.act==Act::Swing;
+    wide=mix(wide,striking?1.f:0.f,approach(striking?20.f:6.7f,advance));
     // Let the viewer see the length of a spear thrust in profile. The manual
     // rotation remains additive, and survives the return to the ready stance.
-    hero.facing=dir(pi-.18f+yawOffset+poised-(arm==2?.752f:0.f)*wide);
+    const float facing=pi-.18f+yawOffset+poised-(arm==2?.752f:0.f)*wide;
+    hero.facing=dir(facing);
+    // The scarf and both trails keep history in world space. A viewer
+    // rotation moves that history with the model, even on a frozen frame.
+    const float delta=wrapAngle(facing-previousYaw);
+    if(active&&std::abs(delta)>.000001f){
+        const auto rotation=yaw(delta);
+        actors.scarf.turn(delta);
+        for(auto* trail:{&actors.trail,&actors.secondTrail})for(int i=0;i<trail->count;i++){
+            auto& at=trail->path[i];
+            at.tip=at.center+rotation.vec(at.tip-at.center);
+        }
+    }
+    previousYaw=facing;
+    active=true;
     float ease=smooth(zoom);
     float aspectRatio=ui.layout.w/ui.layout.h;
-    const float fraction=2*ui.layout.heroX()/ui.layout.w;
-    const float idle=mix(arm==0?1.68f:1.829f,.637f,ease)*std::max(1.f,1.703f/aspectRatio);
+    const float fraction=ui.armorySolo?1.f:2*ui.layout.heroX()/ui.layout.w;
+    const float full=arm==2?1.83f:arm==0?1.584f:1.518f;
+    const float normal=(arm==0?1.68f:1.829f)*std::max(1.f,1.703f/aspectRatio);
+    const float idle=mix(ui.armorySolo?full:normal,.637f,ease);
     // Pull back along the optical axis so the blade's whole cutting circle
     // fits in the space beside the cards, even in a 4:3 window.
     const float reach=arm==2?3.387f:arm==0?2.637f:2.22f;
     float pullback=ui.options.gentle?float(playing):wide;
+    if(ui.previewFrozen)pullback*=1-ease;
     float half=mix(idle,std::max(idle,reach/(aspectRatio*fraction)),pullback);
     const float distance=6.7f*half/idle*std::max(1.f,aspectRatio/1.778f);
     float centerY=mix(1.175f,1.837f,ease);
-    float pan=half*aspectRatio*(1-fraction-.031f*pullback);
-    camera.Eye=xyz(center+P{pan,centerY+.693f,-distance});
-    camera.At=xyz(P{0,-.693f,distance}.unit());
+    // In full view the optical axis goes through the hero and the eclipse.
+    // The diorama stays put, so yaw, lighting and the current take survive.
+    const float pan=ui.armorySolo?0:half*aspectRatio*(1-fraction-.031f*pullback);
+    const P axis=ui.armorySolo?lift(eclipse.flat().unit()):Z;
+    camera.Eye=xyz(center+P{pan,centerY+.693f,0}-axis*distance);
+    camera.At=xyz((axis*distance-Y*.693f).unit());
     camera.Up={0,1,0};
     camera.fov=2*std::atan(half/distance);
     camera.zNearP=.1f;camera.zFarP=distance+18;
@@ -198,7 +228,7 @@ void ArmoryView::show(wi::scene::CameraComponent& camera,Actors& actors,const Ga
         fx::spark(p,(Y+X*.51f)*r*1.6f,X*r,c,alpha(c,0),2.33f);
         if(i%3==0)glow(p,X*r*5,Y*r*5,alpha(c,.25f));
     }
-    cut=playing?hero.combo:0;
+    cut=striking?hero.combo:0;
     actors.drawHero(hero,weapon,poseTime,ui.options.mild,0,true);
 }
 }

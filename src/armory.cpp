@@ -1,5 +1,6 @@
 #include "actors.hpp"
 #include "fx.hpp"
+#include "talons.hpp"
 
 namespace vow {
 namespace {
@@ -17,7 +18,7 @@ void collar(Shape& m,float z,float r,float w){
         m.gem(a+d*(r*.901f),b+d*(r*.901f),cross(Z,d)*(.163f*r),d*(.023f*r),old);
     }
 }
-void grip(Shape& m,Paint enamel,Paint jewel,float radius,float end=1.f){
+void grip(Shape& m,Paint enamel,float radius,float end=1.f){
     m.rod(-Z*(.256f*end),Z*.218f,radius,radius*.92f,leather,16);
     // Spiral binding and the raised seam on each turn.
     P previous{};
@@ -30,9 +31,6 @@ void grip(Shape& m,Paint enamel,Paint jewel,float radius,float end=1.f){
     collar(m,-.217f*end,radius*1.45f,.053f);
     collar(m,.164f,radius*1.44f,.039f);
     m.rod(-Z*(.28f*end),-Z*(.249f*end),radius*1.65f,radius*1.04f,old,12);
-    m.gem(-Z*(.242f*end),-Z*(.416f*end),X*.079f,Y*.072f,gilt,.318f);
-    for(float side:{-1.f,1.f})
-        m.gem(-Z*(.258f*end),-Z*(.39f*end),X*.039f,Y*(.084f*side),jewel,.31f);
 }
 struct Section {float z,x,w,thickness;};
 // Nested bevels let the tip catch the key light. Only the ridge and cutting
@@ -116,7 +114,10 @@ void feather(Shape& m,P start,P tip,float width){
 
 Id makeDawnfire(){
     Shape m;
-    grip(m,{0x8e1824,Cloth},jade,.028f);
+    grip(m,{0x8e1824,Cloth},.028f);
+    m.gem(-Z*.242f,-Z*.416f,X*.079f,Y*.072f,gilt,.318f);
+    for(float side:{-1.f,1.f})
+        m.gem(-Z*.258f,-Z*.39f,X*.039f,Y*(.084f*side),jade,.31f);
     facetBlade(m,{{.209f,0,.074f,.041f},{.418f,0,.143f,.062f},{.556f,0,.134f,.053f},
         {1.526f,0,.106f,.038f},{1.923f,0,.0001f,.0001f}},green,jade,{0x77ffdf,Lunar});
     for(float side:{-1.f,1.f}){
@@ -144,20 +145,97 @@ Id makeDawnfire(){
     return m.bake("Dawnfire");
 }
 
+namespace {
+// Scalloped petals echo the Rose Talons card. The uninterrupted bright
+// lip turns into the point. The stepped spine stays dark even in backlight.
+void rosePetals(Shape& m){
+    struct Knot {float u,width,height;};
+    constexpr Knot profile[]={
+        {0,.121f,.052f},{.16f,.134f,.060f},{.27f,.184f,.067f},{.326f,.229f,.069f},
+        {.346f,.176f,.067f},{.413f,.184f,.065f},{.54f,.287f,.072f},{.57f,.271f,.071f},
+        {.68f,.218f,.064f},{.79f,.166f,.054f},{.91f,.079f,.031f},{1,0,0}
+    };
+    const Paint claret{0x500d2c,Armor},carmine{0xc31c43,Armor},garnet{0x8e1136,Armor};
+    const Paint hot{0xffadc3,Rose},pale{0xffccbc,Armor},blush{0xff5372,Armor};
+    for(float side:{-1.f,1.f}){
+        const P out=Y*side;
+        auto point=[&](Knot k,float s,float depth){
+            return talon::lip(k.u)+X*(s*k.width)+out*(depth*k.height);
+        };
+        auto surface=[&](Knot a,Knot b){
+            auto band=[&](float x,float h,float y,float k,Paint color){
+                P p=point(a,x,h),q=point(a,y,k),r=point(b,y,k),s=point(b,x,h);
+                if(b.u==1)m.face(p,q,talon::tip,color,out);
+                else m.quad(p,q,r,s,color,out);
+            };
+            band(0,0,.112f,.364f,hot);
+            band(.112f,.364f,.167f,.49f,pale);
+            band(.167f,.49f,.31f,.757f,blush);
+            band(.31f,.757f,.48f,1,carmine);
+            band(.48f,1,.504f,.993f,ruby);
+            band(.504f,.993f,.618f,.76f,claret);
+            band(.618f,.76f,.79f,.612f,garnet);
+            band(.79f,.612f,.897f,.495f,seal);
+            band(.897f,.495f,.933f,.405f,a.u<.57f?gilt:rose);
+            band(.933f,.405f,1,0,claret);
+        };
+        Knot prev=profile[0];
+        for(size_t i=1;i<std::size(profile);++i){
+            Knot a=profile[i-1],b=profile[i];
+            for(int j=1;j<=4;++j){
+                float t=j*.25f;
+                Knot current{mix(a.u,b.u,t),mix(a.width,b.width,t),mix(a.height,b.height,t)};
+                surface(prev,current);
+                prev=current;
+            }
+        }
+    }
+}
+
+void roseGuard(Shape& m){
+    // Double-arched gold petals. The small inset across the end of each arm
+    // keeps the rose visible on the narrow, forward-facing view too.
+    for(float s:{-1.f,1.f}){
+        auto wing=[&](float u,float v,float d){
+            // Sweep the rear petal clear of the animated cuff.
+            float reach=s>0?.106f:.151f;
+            float arch=s>0?.082f:-.055f;
+            return P{s*(.047f+reach*u),d*.055f*(1-u*u),.244f+arch*u*u+v*.075f*(1-u)};
+        };
+        for(float f:{-1.f,1.f}){
+            for(int j=0;j<7;++j){
+                float a=j/7.f,b=(j+1)/7.f;
+                for(float h:{-1.f,1.f}){
+                    P p=wing(a,0,f),q=wing(a,h,0),r=wing(b,h,0),t=wing(b,0,f);
+                    if(j==6)m.face(p,q,r,bright,Y*f);
+                    else m.quad(p,q,r,t,h>0?gilt:old,Y*f);
+                }
+            }
+        }
+        P foot=Z*.249f+X*(s*.047f);
+        m.gem(foot,X*(s*.112f)+Z*.41f,X*.045f,Y*.042f,gilt,.26f);
+        m.gem(foot+X*(s*.032f),X*(s*.126f)+Z*.386f,X*.025f,Y*.022f,bright,.32f);
+    }
+    socket(m,Z*.252f,X*.121f,Z*.111f,ruby);
+    m.local=move(Z*.25f)*roll(pi*.5f).scaled(.818f);
+    socket(m,{},X*.095f,Z*.123f,ruby);
+    m.local={};
+}
+}
+
 Id makeTalons(){
     Shape m;
-    grip(m,seal,ruby,.027f,.741f);
-    facetBlade(m,{{.18f,0,.058f,.061f},{.398f,.048f,.097f,.067f},{.566f,.095f,.143f,.066f},
-        {.647f,.116f,.11f,.058f},{.831f,.151f,.174f,.064f},{.956f,.135f,.123f,.049f},
-        {1.062f,.098f,.088f,.039f},{1.187f,.032f,.037f,.021f},{1.311f,-.069f,.0001f,.0001f}},
-        rose,ruby,{0xff82be,Rose});
+    grip(m,seal,.027f,.741f);
+    // A little rosebud repeats the setting at the other end of the binding.
+    m.local=move(talon::bud)*roll(pi*.5f).scaled(.51f);
+    socket(m,{},X*.125f,Z*.167f,ruby);
+    m.local={};
     for(float side:{-1.f,1.f}){
-        m.gem(Z*.168f,X*side*.227f+Z*.181f,Z*.074f,Y*.057f,gilt);
-        m.gem(Z*.191f+X*side*.178f,X*side*.227f+Z*.089f,X*.044f,Y*.039f,bright);
-        m.gem(Z*.228f,X*side*.167f+Z*.351f,Z*.061f,Y*.043f,bright);
-        m.rod(Z*.316f+Y*.071f*side,X*.075f+Z*.488f+Y*.065f*side,.019f,.004f,gilt,6);
+        P base=-Z*.178f;
+        m.gem(base,-Z*.275f+Y*(.069f*side),X*.035f,Y*.028f,gilt,.49f);
     }
-    socket(m,Z*.221f,X*.109f,Z*.128f,ruby);
+    rosePetals(m);
+    roseGuard(m);
     return m.bake("Rose Talon");
 }
 

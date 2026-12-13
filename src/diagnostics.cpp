@@ -75,12 +75,11 @@ void Presentation::heroTake(){
     if(talonReel){
         if(n==17)device.vertical=1;
         if(n==39||n==402)device.confirm=true;
-        if(n>=58&&n<154)device.right={.328f*std::sin((n-58)*tau/96),0};
-        if(n==74)device.wheel=2;
-        if(n==129)device.wheel=-2;
-        if(n==159)device.press[VK_SPACE]=true;
-        device.down[VK_SHIFT]=n>=159&&n<342;
-        if(n==359)device.press['2']=true;
+        if(n==55||n==372)device.press['H']=true;
+        if(n>=65&&n<165)device.right={.873f*std::sin((n-65)*tau/100),0};
+        if(n==166)device.press[VK_SPACE]=true;
+        device.down[VK_SHIFT]=n>=166&&n<336;
+        if(n==378)device.press['2']=true;
     }else{
         if(n==31)device.vertical=1;
         if(n==52||n==614)device.confirm=true;
@@ -125,7 +124,7 @@ void Presentation::inspectRig(){
     }
     if(frame==219)check(ui.previewSlow&&armory.playing&&std::abs(armory.elapsed-.09433f)<.001f,"slow preview with left trigger");
     if(frame==221)check(!ui.previewSlow&&armory.playing,"resume preview speed");
-    if(frame==170||frame==290)device.horizontal=1;
+    if(frame==170||frame==301)device.horizontal=1;
     if(frame==435)device.back=true;
     if(frame==440)device.confirm=true;
     if(frame==455)device.press['1']=true;
@@ -139,11 +138,61 @@ void Presentation::inspectRig(){
         check(armory.yawOffset<-.7f,"drag hero");
     }
     if(frame==58)check(armory.yawOffset==0.f&&!armory.drag,"reset rotation");
+    // Both side views matter. A front view alone can hide a reversed socket
+    // or two props sitting at exactly the same depth.
+    if(frame==173){armory.yawOffset=-1.63f;snap="talons-right";}
+    if(frame==176){armory.yawOffset=-.78f;snap="talons-quarter";}
+    if(frame==179){armory.yawOffset=1.51f;snap="talons-left";}
+    if(frame==182){armory.yawOffset=.71f;snap="talons-other";}
+    if(frame==185)device.press[VK_RBUTTON]=true;
     if(frame==189)snap="talons";
+    if(frame==190){device.press['H']=true;device.mouse={.77f,.41f};}
+    if(frame==191){
+        device.mouse={.77f,.41f};
+        device.press[VK_LBUTTON]=device.down[VK_LBUTTON]=true;
+        snap="talons-full";
+    }
+    if(frame==192){
+        check(ui.armorySolo&&ui.turningHero&&armory.arm==1,"full view drag over the hidden cards");
+        device.down[VK_LBUTTON]=false;
+        device.confirm=true;
+    }
+    if(frame==193){
+        check(ui.saved&&ui.shutter>0&&ui.armorySolo,"full Armory capture");
+        device.edges|=XINPUT_GAMEPAD_Y;
+    }
+    if(frame==194){
+        device.press[VK_RBUTTON]=true;
+        check(!ui.armorySolo&&armory.arm==1&&ui.profile().arm==Arm::Dawnfire,"leave full view without equipping");
+    }
+    if(frame==251){
+        device.press[VK_F2]=true;
+        pauseTime=armory.elapsed;
+    }
+    if(frame==252){
+        armory.yawOffset-=.86f;
+        snap="talons-frozen";
+    }
+    if(frame==253){
+        check(ui.previewFrozen&&pauseTime==armory.elapsed&&armory.cut==3,"freeze both Talons");
+        auto follows=[](const BladeTrail& trail,P tip){
+            return trail.count>1&&(trail.path[trail.count-1].tip-tip).len()<.0002f;
+        };
+        check(follows(actors.trail,actors.bladeTip)&&follows(actors.secondTrail,actors.otherTip),
+              "both trails turn with the frozen pose");
+        device.press[VK_RBUTTON]=true;
+    }
+    if(frame==254)device.edges|=XINPUT_GAMEPAD_LEFT_SHOULDER;
+    if(frame==255)check(!ui.previewFrozen&&armory.elapsed>pauseTime,"resume a frozen preview");
+    if(frame==280){
+        check(armory.playing&&!armory.cut,"Talons easing out of the crossed pose");
+        snap="talons-unfold";
+    }
+    if(frame==294)check(!armory.playing,"Talons back in the ready pose");
     if(frame==310)snap="meridian";
     if(frame==432)snap="recovery";
     if(frame==475)snap="returned";
-    for(int f:{75,81,88,99,105,118,129,139,149,162,208,224,244,330,365,399}){
+    for(int f:{75,81,88,99,105,118,129,139,149,162,208,212,218,224,231,236,244,250,260,266,272,330,365,399}){
         if(frame==f)snap="cut-"+std::to_string(f);
     }
     if(frame==51)check(armory.zoom>.90f,"Armory close-up");

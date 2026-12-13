@@ -107,7 +107,7 @@ Get-Content .\bin\run.txt -TotalCount 8
 | `--rehearse` | The showcase route with menus and longer holds, captured as sample frames |
 | `--title` | Load the engine, capture the title and exit |
 | `--menus` | Title, Armory, Reliquary, settings, controls and pause |
-| `--hero` | Inspect, rotate and zoom the hero, preview all combos, enter a run, freeze and capture a strike, return to combat |
+| `--hero` | Preview all combos, check both Talons in profile, rotate a frozen spin, save a full-view PNG, enter a run and exercise Photo Mode |
 | `--poses` | Render 720 frames and save 53 posed studies of the three weapons, hands, movement, dash, casts and combos |
 | `--fast` or `--ultra` | Select a graphics preset during any renderer check. The default is Balanced. |
 | `--inputs` | Keyboard, mouse, simulated controller, journal, resize, resume and oath selection |
@@ -129,7 +129,18 @@ The optional [balance report](../tests/balance.hpp) runs 1,728 simulations on th
 
 For a 24-second close look at the hero, run `python tools/record.py --hero --width=1920 --height=1080`. It records the three weapon combos, an opening battle and a Photo Mode orbit in one take on Ultra. The result is `release\v0.3.0\AshenVow-Hero.mp4` with a separate cue sheet in `bin\take-hero.tsv`.
 
-Run `python tools/record.py --talons --width=1920 --height=1080` for the 18-second Rose Talons take, including a quarter-speed Armory preview and a Photo Mode orbit around the crossed finish. It writes `AshenVow-Talons.mp4` in the same folder and `bin\take-talons.tsv`.
+Run `python tools/record.py --talons --width=1920 --height=1080` for the 18-second Rose Talons take. It turns the hero from the front to profile in full view, plays the combo at quarter speed and orbits the crossed finish in a real fight. It writes `AshenVow-Talons.mp4` in the same folder and `bin\take-talons.tsv`.
+
+The [Armory loop](media/rose-talons.gif) uses frames 56 through 370 inclusive of the 60 fps Talons recording. To review the same 5.25 seconds with audio, run this from the repository root after recording at 1920 × 1080.
+
+```powershell
+ffmpeg.exe -i .\release\v0.3.0\AshenVow-Talons.mp4 `
+  -vf "trim=start_frame=56:end_frame=371,setpts=PTS-STARTPTS,crop=1440:1080:240:0" `
+  -af "atrim=start=0.93333333:end=6.18333333,asetpts=PTS-STARTPTS,afade=in:st=0:d=0.13,afade=out:st=4.96:d=0.29" `
+  -c:v libx264 -preset slow -threads 5 -crf 15 -pix_fmt yuv420p -profile:v high -level 4.2 `
+  -colorspace bt709 -color_trc bt709 -color_primaries bt709 `
+  -c:a aac -ac 2 -ar 48000 -b:a 192k -movflags +faststart .\build\Rose-Talons.mp4
+```
 
 From the repository root on Windows with Python, NumPy and FFmpeg on the path, run the commands below in order. The first command captures the game’s swap chain and writes timing data to `bin\take.tsv`. The second command reads those cues and the full recording, so keep both from the same take.
 

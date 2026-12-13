@@ -125,7 +125,7 @@ Use the **scroll wheel** to zoom, **F11** for fullscreen, **H** to toggle hints 
 
 ## Inside the game
 
-The **0.3.0 source build** adds a [rigged hero](assets/characters/hero/README.md), a live Armory and [Photo Mode](docs/field-guide.md#inspect-your-hero). Press **Space** in the Armory to preview a combo. Hold **Shift** to watch it at quarter speed, or press **F2** during a fight to freeze a strike and orbit the scene. The **0.2.0** download and footage above show the previous build.
+The **0.3.0 source build** adds a [rigged hero](assets/characters/hero/README.md), a live Armory and [Photo Mode](docs/field-guide.md#inspect-your-hero). In the Armory, hover over the **Rose Talons**, press **H** for full view and **Space** to play the combo. Hold **Shift** for quarter speed. Press **F2** mid-spin and drag to see both trails from the side. The **0.2.0** download and footage above show the previous build.
 
 - [Combat](src/combat.cpp) advances at 120 Hz. The [animation mixer](src/hero.cpp) follows the same clock, solves the grip and passes the blade tip to [Wicked's trail renderer](src/trails.cpp). The [guardian attacks](src/rituals.cpp) use the same positions for warnings and damage.
 - [Room generation](src/journey.cpp) shuffles floor plans, enemy packs and rewards from separate random streams. [The run state](src/descent.cpp) tracks choices and [the archive](src/archive.cpp) saves checkpoints separately from the player profile.

@@ -78,11 +78,11 @@ function Send-VowKey([int]$key,[int]$ms=69) {
     if(![VowTestWindow]::Send($proc.Id,257,$key)){throw 'Input not released'}
     Start-Sleep -Milliseconds 120
 }
-function Get-VowCapture([string]$name) {
-    # F12 uses the native capture path. The file write time distinguishes
+function Get-VowCapture([string]$name,[int]$key=123) {
+    # Use F12 or the full-view capture key. The file write time distinguishes
     # the current frame from earlier screenshots with the same timestamp.
     $before=[DateTime]::Now
-    Send-VowKey 123
+    Send-VowKey $key
     $until=$watch.Elapsed.TotalSeconds+15
     do{
         $match=Get-ChildItem -LiteralPath $shots -Filter 'AshenVow-*.png' -ErrorAction SilentlyContinue|Where-Object { $_.LastWriteTime -ge $before -and $_.Length -gt 25000 }|Sort-Object LastWriteTime -Descending|Select-Object -First 1
@@ -145,10 +145,17 @@ try{
     Start-Sleep -Milliseconds 440
     Get-VowCapture 'armory'
     Send-VowKey 39
+    Send-VowKey 72 # H centers the Rose Talons without equipping them.
     if(![VowTestWindow]::Send($proc.Id,256,16)){throw 'Shift down failed'}
     Send-VowKey 32
-    Get-VowCapture 'preview'
+    Start-Sleep -Milliseconds 131
+    Send-VowKey 113 # F2 freezes both arms, the trails and the scarf.
     if(![VowTestWindow]::Send($proc.Id,257,16)){throw 'Shift up failed'}
+    Get-VowCapture 'full' 13 # Enter saves the shot and keeps the Armory open.
+    Get-VowCapture 'full-repeat'
+    Send-VowKey 27
+    Get-VowCapture 'preview'
+    Send-VowKey 113
     Send-VowKey 39
     Get-VowCapture 'spear'
     Send-VowKey 49

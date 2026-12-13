@@ -24,11 +24,14 @@ constexpr ArmKey low={7,19,-8,21,3,7,-2};
 constexpr Stance sword={9,{-29,36,6,49,14,-16,-2},freeHand};
 // The Talons are a matched pair. The raised hand frames the visor while
 // the second sits across the cuirass. Preserve that stagger on the return.
-constexpr ArmKey high={3,15,48,102,35,7,2};
-constexpr ArmKey lowGuard={-24,69,-3,100,-11,-8,12};
-constexpr ArmKey trail={31,35,4,91,29,1,-2};
-constexpr Stance talons={12,high,lowGuard};
-constexpr Stance crossed={7,{-33,23,68,52,61,0,-13},{-70,59,10,53,-3,0,13}};
+constexpr ArmKey high={9,8,50,99,41,15,7};
+constexpr ArmKey lowGuard={3,25,30,72,40,-18,-12};
+constexpr ArmKey trail={31,35,4,91,32,8,1};
+constexpr Stance talons={11,high,lowGuard};
+constexpr Stance crossed={9,{-41,17,66,57,84,14,-4},{-27,14,21,65,75,-2,-12}};
+constexpr Stance talonRun={17,{11,33,-14,106,19,-7,0},{14,40,19,93,23,0,-4}};
+constexpr Stance talonDash={24,{14,46,-20,99,14,-19,1},{17,31,9,92,31,-8,-8}};
+constexpr Stance talonCast={38,{-8,48,-40,121,25,-19,-6},{26,4,43,77,43,-10,-13}};
 constexpr Stance staff={22,{-33,27,-16,67,36,-19,-7},{4,21,18,75,-76,-9,-2}};
 constexpr Stance drawStaff={39,{-35,39,-53,90,33,-21,-6},{4,-1,4,83,-64,-4,-3}};
 // Leave space for the animated collarbones to roll during a moving lunge.
@@ -36,6 +39,23 @@ constexpr Stance drawStaff={39,{-35,39,-53,90,33,-21,-6},{4,-1,4,83,-64,-4,-3}};
 constexpr Stance thrust={69,{-63,36,25,32,27,17,7},{10,25,32,36,-84,0,-7}};
 constexpr Stance lowThrust={65,{-68,37,13,38,9,16,9},{4,22,40,26,-76,-2,-7}};
 constexpr Stance staffWheel={0,{-23,32,-33,97,57,-3,-4},{-5,14,17,54,-84,-10,-4}};
+
+// At a cross the hands change sides before the high one drops. Bias the
+// horizontal and vertical parts of that transition separately so the gloves
+// have room even when a dash or a cast interrupts the recovery.
+Stance unfold(Stance from,Stance to,float weight){
+    Stance out=mix(from,to,weight);
+    const float crossedAmount=smooth((-from.right.azimuth-3)/31)*smooth((-from.left.azimuth-2)/18);
+    const float arc=weight*(1-weight)*crossedAmount;
+    auto clear=[&](ArmKey& k,ArmKey a,ArmKey b){
+        k.azimuth+=arc*(b.azimuth-a.azimuth+28);
+        k.lift-=arc*(b.lift-a.lift)*.85f;
+        k.bend-=arc*(b.bend-a.bend)*.6f;
+    };
+    clear(out.right,from.right,to.right);
+    clear(out.left,from.left,to.left);
+    return out;
+}
 
 // Through each impact the incoming and outgoing segments share a tangent.
 // The hand stays in the follow-through for the opening of a chained strike.
@@ -53,28 +73,35 @@ template<size_t N> Stance curve(float time,const Key (&keys)[N]){
     return keys[N-1].pose;
 }
 Stance twinCut(int combo,float p,Stance ready){
-    // Offset the arcs vertically. Each blade stays anchored in its own glove
-    // through the catches, the hand-off of momentum and the double orbit.
-    constexpr ArmKey draw={35,19,68,101,28,4,1};
-    constexpr ArmKey highSlice={47,25,75,94,-23,2,7};
-    constexpr ArmKey lowSlice={39,28,65,89,-22,5,8};
-    constexpr ArmKey across={32,18,53,92,-42,-14,9};
-    constexpr ArmKey wheel={56,47,48,78,36,-16,-8};
-    constexpr Stance inside={-24,lowGuard,high};
-    constexpr Stance outside={19,high,lowGuard};
+    // The opening motion falls diagonally. Its answer climbs into the turn.
+    // The free hand gathers the next gesture while the leading one settles.
+    constexpr ArmKey draw={52,28,76,94,14,10,9};
+    constexpr ArmKey highSlice={69,46,80,98,-33,-2,11};
+    constexpr ArmKey lowSlice={46,40,47,105,-24,-8,11};
+    constexpr ArmKey follow={36,36,39,109,-33,-17,12};
+    constexpr ArmKey rise={47,30,70,89,-34,-13,11};
+    constexpr Stance inside={-11,lowGuard,high};
+    constexpr Stance outside={13,high,lowGuard};
     if(combo==1){
-        const Key keys[]={{0,ready},{.128f,{14,draw,lowGuard}},{.273f,{-39,highSlice,trail}},
-            {.446f,{-77,across,trail}},{.685f,{-56,high,lowGuard}},{1,inside}};
+        const Key keys[]={{0,ready},{.128f,{16,draw,lowGuard}},{.281f,{-44,highSlice,trail}},
+            {.474f,{-78,follow,trail}},{.718f,{-48,high,lowGuard}},{1,inside}};
         return curve(p,keys);
     }
     if(combo==2){
-        const Key keys[]={{0,inside},{.128f,{-14,lowGuard,draw}},{.269f,{36,trail,lowSlice}},
-            {.446f,{77,trail,across}},{.685f,{56,lowGuard,high}},{1,outside}};
+        const Key keys[]={{0,inside},{.128f,{-14,lowGuard,draw}},{.268f,{42,trail,lowSlice}},
+            {.465f,{76,trail,rise}},{.724f,{48,lowGuard,high}},{1,outside}};
         return curve(p,keys);
     }
+    // A widening spiral, one high arc and a lower, delayed echo. Keep the
+    // hands on separate paths as the shoulders decelerate into the cross.
+    constexpr ArmKey open={52,51,51,81,39,-6,-5};
+    constexpr ArmKey crest={60,60,55,78,43,-5,-5};
+    constexpr ArmKey echo={49,34,41,85,33,-12,-6};
+    constexpr ArmKey close={16,15,68,85,55,8,2};
     Stance folded=crossed;folded.turn-=360;
-    const Key keys[]={{0,outside},{.107f,{55,wheel,wheel}},{.29f,{-93,wheel,wheel}},
-        {.548f,{-289,wheel,wheel}},{.77f,folded},{1,folded}};
+    const Key keys[]={{0,outside},{.105f,{45,open,trail}},{.27f,{-82,crest,echo}},
+        {.519f,{-273,open,echo}},{.646f,{-321,close,trail}},
+        {.825f,{-354,crossed.right,crossed.left}},{1,folded}};
     return curve(p,keys);
 }
 Stance stroke(Arm arm,int combo,float p,Stance ready){
@@ -128,11 +155,15 @@ Pose sample(const Hero& h,Arm weapon,float moving,float run,float cycle,float br
     const float step=std::sin(cycle*tau);
     Stance jog;
     if(spear)jog={27,{-43,26,-23,64,33,-21,-10},{6,27,6,83,-81,-10,-2}};
-    else if(paired)jog={13,trail,{-3,64,-2,96,-14,-20,12}};
+    else if(paired)jog=talonRun;
     else jog={12,carry,{-2,27,15,69,2,-5,2}};
-    jog.turn+=step*7;
-    jog.right.lift-=step*(spear?3:paired?11:6);
-    jog.left.lift+=step*(spear?3:paired?11:18);
+    jog.turn+=step*(paired?4:7);
+    jog.right.lift-=step*(spear?3:paired?9:6);
+    jog.left.lift+=step*(spear?3:paired?7:18);
+    if(paired){
+        jog.right.bend+=step*7;
+        jog.left.bend-=step*10;
+    }
     jog.left.bend+=step*(spear?0:6);
     Stance result=mix(guard,jog,moving*(.59f+.41f*run));
     result.right.lift+=breath*.97f;
@@ -145,17 +176,18 @@ Pose sample(const Hero& h,Arm weapon,float moving,float run,float cycle,float br
         open*=1-.48f*std::sin(pi*p);
     }else if(h.act==Act::Free&&h.comboTime>0&&h.combo>0&&(h.combo<3||paired)){
         auto last=h.combo==3?crossed:stroke(weapon,h.combo,1,guard);
-        result=mix(result,last,1-smooth((.53f-h.comboTime)/.226f));
+        const float u=smooth((Hero::comboWindow-h.comboTime)/returnTime);
+        result=h.combo==3?unfold(last,result,u):mix(last,result,u);
     }else if(h.act==Act::Dash){
         float weight=smooth(p/.245f)*(1-smooth((p-.61f)/.39f));
-        Stance leap=spear?drawStaff:paired?Stance{28,{41,42,3,84,25,-4,-1},{-19,85,-6,88,-22,-11,14}}:
+        Stance leap=spear?drawStaff:paired?talonDash:
                     Stance{29,{-5,38,-28,43,33,-7,1},{16,35,54,38,-22,6,-1}};
         result=mix(result,leap,weight);
         if(!paired&&!spear)open=mix(open,.91f,weight);
     }else if(h.act==Act::Cast){
         float weight=smooth(p/.28f)*(1-smooth((p-.408f)/.592f));
         ArmKey braceSpell={5,54,-40,91,-36,15,3};
-        Stance salute=paired?Stance{49,trail,{49,24,52,80,-13,-22,14}}:
+        Stance salute=paired?talonCast:
                        spear?thrust:Stance{46,braceSpell,reach};
         result=mix(result,salute,weight);
         if(!paired&&!spear)open=mix(open,1.f,weight);
@@ -192,22 +224,35 @@ Pose Playback::advance(const Hero& h,Arm weapon,float moving,float run,float cyc
     // angular difference from the start of the new action. Its contact point
     // still arrives on the simulation tick even with an attack-speed gift.
     if(reset||arm!=weapon){
+        skipReturn=false;
         interval=0;
     }else if(act!=h.act||(act==Act::Swing&&combo!=h.combo)){
+        // A cancelled combo can stay chainable after a dash. Its old
+        // animation must not reappear when that dash ends.
+        skipReturn=weapon==Arm::Talons&&h.act==Act::Free&&(act==Act::Dash||act==Act::Cast);
         Hero first=h;first.time=0;
+        if(skipReturn)first.comboTime=0;
         const auto start=sample(first,weapon,moving,run,cycle,breath,loss);
         offset.stance=value.stance-start.stance;
         offset.stance.turn=wrapAngle(offset.stance.turn*rad)/rad;
+        previous=value.stance;
         offset.open=value.open-start.open;
         elapsed=h.act==Act::Free?0.f:h.time;
         interval=h.act==Act::Free?.093f:h.act==Act::Swing?h.duration*.154f:
                  h.act==Act::Dash?.045f:.062f;
     }else if(elapsed<interval)elapsed+=dt;
     arm=weapon;act=h.act;combo=h.combo;
-    value=sample(h,weapon,moving,run,cycle,breath,loss);
+    Hero current=h;
+    if(skipReturn)current.comboTime=0;
+    value=sample(current,weapon,moving,run,cycle,breath,loss);
     if(elapsed<interval){
         const float amount=1-smooth(elapsed/interval);
-        value.stance=value.stance+offset.stance*amount;
+        if(weapon==Arm::Talons&&h.act!=Act::Free){
+            const auto pose=unfold(previous,value.stance,1-amount);
+            value.stance.right=pose.right;
+            value.stance.left=pose.left;
+            value.stance.turn+=offset.stance.turn*amount;
+        }else value.stance=value.stance+offset.stance*amount;
         value.open=sat(value.open+offset.open*amount);
     }
     return value;
@@ -231,9 +276,10 @@ Chain build(ArmKey key,int side,float heading,P shoulder,float humerus,float rad
     // keep the entire prop rigidly attached throughout the animation.
     c.socket=move({-.021f*s,side?.092f:.074f,-.008f})*forward({.19f*s,.47f,-.862f},X);
     if(weapon==Arm::Talons){
-        // Reverse both together, then mirror the curve of the two rose blades.
-        // This is a fixed local transform for the entire animation set.
-        c.socket=c.socket*pitch(pi)*roll((side?-52.f:132.f)*rad);
+        // The rose profile curves towards local -X. Mirror the mounts in
+        // palm space. Forearm motion carries the edge through the whole cut.
+        c.socket=c.socket*pitch(pi)*roll(-s*150.f*rad)*yaw(-8.f*rad);
+        c.socket.o=side?P{.0315f,.0947f,-.0081f}:P{-.0317f,.0763f,-.0066f};
     }
     return c;
 }

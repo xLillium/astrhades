@@ -43,6 +43,14 @@ THE ARMORY
   to reset. Press X to see the combo, hold LT for quarter speed, press
   A to equip or B to go back.
 
+  To inspect a pose, press F2 or LB. The hero, scarf and trails stop
+  together. Turn the hero or zoom in, then press F2 or LB to resume.
+
+  Press H or Y for a clean, centered view. Drag anywhere to rotate.
+  The arrow keys, 1-3 and the D-pad change the preview. Enter, F12 or A
+  saves a PNG in the screenshots folder. Press H, Y, Esc or B to return
+  to the cards, where you can equip your selection.
+
 
 PHOTO MODE
 

@@ -110,7 +110,8 @@ Invoke-AshenCheck 'menus' '--menus --width=1600 --height=900' 'Frames 360'
 Invoke-AshenCheck 'defeat' '--idle --width=1280 --height=720' 'Wave 1 kills 0 hp 0 result 2'
 Invoke-AshenCheck 'input' '--inputs' 'Passed 71 live checks'
 Invoke-AshenCheck 'hero' '--hero' 'Passed [1-9][0-9]+ live checks'
-foreach ($name in @('hero','helm','talons','meridian','photo','isolated','strike','returned')) {
+foreach ($name in @('hero','helm','talons','talons-right','talons-left','talons-quarter','talons-other',
+                    'talons-full','talons-frozen','talons-unfold','meridian','photo','isolated','strike','returned')) {
     if (!(Test-Path -LiteralPath (Join-Path $shots ($name+'.png')))) { throw "Missing $name" }
 }
 Invoke-AshenCheck 'poses' '--poses --ultra --width=1440 --height=810' 'Rig 720 poses'

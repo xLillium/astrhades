@@ -20,7 +20,9 @@ The 0.3 build adds a live Armory and a battle camera. On the title screen, open 
 
 On a controller, move between cards with the D-pad. Use the right stick to turn or zoom and click it to reset. Press **X** to preview a combo, **A** to equip or **B** to return.
 
-Hold **Shift** or **LT** during a preview for quarter speed. You can still turn the camera. Try a three-quarter view of Dawnfire's diagonal stance, the two trails and crossed finish of the Rose Talons, or a side view of Meridian's two-handed lunge.
+Hold **Shift** or **LT** during a preview for quarter speed. Press **F2** or **LB** to freeze or resume at any point. You can turn the hero with both trails suspended in the air. Try pausing the Rose Talons halfway through the spin, then again just as the forearms cross.
+
+**Full view** centers the hero under the eclipse. Press **H** or **Y** to hide the cards and drag anywhere to turn. Left and right, **1–3** and the D-pad switch previews without equipping them. Press **Enter**, **F12** or **A** to save a PNG. Press **H**, **Y**, **Esc** or **B** to return to the cards.
 
 **Photo Mode** freezes combat during a fight or at the exits. Press **F2** or click the right stick. You can also enter from the pause screen. Saving creates a PNG without the photo controls in the `screenshots` folder next to `Play.bat`.
 

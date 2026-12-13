@@ -235,8 +235,11 @@ void Presentation::Update(float dt){
     if(test)testInput();
     if(battle.result==Result::Active||ui.screen!=Screen::Fight)choose(ui.route(device,battle,view));
     applyGraphics();
-    if(ui.screen==Screen::Photo&&(device.confirm||device.press[VK_RETURN]))snap="manual";
-    bool hide=(ui.screen==Screen::Fight&&battle.phase!=Phase::Shop&&battle.phase!=Phase::Gift&&battle.phase!=Phase::Intro&&battle.phase!=Phase::Exits&&battle.phase!=Phase::Visit)||device.usePad;
+    const bool fullArmory=ui.screen==Screen::Armory&&ui.armorySolo;
+    if((ui.screen==Screen::Photo||(fullArmory&&!device.press[VK_SPACE]))&&
+       (device.confirm||device.press[VK_RETURN]))snap="manual";
+    if(snap=="manual")ui.shutter=0;
+    bool hide=(ui.screen==Screen::Fight&&battle.phase!=Phase::Shop&&battle.phase!=Phase::Gift&&battle.phase!=Phase::Intro&&battle.phase!=Phase::Exits&&battle.phase!=Phase::Visit)||device.usePad||fullArmory;
     if(hideCursor!=hide){
         hideCursor=hide;
         if(!test)SetCursor(hideCursor?nullptr:LoadCursor(nullptr,IDC_ARROW));
@@ -379,20 +382,25 @@ void Presentation::testCapture(){
             }
         }
     }
-    if(inspectHero&&armory.playing){
-        XMFLOAT3 tip;
-        const auto v=xyz(actors.bladeTip);
-        XMStoreFloat3(&tip,XMVector3TransformCoord(XMLoadFloat3(&v),camera->GetViewProjection()));
-        float u=.5f+.5f*tip.x,y=.5f-.5f*tip.y;
-        const float cards=(ui.layout.weapon(0).x-83)/ui.layout.w;
-        check(u>.01f&&u<cards-.01f&&y>.01f&&y<.94f&&tip.z>0&&tip.z<=1,
-              "preview blade within Armory viewport");
+    if((inspectHero||talonReel)&&armory.playing){
+        const float cards=ui.armorySolo?1.f:(ui.layout.weapon(0).x-83)/ui.layout.w;
+        auto visible=[&](P point){
+            XMFLOAT3 tip;
+            const auto v=xyz(point);
+            XMStoreFloat3(&tip,XMVector3TransformCoord(XMLoadFloat3(&v),camera->GetViewProjection()));
+            const float u=.5f+.5f*tip.x,y=.5f-.5f*tip.y;
+            return u>.01f&&u<cards-.01f&&y>.01f&&y<.94f&&tip.z>0&&tip.z<=1;
+        };
+        check(visible(actors.bladeTip),"preview blade within Armory viewport");
+        if(armory.arm==int(Arm::Talons))check(visible(actors.otherTip),"second Talon within Armory viewport");
     }
     if(talonReel){
         const int n=frame-firstVideoFrame;
-        if(n==107)check(armory.active&&armory.arm==1,"Rose Talons in the Armory");
-        if(n==190||n==238||n==317){
-            check(armory.playing&&ui.previewSlow&&armory.cut==(n==190?1:n==238?2:3),"quarter-speed combo");
+        if(n==115)check(armory.active&&armory.arm==1&&ui.armorySolo&&armory.yawOffset<-1.5f,"Rose Talons in profile");
+        if(dress&&(n==62||n==88||n==115||n==164||n==217||n==329||n==347||n==368))
+            snap="talon-view-"+std::to_string(n);
+        if(n==183||n==229||n==300){
+            check(armory.playing&&ui.previewSlow&&armory.cut==(n==183?1:n==229?2:3),"quarter-speed combo");
             if(dress)snap="talon-preview-"+std::to_string(n);
         }
         if(n==382)check(ui.screen==Screen::Title&&ui.profile().arm==Arm::Talons,"equip Talons");

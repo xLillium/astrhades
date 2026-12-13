@@ -43,6 +43,7 @@ class HeroRig {
     std::array<Frame,count> rest{},world{};
     Pose bind;
     Clip idle,walk,run,attack;
+    std::array<XMFLOAT4,count> talonCurl{};
     int hip=0,spine=0,chest=0,neck=0,head=0;
     int thigh[2]{},shin[2]{},ankle[2]{},toe[2]{};
     ArmChain arm[2]{};
