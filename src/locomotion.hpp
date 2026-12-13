@@ -23,10 +23,10 @@ struct Mixer {
     // next beat, even if the pointer has already stopped.
     float pivot[2]{},rise[2]{},replant=0;
     int stepping=-1;
-    enum class Transition { Steady,Launch,Brake };
+    enum class Transition { Steady,Launch,Brake,Recoil };
     Transition transition=Transition::Steady;
     bool travelling=false,dashing=false;
-    float elapsed=0;
+    float elapsed=0,lastHit=0;
     int first=0;
     Contact feet[2]{};
     void advance(const Hero& h,float heading,float dt,bool reset,bool display);

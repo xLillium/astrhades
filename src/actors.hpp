@@ -52,6 +52,10 @@ struct Actors {
     float supportGap=0;
     bool build();
     void draw(const Battle& world,float t,bool mild,bool photo,bool solo);
+    static float attachmentScale(Arm arm);
+    static float collapse(const Battle& world){
+        return world.result==Result::Defeat?smooth((world.ending-.045f)/.38f):0;
+    }
     void drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bool display=false,bool photo=false);
     void drawEnemy(Puppet& rig,const Foe& e,float t,bool mild,float death=-1);
 };

@@ -63,21 +63,83 @@ void audit(Presentation& game,std::ofstream& file,int rate,float speed,int slice
         <<drift*1000/std::max(ground,1)<<','<<peak*1000<<','<<gap<<','<<extension<<','
         <<hipAcceleration<<','<<ankleAcceleration<<','<<flex*180/pi<<'\n';
 }
+
+// Defeat can interrupt any tick of a turn. Inspect the entire mesh on
+// each mount, including the pommel and both ends of a two-handed prop.
+void impactScan(Presentation& game,std::ofstream& file){
+    auto& actors=game.actors;
+    file<<"arm,action,angle,initial,lowest,at,knee,boots,flex\n";
+    for(Arm arm:{Arm::Dawnfire,Arm::Talons,Arm::Meridian}){
+        const Id id=arm==Arm::Meridian?actors.meridian:arm==Arm::Talons?actors.talons:actors.dawnfire;
+        const auto& mesh=*stage().meshes.GetComponent(id);
+        const auto low=[&](Frame prop){
+            const auto f=prop.scaled(Actors::attachmentScale(arm));
+            float y=100;
+            for(const auto& v:mesh.vertex_positions)y=std::min(y,f({v.x,v.y,v.z}).y);
+            return y;
+        };
+        for(int act=0;act<6;act++)for(int direction=0;direction<8;direction++)
+        for(int key=0;key<8;key++){
+            Battle b;
+            b.start(37031,House::Sun,0,false,arm);
+            b.foes={};b.spawn(Kind::Titan,{9,1},40);
+            auto& h=b.hero;
+            h.pos={};
+            const V push=dir(direction*pi/4);
+            if(act!=0)h.groundSpeed=h.velocity=dir(key*pi/4)*6.75f;
+            h.walk=key*pi*.25f;
+            if(act>1){
+                h.act=act==2?Act::Cast:Act::Swing;
+                h.combo=act-2;
+                h.duration=act==2?.26f:aspect(arm).timing[h.combo-1];
+                h.time=h.duration*(key+.5f)/8;
+            }
+            auto& rig=actors.hero;
+            float clock=0;
+            rig.animate(h,arm,clock,0,false);
+            b.hurt(200,push,8);
+            int at=0;
+            float lowest=100,boots=1;
+            RigMetrics metrics;
+            for(int i=0;i<40;i++){
+                for(int k=0;k<2;k++){
+                    b.advance({});
+                    if(b.freeze<=0)clock+=tick;
+                }
+                auto pose=rig.animate(h,arm,clock,Actors::collapse(b),false);
+                rig.measure(metrics);
+                auto y=low(pose.base*pose.primary);
+                if(arm==Arm::Talons)y=std::min(y,low(pose.base*pose.secondary));
+                if(y<lowest){lowest=y;at=i;}
+                boots=std::min(boots,std::min(pose.soles[0].y,pose.soles[1].y));
+            }
+            const float floor=rig.kneeHeight();
+            file<<int(arm)<<','<<act<<','<<direction<<','<<key<<','<<lowest<<','<<at<<','
+                <<floor<<','<<boots<<','<<std::acos(std::clamp(metrics.alignment,-1.f,1.f))*180/pi<<'\n';
+            game.check(b.result==Result::Defeat&&floor>=0&&floor<.006f,"interrupted collapse reaches ground");
+            game.check(boots>=0&&metrics.alignment>.8387f,"interrupted pose retains contacts");
+            game.check(lowest>0,"mounted mesh clears ground during collapse");
+        }
+    }
+}
 }
 // Use the normal combat integrator in an empty chamber. The dolly follows
 // position only, so the floor and both boots stay visible during a turn.
 void Presentation::studyMovement(){
-    const int shot=(frame-1)/120;
+    const int shot=(reactions?16:0)+(frame-1)/120;
     const int n=(frame-1)%120;
     const V front={0,-1};
     const V travel=front.rot((shot%8)*pi*.25f);
     if(frame==1){
         if(wi::arguments::HasArgument("--scan")){
             std::ofstream result("footwork-scan.csv");
-            check(result.good(),"write gait matrix");
-            result<<"rate,speed,slice,frames,ground,air,low,high,drift,peak,gap,extension,hipAcc,bootAcc,flex\n";
-            for(int rate:{30,60,120})for(float speed:{.41f,.84f,1.23f,1.96f,2.85f,4.2f,5.5f,6.75f})
-                for(int i=0;i<32;i++)audit(*this,result,rate,speed,i);
+            check(result.good(),"write rig matrix");
+            if(reactions)impactScan(*this,result);
+            else{
+                result<<"rate,speed,slice,frames,ground,air,low,high,drift,peak,gap,extension,hipAcc,bootAcc,flex\n";
+                for(int rate:{30,60,120})for(float speed:{.41f,.84f,1.23f,1.96f,2.85f,4.2f,5.5f,6.75f})
+                    for(int i=0;i<32;i++)audit(*this,result,rate,speed,i);
+            }
         }
         footLog.open("footwork.csv");
         check(footLog.good(),"write footwork trace");
@@ -101,6 +163,11 @@ void Presentation::studyMovement(){
         if(shot==13)h.pos={-1,-1.7f};
         if(shot==14)h.pos={2.15f,-2.36f};
         if(shot==15)h.pos={0,battle.room.floor.z-1.6f};
+        if(reactions){
+            battle.phase=Phase::Fight;
+            battle.spawn(Kind::Titan,{9,1},40);
+            h.pos=shot==17?V{2.25f,-2.62f}:V{};
+        }
     }
     Input in;
     in.aim=front;
@@ -130,11 +197,23 @@ void Presentation::studyMovement(){
     }
     if(shot==14&&walking)in.move=front.rot(2.42f)*(.08f+.92f*sq(std::sin(pi*(n-12)/82.f)));
     if(shot==15&&n>=12)in.move=-front;
+    if(reactions){
+        if(shot==17&&n<79)in.move=front.rot(.75f*pi);
+        if(shot==19){
+            in.move=n<71?-front:V{};
+            in.attack=n>=20&&n<41;
+            in.dash=n==43;
+        }
+        if(n==31){
+            V push=shot==16?-front:shot==17?V{1,0}:shot==18?V{.3f,.954f}:V{-1,0};
+            check(battle.hurt(shot==18?200:15,push,8),"impact accepted");
+        }
+    }
     for(int k=0;k<2;k++){
-        if(battle.freeze<=0)clock+=tick;
         battle.advance(in);
+        if(battle.freeze<=0)clock+=tick;
         in.dash=in.special=false;
-        effects.update(tick);
+        effects.update(tick*(battle.freeze>0?.29f:1));
         for(auto& e:battle.events){audio.emit(e,h.pos);effects.emit(e);}
         battle.events.clear();
     }
@@ -147,13 +226,13 @@ void Presentation::studyMovement(){
     camera->Eye=xyz(target+offset*distance);
     camera->At=xyz(-offset);camera->Up=xyz(Y);
     camera->aperture_size=.11f;camera->focal_length=distance;
-    camera->fov=2*std::atan((shot>=12?2.16f:1.602f)/distance);
+    camera->fov=2*std::atan((shot>=12&&shot<16?2.16f:1.602f)/distance);
     camera->zNearP=.1f;camera->zFarP=75.f;
     camera->UpdateCamera();
 }
 
 void Presentation::measureMovement(){
-    const int shot=(frame-1)/120;
+    const int shot=(reactions?16:0)+(frame-1)/120;
     const int n=(frame-1)%120;
     const Hero& h=battle.hero;
     for(int k=0;k<2;k++){
@@ -184,7 +263,22 @@ void Presentation::measureMovement(){
         check(h.velocity.len()>(walkStudy?1.86f:6.64f),"unobstructed movement");
         check(dot(h.facing,V{0,-1})>.999f,"hold aim while moving");
     }
-    if(!film&&!wi::arguments::HasArgument("--trace-only")&&(n==32||n==39||n==46||n==53||n==60||n==67))
+    if(reactions){
+        check(std::min(actors.bladeTip.y,actors.otherTip.y)>.025f,"attachments clear floor on impacts");
+        if(n==33)check(h.hit==Hero::impactTime,"hit-stop suspends reaction");
+        if(shot==16&&n==37)check(actors.boots[0].y>.05f&&actors.boots[1].y<.01f,"step to brace");
+        if(shot==16&&n>=55)check(std::max(actors.boots[0].y,actors.boots[1].y)<.01f,"recover both supports");
+        if(shot==18&&n>=62){
+            const float floor=actors.hero.kneeHeight();
+            check(floor>-.0001f&&floor<.006f,"greave rests on floor");
+            check(std::max(actors.boots[0].y,actors.boots[1].y)<.01f,"toe and forward boot on floor");
+            if(n==65)report+="Greave clearance "+std::to_string(floor*1000)+" mm\n";
+        }
+        if(shot==19&&n==44)check(h.act==Act::Dash,"dash cancels reaction");
+    }
+    const bool pose=reactions?(n==30||n==34||n==37||n==41||n==44||n==48||n==51||n==56||n==63||n==86):
+                              (n==32||n==39||n==46||n==53||n==60||n==67);
+    if(!film&&!wi::arguments::HasArgument("--trace-only")&&pose)
         snap="gait-"+std::to_string(shot)+"-"+std::to_string(n);
     if(frame==frames)footLog.close();
 }

@@ -212,6 +212,22 @@ Pose sample(const Hero& h,Arm weapon,float moving,float run,float cycle,float br
     return {result,support,open};
 }
 
+// A short load, then a smaller recovery past neutral. The helmet trails
+// the upper back. Both are sampled on the hit clock, including hit-stop.
+Reaction react(const Hero& h,float heading){
+    if(h.hit<=0)return {};
+    const float t=Hero::impactTime-h.hit;
+    auto impulse=[](float u){
+        const float load=smooth(u/.057f)*(1-smooth((u-.057f)/.114f));
+        const float settle=smooth((u-.113f)/.076f)*(1-smooth((u-.189f)/.116f));
+        return load-.186f*settle;
+    };
+    float amount=h.act==Act::Dash?1-smooth(h.progress()/.32f):h.act==Act::Free?1.f:.61f;
+    const V push=h.impact.rot(-heading)*amount;
+    return {push*impulse(t),push*impulse(t-.026f),
+            push.len()*smooth(t/.091f)*(1-smooth((t-.091f)/.191f))};
+}
+
 float Facing::advance(const Hero& h,float dt,bool reset){
     // The logical aim is immediate. Turn the mesh over several frames when the
     // cursor crosses the hero, and look back towards the aim as a dash lands.

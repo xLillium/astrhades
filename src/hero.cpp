@@ -24,13 +24,6 @@ Frame aimed(Frame reference,P direction){
     XMStoreFloat4(&q,XMQuaternionNormalize(XMVectorSet(axis.x,axis.y,axis.z,1+dot(reference.y,direction))));
     return rotation(q)*reference;
 }
-Frame weighted(Frame f,float amount){
-    if(amount>.9999f)return f;
-    XMMATRIX m(f.x.x,f.x.y,f.x.z,0, f.y.x,f.y.y,f.y.z,0, f.z.x,f.z.y,f.z.z,0, 0,0,0,1);
-    XMFLOAT4 q;
-    XMStoreFloat4(&q,XMQuaternionSlerp(XMQuaternionIdentity(),XMQuaternionNormalize(XMQuaternionRotationMatrix(m)),amount));
-    return rotation(q);
-}
 XMFLOAT4 slerp(XMFLOAT4 a,XMFLOAT4 b,float t){
     XMFLOAT4 out;
     XMStoreFloat4(&out,XMQuaternionNormalize(XMQuaternionSlerp(XMLoadFloat4(&a),XMLoadFloat4(&b),sat(t))));
@@ -90,7 +83,8 @@ bool HeroRig::load(){
        mesh.vertex_boneweights.size()!=mesh.vertex_positions.size())return false;
     for(size_t i=0;i<mesh.vertex_positions.size();++i){
         P p=facing.vec(point(mesh.vertex_positions[i]));
-        if(p.y>.027f)continue;
+        const bool plate=p.x>0&&p.y>.221f&&p.y<.627f;
+        if(p.y>.027f&&!plate)continue;
         const auto& b=mesh.vertex_boneindices[i];
         const auto& w=mesh.vertex_boneweights[i];
         SoleVertex v{{},{w.x,w.y,w.z,w.w},{b.x,b.y,b.z,b.w}};
@@ -100,9 +94,10 @@ bool HeroRig::load(){
             const auto& f=rest[v.bone[j]];
             v.local[j]=inverseAxes(f).vec(p-f.o);
         }
-        soles[p.x<0].push_back(v);
+        if(plate)greave.push_back(v);
+        else soles[p.x<0].push_back(v);
     }
-    if(soles[0].empty()||soles[1].empty())return false;
+    if(soles[0].empty()||soles[1].empty()||greave.empty())return false;
     for(int k=0;k<2;k++){
         P heel,ball;
         float low;
@@ -278,6 +273,16 @@ Footprint HeroRig::footprint(Frame base,int side)const{
             point(heel),point(ball),point(Y*low).y};
 }
 
+float HeroRig::kneeHeight()const{
+    float ground=10;
+    for(const auto& v:greave){
+        float y=0;
+        for(int i=0;i<4;i++)if(v.weight[i]>0)y+=world[v.bone[i]](v.local[i]).y*v.weight[i];
+        ground=std::min(ground,y);
+    }
+    return ground;
+}
+
 void HeroRig::supportFeet(Pose& pose){
     for(int k=0;k<2;k++){
         float low=10;
@@ -301,8 +306,7 @@ void HeroRig::supportFeet(Pose& pose){
     }
 }
 
-void HeroRig::plant(Pose& pose,const Hero& h,float weight,float rotation,float pivot,float step,float warp,bool display){
-    if(weight<.0001f)return;
+void HeroRig::plant(Pose& pose,const Hero& h,float loss,float rotation,float pivot,float step,float warp,bool display){
     const float phase=h.progress();
     const float transfer=step*smooth((phase-.048f)/.22f)*(1-smooth((phase-.50f)/.39f));
     const float lead=step*(std::sin(pi*sat(phase/.259f))+
@@ -312,7 +316,7 @@ void HeroRig::plant(Pose& pose,const Hero& h,float weight,float rotation,float p
     steps::Goal goals[2];
     P foot[2],pole[2];
     Frame outward[2],boot[2],tip[2];
-    const bool refine=weight>.9999f&&!display&&pivot<=0&&step<=0;
+    const bool refine=!display&&((pivot<=0&&step<=0)||loss>.001f);
     for(int k=0;k<2;k++){
         float rise=(k?.021f:.072f)*pivot+(k?.069f*lead:.038f*transfer)+(k?.102f:.046f)*travel;
         float z=k?.245f+.101f*transfer:-.176f-.077f*transfer;
@@ -322,13 +326,24 @@ void HeroRig::plant(Pose& pose,const Hero& h,float weight,float rotation,float p
         const float nod=std::asin(std::clamp(-(axes(f)*inverseAxes(rest[ankle[k]])).z.y,-1.f,1.f));
         auto& g=goals[k];
         g=movement.target(h,k,guard,f.o.flat(),f.o.y-rest[ankle[k]].o.y,nod,warp,
-                          scale*actorScale,weight>.97f&&!display);
+                          scale*actorScale,loss<.001f&&!display);
         g.at=g.at.rot(rotation);
         g.yaw+=rotation;
         g.knee+=rotation;
+        if(loss>0){
+            // A planted left boot carries the weight while the other heel
+            // rises. Keep the rear toes on the floor as the knee comes down.
+            const steps::Goal kneel=k?steps::Goal{{-.211f,.34f},.047f,-.027f,0,-.32f}:
+                                      steps::Goal{{.158f,-.399f},.121f,1.12f,0,.01f};
+            g.at=mix(g.at,kneel.at,loss);
+            g.yaw+=wrapAngle(kneel.yaw-g.yaw)*loss;
+            g.knee+=wrapAngle(kneel.knee-g.knee)*loss;
+            g.tilt=mix(g.tilt,kneel.tilt,loss);
+            g.lift*=1-loss;
+        }
         outward[k]=yaw(g.yaw);
         boot[k]=outward[k]*pitch(g.tilt)*axes(rest[ankle[k]]);
-        const float tipTilt=g.tilt*smooth(g.lift/.104f);
+        const float tipTilt=g.tilt*smooth(g.lift/.104f)+(k?0.f:.39f*loss);
         tip[k]=outward[k]*pitch(tipTilt)*axes(rest[toe[k]]);
         // The instantaneous pivot moves from heel to forefoot under load.
         float rollHeight=refine?.157f*std::max(0.f,g.tilt)-.043f*std::min(0.f,g.tilt):0;
@@ -376,8 +391,8 @@ void HeroRig::plant(Pose& pose,const Hero& h,float weight,float rotation,float p
             const float need=delta.y-std::sqrt(std::max(.04f,span*span-delta.flat().len2()));
             drop=std::max(drop,need);
         }
-        pose[hip].position.y-=drop*weight;
-        for(auto& f:world)f.o.y-=drop*weight;
+        pose[hip].position.y-=drop;
+        for(auto& f:world)f.o.y-=drop;
     };
     auto solve=[&](int k){
         const int a=thigh[k],b=shin[k],c=ankle[k];
@@ -390,7 +405,7 @@ void HeroRig::plant(Pose& pose,const Hero& h,float weight,float rotation,float p
         const P bend=(pole[k]-along*dot(pole[k],along)).unit();
         const P knee=start+along*mid+bend*std::sqrt(std::max(0.f,upper*upper-mid*mid));
         auto drive=[&](int joint,Frame orientation){
-            turnBranch(joint,weighted(orientation*inverseAxes(world[joint]),weight));
+            turnBranch(joint,orientation*inverseAxes(world[joint]));
         };
         drive(a,aimed(outward[k]*axes(rest[a]),(knee-start).unit()));
         drive(b,aimed(outward[k]*axes(rest[b]),(foot[k]-knee).unit()));
@@ -412,6 +427,17 @@ void HeroRig::plant(Pose& pose,const Hero& h,float weight,float rotation,float p
         }
         settle();
         for(int k=0;k<2;k++)solve(k);
+        // Seat the greave too. The knee joint itself is well above the
+        // contact patch, so sample the deformed cuff and retain both toes.
+        if(loss>.85f){
+            for(int i=0;i<2;++i){
+                const float d=std::clamp(kneeHeight()-.002f,-.031f,.031f)*smooth((loss-.85f)/.15f);
+                if(std::abs(d)<.00025f)break;
+                pose[hip].position.y-=d;
+                for(auto& f:world)f.o.y-=d;
+                for(int k=0;k<2;k++)solve(k);
+            }
+        }
     }
 }
 
@@ -419,7 +445,7 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     const bool swing=h.act==Act::Swing,cast=h.act==Act::Cast,paired=weapon==Arm::Talons;
     const bool spear=weapon==Arm::Meridian,poke=spear&&swing&&h.combo!=3;
     const bool spin=swing&&h.combo==3;
-    const float p=h.progress(),hit=sat(h.hit*5);
+    const float p=h.progress();
     const float dash=h.act==Act::Dash?std::sin(pi*std::sqrt(p)):0;
     const float release=cast?std::sin(pi*std::sqrt(p)):0;
     const float wind=swing?smooth(p/.125f)*(1-smooth((p-.58f)/.42f)):0;
@@ -430,6 +456,7 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     const Frame base=(move(anchor)*yaw(headingAngle)).scaled(actorScale);
     movement.advance(h,headingAngle,dt,reset,display);
     lastTime=clock;previousPosition=base.o;
+    const auto hit=motion::react(h,headingAngle);
     const V v=movement.travel;
     const float moving=movement.move,running=movement.run,cycle=movement.cycle;
     const float gaitWeight=moving*steps::reach(movement.speed);
@@ -453,11 +480,13 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     float attackTime=.37f+.73f*smooth(p/.354f)+.91f*smooth((p-.44f)/.48f);
     attack.sample(pose,attackTime/2.8f,lunge);
     if(dash>0)pose[hip].position.y=mix(pose[hip].position.y,.805f+.103f*std::sin(pi*p),dash);
-    if(loss>0)attack.sample(pose,1.55f/2.8f,loss);
     pose[hip].position.z=std::clamp(pose[hip].position.z,-.124f,.066f);
     const float ground=(1-moving)*(1-dash)*(1-loss);
-    pose[hip].position.y-=dash*.026f+loss*.071f+ground*(.031f+.018f*wind);
+    pose[hip].position.y-=dash*.026f+.056f*hit.load+ground*(.031f+.018f*wind);
+    pose[hip].position.x-=.019f*hit.torso.x;
+    pose[hip].position.z+=.016f*hit.torso.z;
     pose[hip].position.x+=ground*(.027f-.054f*wind);
+    if(loss>0)pose[hip].position=mix(pose[hip].position,P{-.012f,.52f,-.027f},loss);
     // Use the fitted curl for both Talons through every pose and interruption.
     for(int k=0;k<2;k++){
         float closed=k?1-action.open:1;
@@ -489,22 +518,25 @@ HeroPose HeroRig::animate(const Hero& h,Arm weapon,float clock,float loss,bool d
     // A strafe can oppose the torso turn. Let the hips follow the shoulders
     // before the whole remainder of that rotation reaches the lower spine.
     stance=turn-std::clamp(wrapAngle(turn-stance),-1.09f,1.09f);
+    stance+=wrapAngle(.066f-stance)*loss;
     turnBranch(hip,yaw(wrapAngle(stance-waist)));
     const float pivot=spin?smooth(p/.22f)*smooth((.82f-p)/.27f):0.f;
-    plant(pose,h,1-loss,spinAngle,pivot,
+    plant(pose,h,loss,spinAngle,pivot,
           swing&&!spin?(poke?1.f:paired?.66f:.91f):0.f,1-std::max(wind,release),display);
     supportFeet(pose);
     float sternum=heading(world[arm[0].upper].o-world[arm[1].upper].o);
     float twist=wrapAngle(turn-sternum);
     const float acceleration=std::clamp(movement.brake.z*.0019f,-.062f,.062f);
-    const float lean=.083f*ground+(.108f+.066f*v.z)*running+.52f*dash+.17f*wind-.215f*hit+.59f*loss+acceleration;
-    const float bank=-.094f*v.x*moving-.005f*movement.turn-std::clamp(movement.brake.x*.0018f,-.059f,.059f);
+    const float lean=.083f*ground+(.108f+.066f*v.z)*running+.52f*dash+.17f*wind+.247f*hit.torso.z+.56f*loss+acceleration;
+    const float bank=-.094f*v.x*moving-.005f*movement.turn-std::clamp(movement.brake.x*.0018f,-.059f,.059f)
+                     -.201f*hit.torso.x+.063f*loss;
     turnBranch(spine,roll(bank)*pitch(lean*.53f)*yaw(twist*.52f));
     turnBranch(chest,pitch(lean*.47f)*yaw(twist*.48f));
     float look=spin?spinAngle:wrapAngle(turn)*.15f+.038f*std::sin(clock*1.7f);
     float gaze=turn+std::clamp(wrapAngle(look-turn),-1.14f,1.14f);
-    Frame helm=yaw(gaze)*pitch((display?.023f:-.063f)+.165f*dash+.1f*wind-.138f*hit+
-              .64f*loss+.016f*breath)*axes(rest[head]);
+    Frame helm=roll(-.204f*hit.gaze.x)*yaw(gaze+.118f*hit.gaze.x)*
+              pitch((display?.023f:-.063f)+.165f*dash+.1f*wind+.234f*hit.gaze.z+
+                    .885f*loss+.016f*breath)*axes(rest[head]);
     turnBranch(head,helm*inverseAxes(world[head]));
 
     // Drive the real shoulder, elbow and glove as one chain. Keep the

@@ -54,6 +54,31 @@ static void directionalMovement(){
         CHECK(change>0&&change<.055f);
         CHECK(b.hero.leftLead!=(dot(v,V{-.507f,.421f})>0));
     }
+    // The impact originates in world space. A player turning throughout
+    // recovery must not also turn the source of the impulse.
+    for(int i=0;i<32;++i){
+        Battle b=exercise();
+        const V v=dir(i*tau/32);
+        CHECK(b.hurt(12,v,10));
+        auto& h=b.hero;
+        const float heading=(i-14)*.31f;
+        const auto start=motion::react(h,heading);
+        CHECK(!start.torso.len2()&&!start.gaze.len2());
+        step(b,3);
+        CHECK(!motion::react(h,heading).torso.len2());
+        h.hit=Hero::impactTime-.057f;
+        auto hit=motion::react(h,heading);
+        CHECK(dot(hit.torso.rot(heading),v)>.999f&&hit.load>0);
+        CHECK(hit.gaze.len()<hit.torso.len());
+        h.hit=Hero::impactTime-.189f;
+        CHECK(dot(motion::react(h,heading).torso.rot(heading),v)<0);
+        h.hit=.0001f;
+        auto done=motion::react(h,heading);
+        CHECK(!done.torso.len2()&&!done.gaze.len2()&&!done.load);
+        h.hit=Hero::impactTime-.071f;
+        h.act=Act::Dash;h.time=.5f;
+        CHECK(!motion::react(h,heading).torso.len2());
+    }
     for(float hz:{30.f,60.f,90.f,120.f,144.f,240.f}){
         Mixer m;
         Hero h;

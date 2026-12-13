@@ -71,6 +71,15 @@ void Mixer::advance(const Hero& h,float heading,float dt,bool reset,bool display
         }
         first=active?int(cycle>=.5f):int(feet[1].from.lift>feet[0].from.lift);
     }
+    // A stationary hit needs a catch step. Keep the unweighted boot back
+    // for a beat, then recover it into the stance. Any command can take over.
+    if(!reset&&!display&&!active&&move<.09f&&h.act==Act::Free&&h.hp>0&&h.hit>lastHit){
+        transition=Transition::Recoil;
+        elapsed=0;
+        first=int(dot(h.impact.rot(-heading),V{-.507f,.421f})>0);
+        for(auto& foot:feet){foot.from=foot.last;foot.planted=false;}
+    }
+    lastHit=h.hit;
     travelling=active;
     if(display||move>.08f||h.act!=Act::Free||transition!=Transition::Steady){
         stepping=-1;replant=0;
@@ -145,6 +154,17 @@ Goal Mixer::target(const Hero& h,int k,Goal guard,V sample,float height,float ti
                   mix(a.lift,leap.lift,w),mix(a.knee,leap.knee,w)};
         }
         return finish(leap);
+    }
+    if(transition==Transition::Recoil){
+        const bool lead=first==k;
+        const float u=sat((elapsed-(lead?0.f:.086f))/(lead?.137f:.175f));
+        const V at=(foot.from.at-h.pos).rot(-facing)/size;
+        // An impulse can push the whole pose farther than one leg reaches.
+        // Yield at the edge of the reach instead of snapping the knee taut.
+        const float yield=smooth(((at-guard.at).len()-.118f)/.518f);
+        auto goal=transfer(guard,u,lead?.082f:.069f);
+        goal.at=mix(goal.at,guard.at,yield);
+        return finish(goal);
     }
     if(transition==Transition::Brake){
         const float u=(elapsed-(first==k?0.f:.093f))/.158f;

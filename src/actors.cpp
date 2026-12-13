@@ -109,6 +109,9 @@ bool Actors::build(){
     return true;
 }
 
+float Actors::attachmentScale(Arm arm){
+    return arm==Arm::Meridian?.729f:arm==Arm::Talons?talon::size:.756f;
+}
 void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bool display,bool photo){
     auto& r=avatar;
     bool swing=h.act==Act::Swing,cast=h.act==Act::Cast,dashing=h.act==Act::Dash;
@@ -137,6 +140,7 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
     r.rimPower=3.76f;
     contact(h.pos,.72f,.624f);
     for(auto foot:pose.soles)contact(foot.flat(),.243f,.317f,.84f*(1-smooth(foot.y/.32f)));
+    if(loss>.7f)contact(hero.footprint(r.base,0).knee.flat(),.29f,.31f,smooth((loss-.7f)/.3f));
     if(loss<.79f){
         r.put(visor,pose.head);
         auto face=r.base*pose.head;
@@ -149,7 +153,7 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
     }
     const auto grip=pose.primary,fist=pose.secondary;
     // Keep a single physical size on the dais, in a fight and in photos.
-    const float weaponSize=spear?.729f:paired?talon::size:.756f;
+    const float weaponSize=attachmentScale(armament);
     if(display){r.shade={.71f,.72f,.75f,1};r.rim={.9f,.68f,.27f,.044f};}
     auto sword=grip.scaled(weaponSize);
     supportGap=spear?r.base.vec(cross(fist.o-grip.o,grip.z)).len():0;
@@ -427,7 +431,7 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
     r.finish();
 }
 void Actors::draw(const Battle& world,float t,bool mild,bool photo,bool solo){
-    drawHero(world.hero,world.arm,t,mild,world.result==Result::Defeat?smooth(world.ending*2):0,false,photo);
+    drawHero(world.hero,world.arm,t,mild,collapse(world),false,photo);
     // Keep the hero's silhouette readable under tall enemies, especially Avar's wings.
     bool overlap=!photo&&world.obscured();
     auto expose=[&](Id id){

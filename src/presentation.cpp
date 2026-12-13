@@ -72,6 +72,7 @@ void Presentation::Load(){
         footwork=arg("--footwork");
         sideView=arg("--side");
         walkStudy=arg("--walk");
+        reactions=arg("--reactions");
         poses=arg("--poses");
         roster=arg("--roster")||poses||footwork;gallery=arg("--gallery");
         tour=arg("--tour");

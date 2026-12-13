@@ -22,6 +22,11 @@ struct Pose {
     Stance stance;
     float support=0,open=0;
 };
+struct Reaction {
+    V torso{},gaze{};
+    float load=0;
+};
+Reaction react(const Hero& h,float heading);
 struct Facing {
     float angle=0;
     float advance(const Hero& h,float dt,bool reset);

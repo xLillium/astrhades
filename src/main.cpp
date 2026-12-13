@@ -112,7 +112,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
     auto& game=app.game;
     game.test=arg("--qa");
     if(game.test)std::ofstream("run.txt")<<"Starting DirectX 12 and Wicked Engine\n";
-    game.frames=option(line,L"--frames=",arg("--footwork")?1920:arg("--poses")?720:arg("--hero")?830:arg("--tour")?33000:arg("--menus")?360:arg("--idle")?1200:
+    game.frames=option(line,L"--frames=",arg("--footwork")?(arg("--reactions")?480:1920):arg("--poses")?720:arg("--hero")?830:arg("--tour")?33000:arg("--menus")?360:arg("--idle")?1200:
                       arg("--soak")?120000:arg("--inputs")?671:(arg("--film")||arg("--rehearse"))?34000:arg("--gallery")?1558:140);
     std::wstring options(line);
     auto seedArg=options.find(L"--seed=");

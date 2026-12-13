@@ -53,14 +53,14 @@ struct Input {
     bool attack=false,attackPressed=false,dash=false,special=false,invoke=false;
 };
 struct Hero {
-    static constexpr float comboWindow=.53f;
+    static constexpr float comboWindow=.53f,impactTime=.34f;
     V pos={0,-1.62f},velocity={},knock={},facing={0,1},dashDir={},seek={0,1};
     int hp=maxHealth;
     Act act=Act::Free;
     float time=0,duration=1,invuln=0,stagger=0;
     float dodge=2,dashLock=0,special=0;
     float comboTime=0,walk=0,hit=0;
-    V groundSpeed{};
+    V groundSpeed{},impact{};
     float stationary=1;
     bool leftLead=false;
     float gaitCycle()const{return frac(walk/tau+(leftLead?.5f:0.f));}

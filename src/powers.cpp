@@ -142,7 +142,8 @@ bool Battle::hurt(int damage,V d,float force,Kind culprit){
         featLost=true;
     damageTaken+=std::min(damage,h.hp);cause=culprit;
     h.hp=std::max(0,h.hp-damage);
-    h.invuln=.68f;h.stagger=.115f;h.hit=.34f;
+    h.invuln=.68f;h.stagger=.115f;h.hit=Hero::impactTime;
+    h.impact=d.unit(-h.facing)*(.62f+.38f*sat(force/10.f));
     h.knock=d*force;
     trauma=std::max(trauma,.66f);
     freeze=std::max(freeze,.057f);

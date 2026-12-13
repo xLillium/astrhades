@@ -41,7 +41,7 @@ class HeroRig {
         unsigned bone[4];
         float restZ;
     };
-    std::vector<SoleVertex> soles[2];
+    std::vector<SoleVertex> soles[2],greave;
     float floorHeight[2]{};
     Id root{},model{};
     std::array<Id,count> bones{};
@@ -64,13 +64,14 @@ class HeroRig {
     P previousPosition{};
     void forwardPose(const Pose& pose);
     void turnBranch(int bone,Frame delta);
-    void plant(Pose& pose,const Hero& h,float weight,float rotation,float pivot,float step,float warp,bool display);
+    void plant(Pose& pose,const Hero& h,float loss,float rotation,float pivot,float step,float warp,bool display);
     void sole(int k,P& heel,P& ball,float& low)const;
     void supportFeet(Pose& pose);
 public:
     bool load();
     Id object()const{return model;}
     void measure(RigMetrics& metrics)const;
+    float kneeHeight()const;
     Footprint footprint(Frame base,int side)const;
     HeroPose animate(const Hero& h,Arm weapon,float clock,float loss,bool display);
 };
