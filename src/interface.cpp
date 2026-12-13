@@ -210,8 +210,8 @@ struct Painter {
         rule(cx,cy-276,452);
         text("KEYBOARD  /  MOUSE",cx+13,cy-234,19.5f,gold,false,1.51f);
         text("CONTROLLER",cx+328,cy-234,19.5f,gold,false,1.51f);
-        const char* labels[]={"Move","Aim","Blade combo","Dash","Sunlance","Invocation","Choose / redraw","Gate or shop","Build / Map / Bonds","Pause"};
-        const char* keys[]={"WASD  /  ZQSD","Mouse","Left click  (hold)","Space  /  Shift","Right click  /  E","R  when full","Click, 1-3  /  R","F nearby or click sign","Tab   /   M   /   C","Esc  /  P"};
+        const char* labels[]={"Move  /  walk","Aim","Blade combo","Dash","Sunlance","Invocation","Choose / redraw","Gate or shop","Build / Map / Bonds","Pause"};
+        const char* keys[]={"WASD  /  ZQSD  +  Ctrl","Mouse","Left click  (hold)","Space  /  Shift","Right click  /  E","R  when full","Click, 1-3  /  R","F nearby or click sign","Tab   /   M   /   C","Esc  /  P"};
         const char* pad[]={"Left stick","Right stick or auto","X  /  RB","A  /  LB","Y  /  RT","LT  when full","A  /  Y","A or D-pad","View then LB / RB","Start"};
         for(int i=0;i<10;i++){
             float y=cy-199+i*37.f;
@@ -307,6 +307,31 @@ struct Painter {
     #include "collection.inl"
     #include "journal.inl"
     #include "chronicle.inl"
+
+    void practice(const Battle& b,const Device& input)const{
+        if(!ui.practiceHints)return;
+        const auto& kit=aspect(b.arm);
+        const bool pad=ui.pad,locked=ui.faceLock.len2()>.5f;
+        art(Art::Shade,cx,74,w,148,.84f,ink);
+        art(Art::Shade,cx,h-73,w,146,.92f,ink,pi);
+        art(Art::Vignette,cx,cy,w,h,.4f,ink);
+        text("PRACTICE",44,42,18.3f,gold,false,3,1,WIFALIGN_LEFT);
+        text(kit.name,42,81,35,ivory,true,1,1,WIFALIGN_LEFT);
+        rect(97,61,106,1.35f,kit.color);
+        rhombus(150,61,6,kit.color);
+        text(locked?"FACING LOCKED":"FREE AIM",w-43,43,20,locked?cyan:ivory,false,1.86f,1,WIFALIGN_RIGHT);
+        if(ui.practiceSlow)text("QUARTER SPEED",w-43,77,18.5f,gold,false,1.82f,1,WIFALIGN_RIGHT);
+        const float y=h-48;
+        hint(cx-619,y,pad?"LS":"CTRL",pad?"Move":"Walk",pad?43.f:67.f);
+        hint(cx-477,y,pad?"L3":"F",locked?"Free aim":"Lock aim",42);
+        hint(cx-310,y,pad?"LT":"TAB","Hold to slow",51);
+        hint(cx-109,y,pad?"LEFT / RIGHT":"1 - 3","Switch",pad?137.f:66.f);
+        hint(cx+(pad?122:66),y,pad?"UP":"R","Reset",42);
+        hint(cx+(pad?246:203),y,pad?"R3":"F2","Photo",42);
+        hint(cx+(pad?375:342),y,pad?"DOWN":"H","Hide",pad?64.f:37.f);
+        hint(cx+505,y,pad?"START":"ESC","Exit",pad?74.f:58.f);
+        if(!locked)reticle(input);
+    }
 
     void health(const Battle& b)const{
         const Hero& hero=b.hero;
@@ -485,6 +510,7 @@ void GameUI::draw(wi::graphics::CommandList cmd,const Battle& b,const Effects& f
     if(preparing){p.title();return;}
     if(screen==Screen::Photo){p.photograph();return;}
     if(screen==Screen::Armory){p.armory();return;}
+    if(screen==Screen::Fight&&b.phase==Phase::Practice){p.practice(b,input);return;}
     if(overTitle())p.title();
     else{
         bool hurt=b.hero.hit>0;

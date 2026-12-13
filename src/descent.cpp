@@ -23,6 +23,15 @@ void Battle::start(uint32_t key,House call,int difficulty,bool offer,Arm equippe
     }
 }
 
+void Battle::practice(Arm equipped){
+    // A real, empty first chamber with no encounter, rewards or exits.
+    start(37031,House::Sun,0,false,equipped);
+    foes={};pots={};waveCount=reserves=0;
+    hero.pos={};hero.seek=hero.facing={0,-1};
+    events.clear();
+    change(Phase::Practice);
+}
+
 void Battle::startWave(int number,int side){
     ++serial;
     wave=number;
@@ -309,6 +318,7 @@ void Battle::advance(const Input& input){
     rage=mix(rage,enraged&&phase==Phase::Fight?1.f:0.f,approach(2,tick));
     act(in,tick);
     powers(tick);
+    if(phase==Phase::Practice){projectiles(tick);return;}
     if(phase==Phase::Exits){
         if(room.haven()&&(h.pos-room.host()).len()<1.25f)
             h.pos=room.host()+(h.pos-room.host()).unit({0,-1})*1.25f;

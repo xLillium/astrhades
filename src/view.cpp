@@ -4,6 +4,7 @@ void View::update(wi::scene::CameraComponent& camera,const Battle& b,float aspec
                   float dt,float shake,float wheel,bool reduced,bool overview,V response){
     aspect=std::max(.45f,aspectRatio);
     const auto& h=b.hero;
+    const bool floor=b.phase==Phase::Practice;
     desired=std::clamp(desired-wheel*.048f,.795f,1.31f);
     zoom=mix(zoom,desired,approach(8,dt));
     V target={h.pos.x*(reduced?.257f:.435f),h.pos.z*(reduced?.54f:.636f)};
@@ -30,10 +31,11 @@ void View::update(wi::scene::CameraComponent& camera,const Battle& b,float aspec
     }
     if(b.phase==Phase::Intro)target={0,1.2f};
     if(b.room.haven())target=mix(target,V{0,1.2f},.56f);
+    if(floor)target=h.pos+(reduced?V{}:h.groundSpeed*.041f);
     if(overview)target={0,.51f};
     // Closed-form critically damped tracking. Preserve velocity through
     // direction changes without oscillating when the player releases input.
-    const float omega=reduced?10.3f:17.2f;
+    const float omega=floor?31.f:reduced?10.3f:17.2f;
     const V error=focus-target;
     const V c=velocity+error*omega;
     const float decay=std::exp(-omega*dt);
@@ -47,14 +49,24 @@ void View::update(wi::scene::CameraComponent& camera,const Battle& b,float aspec
         jitter=(vibration*kick+response)*shake;
     }
     V look=overview?target:focus+jitter;
-    front=front.unit();up=up.unit();
-    eye=lift(look,.564f)-front*29.12f;
+    // Keep a dash in the close frame even at the nearest zoom. Match the
+    // projection used for both cursor picking and the right stick.
+    if(floor){
+        const V lag=focus-h.pos;
+        if(lag.len2()>sq(.96f))focus=h.pos+lag.unit()*.96f;
+        look=focus+jitter*.46f;
+        jitter*=.46f;
+    }
+    front=(floor?P{0,-.478f,.878f}:P{0,-.738f,.675f}).unit();
+    up={0,front.z,-front.y};
+    eye=lift(look,floor?1.18f:.564f)-front*(floor?12.4f:29.12f);
     float size=std::max(b.room.floor.z/8.32f,b.room.floor.x/11.2f);
     float playZoom=(.231f+.063f*(size-1)+smooth((b.waveAge-1)*.79f)*(b.room.boss()?.019f:0))*zoom;
     playZoom*=1-.215f*closeup;
     if(b.room.haven())playZoom*=.858f;
     float width=mix(playZoom*(reduced?1.092f:1),.334f*std::max(1.f,size),exitZoom);
     scale=(overview?.283f:width)*std::max(1.f,1.59f/aspect);
+    if(floor)scale=.208f*zoom*std::max(1.f,1.31f/aspect);
     camera.Eye=xyz(eye);camera.At=xyz(front);camera.Up=xyz(up);
     camera.fov=2*std::atan(scale);
     camera.zNearP=.1f;camera.zFarP=110;

@@ -95,11 +95,11 @@ void Device::sample(HWND hwnd,float dt,bool offline,const XINPUT_STATE* simulate
     back=press[VK_BACK]||press[VK_ESCAPE]||(edges&XINPUT_GAMEPAD_B);
     restart=press['R']||(edges&XINPUT_GAMEPAD_Y);
 }
-Input Device::actions(const Battle& world,V aim)const{
+Input Device::actions(const Battle& world,V aim,float pitch)const{
     Input in;
     if(usePad){
         in.move=stick;
-        if(right.len2()>.02f)in.aim=V{right.x,right.z/.738f}.unit();
+        if(right.len2()>.02f)in.aim=V{right.x,right.z/pitch}.unit();
         else{
             const Foe* best=world.nearest(world.hero.pos);
             if(best)in.aim=(best->pos-world.hero.pos).unit(world.hero.facing);
@@ -114,6 +114,7 @@ Input Device::actions(const Battle& world,V aim)const{
         const int right=(down['D']||down[VK_RIGHT])-(down['A']||down['Q']||down[VK_LEFT]);
         const int forward=(down['W']||down['Z']||down[VK_UP])-(down['S']||down[VK_DOWN]);
         in.move=V{float(right),float(forward)}.unit();
+        if(down[VK_CONTROL])in.move*=.29f;
         in.aim=aim;
         in.attack=down[VK_LBUTTON]||down['J'];
         in.attackPressed=press[VK_LBUTTON]||press['J'];

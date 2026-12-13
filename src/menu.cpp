@@ -27,7 +27,7 @@ V Layout::button(Screen screen,int i)const{
     case Screen::Settings:return {w*.5f,h*.5f-167+55*i+(i==7?20:0)};
     case Screen::Guide:return {w*.5f,h*.5f+299};
     case Screen::End:return {endingX(),h*.5f+162+59*i};
-    case Screen::Armory:return {armoryX(),h*.5f+378};
+    case Screen::Armory:return {armoryX()+134,h*.5f+378};
     case Screen::Shrine:case Screen::Build:return {w*.5f,h*.5f+338};
     case Screen::Abandon:return {w*.5f,h*.5f+28+66*i};
     default:return {};
@@ -182,19 +182,24 @@ Choice GameUI::armory(const Device& d){
     // can be dragged, and changing the preview never writes the profile.
     if(!armorySolo){
         for(int i=0;i<3;i++)if(hover(pos,layout.weapon(i),166,269))target=i;
-        if(hover(pos,layout.button(Screen::Armory,0),332,56))target=3;
+        if(hover(pos,layout.button(Screen::Armory,0),250,56))target=3;
+        if(hover(pos,layout.practice(),250,56))target=4;
         if(!turningHero&&(d.pointerMoved||click(d))&&target>=0)selected=target;
     }
-    if(d.horizontal)selected=(std::min(selected,2)+d.horizontal+3)%3;
-    if(!armorySolo&&d.vertical)selected=selected==3?int(p.arm):3;
+    if(d.horizontal)selected=selected<3?(selected+d.horizontal+3)%3:7-selected;
+    if(!armorySolo&&d.vertical)selected=selected<3?4:previewArm;
     int n=number(d);
     if(n>=0)selected=n;
     if(selected<3&&previewArm!=selected){
         previewFrozen=false;
         previewArm=selected;
     }
-    if(armorySolo)return prev!=selected?Choice::Move:Choice::Quiet;
     bool accept=(d.confirm&&!d.press[VK_SPACE])||(click(d)&&target>=0)||n>=0;
+    if(d.press[VK_F3]||(d.edges&XINPUT_GAMEPAD_LEFT_THUMB)||(!armorySolo&&accept&&selected==4)){
+        practiceHints=true;practiceSlow=false;faceLock={};
+        return Choice::Practice;
+    }
+    if(armorySolo)return prev!=selected?Choice::Move:Choice::Quiet;
     if(d.back||(accept&&selected==3)){
         switchTo(Screen::Title,lastSelected);return Choice::Confirm;
     }
@@ -375,6 +380,24 @@ Choice GameUI::route(const Device& d,Battle& b,const View& view){
         }
     }
     if(screen==Screen::Armory)return armory(d);
+    if(screen==Screen::Fight&&b.phase==Phase::Practice){
+        if(d.pause||d.press[VK_BACK]||d.press[VK_F3]||(d.edges&XINPUT_GAMEPAD_BACK)){
+            switchTo(Screen::Armory,previewArm);
+            return Choice::Pause;
+        }
+        if(d.press['H']||(d.edges&XINPUT_GAMEPAD_DPAD_DOWN))practiceHints=!practiceHints;
+        if(d.press['F']||(d.edges&XINPUT_GAMEPAD_LEFT_THUMB))
+            faceLock=faceLock.len2()>.5f?V{}:b.hero.seek;
+        practiceSlow=d.down[VK_TAB]||d.leftTrigger>=98;
+        int next=number(d);
+        if(d.edges&XINPUT_GAMEPAD_DPAD_LEFT)next=(previewArm+2)%3;
+        if(d.edges&XINPUT_GAMEPAD_DPAD_RIGHT)next=(previewArm+1)%3;
+        if(next>=0||d.press['R']||(d.edges&XINPUT_GAMEPAD_DPAD_UP)){
+            if(next>=0)previewArm=next;
+            return Choice::Practice;
+        }
+        return Choice::Quiet;
+    }
     if(screen==Screen::Shrine)return shrine(d);
     if(screen==Screen::Oaths)return oaths(d);
     if(screen==Screen::Build)return page(d,b);

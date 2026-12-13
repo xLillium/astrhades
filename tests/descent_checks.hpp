@@ -389,6 +389,19 @@ static void interruptedRun(){
             if(save&&b.phase!=Phase::Clear&&b.phase!=Phase::Crossing){
                 ++snapshots;
                 CHECK(active.checkpoint(b));
+                if(snapshots==1){
+                    Battle practice;
+                    practice.practice(Arm((i+1)%3));
+                    for(int t=0;t<1200;t++){
+                        Input move{};
+                        move.aim={0,-1};move.move=dir(t*tick);
+                        move.dash=t%110==0;move.attack=t%300<140;move.special=t%140==0;
+                        practice.advance(move);practice.events.clear();
+                    }
+                    CHECK(practice.phase==Phase::Practice&&practice.result==Result::Active&&!practice.nearest({}));
+                    CHECK(!active.checkpoint(practice)&&active.saved.seed==b.seed&&active.saved.phase==b.phase);
+                    CHECK(active.saved.arm==b.arm&&active.profile.arm==b.arm);
+                }
                 Archive disk;disk.load(folder);CHECK(disk.available&&!disk.failed&&!disk.recovered);
                 const auto& c=disk.saved;
                 CHECK(c.wave==b.wave&&c.seed==b.seed&&c.room.type==b.room.type&&c.room.route==b.room.route);

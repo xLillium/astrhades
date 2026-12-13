@@ -6,7 +6,7 @@
 
 namespace vow {
 enum class Screen{Title,Fight,Pause,Guide,Settings,End,Shrine,Build,Abandon,Armory,Oaths,Photo};
-enum class Choice{Quiet,Move,Confirm,Play,Resume,Pause,Title,Exit,Changed,Stored,Continue,Retry,Select,Travel};
+enum class Choice{Quiet,Move,Confirm,Play,Resume,Pause,Title,Exit,Changed,Stored,Continue,Retry,Select,Travel,Practice};
 
 struct Preferences {
     int effects=8,music=6,shake=7,graphics=1,rumble=7;
@@ -27,6 +27,7 @@ struct Layout {
     float armoryX()const{return w-std::max(324.f,w*.234f);}
     float heroX()const{return .5f*(armoryX()-std::max(314.f,w*.223f));}
     V weapon(int i)const{return {armoryX()+(i-1)*181.f,h*.5f-146};}
+    V practice()const{return {armoryX()-134,h*.5f+378};}
     V pact(int i)const{return {w*.5f+242,h*.5f-54+i*139.f};}
     V shop(int i)const{return {w*.5f,h*.5f-82+i*119.f};}
     V shrine(int i)const;
@@ -56,13 +57,15 @@ struct GameUI {
     int previewArm=0;
     bool turningHero=false,previewPlaying=false,previewSlow=false;
     bool armorySolo=false,previewFrozen=false;
+    bool practiceHints=true,practiceSlow=false;
+    V faceLock{};
     Screen photoReturn=Screen::Fight;
     int lens=1,photoSelection=0;
     bool photoControls=true,photoSolo=false;
     float shutter=0;
     bool saved=false;
     static bool canPhotograph(const Battle& b){
-        return b.result==Result::Active&&(b.phase==Phase::Fight||b.phase==Phase::Clear||b.phase==Phase::Exits);
+        return b.result==Result::Active&&(b.phase==Phase::Fight||b.phase==Phase::Clear||b.phase==Phase::Exits||b.phase==Phase::Practice);
     }
     int seen=0,previousBest=0,previousOath=0,lastPhase=-1;
     Archive archive;

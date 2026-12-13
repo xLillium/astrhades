@@ -27,7 +27,7 @@ inline float cutAngle(int combo,float progress){
     return (combo==2?-1.f:1.f)*(.5f-smooth(progress))*(combo==3?tau:2.99f);
 }
 enum class Result{Active,Victory,Defeat};
-enum class Phase{Fight,Clear,Gift,Exits,Crossing,Shop,Intro,Visit};
+enum class Phase{Fight,Clear,Gift,Exits,Crossing,Shop,Intro,Visit,Practice};
 enum class State{Arrival,Track,Windup,Rush,Recover,Flinch,Dead};
 enum class Move{Bite,Hammer,Fan,Dash,Quake,Nova,Judgment,Dive,Sweep,Hex,Surge,Orbit,Whirlpool};
 enum class Act{Free,Swing,Cast,Dash};
@@ -197,6 +197,7 @@ struct Battle {
     void seal(Foe& e);
     V travelStart{};
     void start(uint32_t key=37031,House call=House::Sun,int difficulty=0,bool offer=false,Arm equipped=Arm::Dawnfire);
+    void practice(Arm equipped);
     void advance(const Input& input);
     Foe* boss();
     bool obscured()const;

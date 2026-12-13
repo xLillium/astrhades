@@ -113,7 +113,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
     game.test=arg("--qa");
     if(game.test)std::ofstream("run.txt")<<"Starting DirectX 12 and Wicked Engine\n";
     game.frames=option(line,L"--frames=",arg("--footwork")?(arg("--reactions")||arg("--dashes")?480:1920):arg("--poses")?720:arg("--hero")?830:arg("--tour")?33000:arg("--menus")?360:arg("--idle")?1200:
-                      arg("--soak")?120000:arg("--inputs")?671:(arg("--film")||arg("--rehearse"))?34000:arg("--gallery")?1558:140);
+                      arg("--soak")?120000:arg("--practice")?480:arg("--inputs")?671:(arg("--film")||arg("--rehearse"))?34000:arg("--gallery")?1558:140);
     std::wstring options(line);
     auto seedArg=options.find(L"--seed=");
     if(seedArg!=std::wstring::npos)game.forcedSeed=wcstoul(options.c_str()+seedArg+7,nullptr,0);
@@ -227,7 +227,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
         if(game.film)out<<"Video starts at "<<Presentation::firstVideoFrame<<"\n";
         if(game.tour&&game.battle.heat==3&&(game.inspected&504)==504)
             out<<"Ember III verified all three rematch warnings and attacks\n";
-        if(game.inputs||game.soak||game.tour||game.inspectHero||game.footwork)out<<"Passed "<<game.passed<<" live checks\n";
+        if(game.inputs||game.soak||game.tour||game.inspectHero||game.footwork||game.floorTest||game.menus)out<<"Passed "<<game.passed<<" live checks\n";
         out<<wi::backlog::getText();
     }
     return game.failed?1:0;

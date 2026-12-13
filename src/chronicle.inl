@@ -58,7 +58,9 @@ void armory()const{
     rect(x,y+249,1,48,gold,.46f);
     rhombus(x,y+249,6,gold);
     text(ui.pad?"A    Equip      /      B    Back":"Click or press 1 - 3 to equip",x,y+322,20,ivory,false,.5f);
-    caption(x,y+378,311,"BACK",ui.selected==3);
+    const V practice=ui.layout.practice();
+    caption(practice.x,practice.z,248,ui.pad?"LS   PRACTICE":"F3   PRACTICE",ui.selected==4);
+    caption(ui.layout.button(Screen::Armory,0).x,y+378,248,"BACK",ui.selected==3);
     rect(hero,y+381,685,59,ink,.38f);
     const char* inspect=ui.previewSlow?"Quarter speed":"Hold to slow";
     const bool playing=ui.previewPlaying&&!ui.previewFrozen;

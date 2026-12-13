@@ -57,7 +57,7 @@ function Invoke-AshenCheck {
             throw "Unexpected rig movement during $Name. See $log"
         }
         Write-Output $Matches[0]
-    } elseif ($Name -like 'motion-*' -or $Name -in @('hero','poses','tour','rematches','soak')) {
+    } elseif ($Name -like 'motion-*' -or $Name -in @('hero','poses','tour','rematches','soak','practice')) {
         throw "Missing rig measurements for $Name"
     }
 }
@@ -113,6 +113,8 @@ Write-Output ("Checked all three realms in {0} gameplay captures" -f $trials.Cou
 Invoke-AshenCheck 'menus' '--menus --width=1600 --height=900' 'Frames 360'
 Invoke-AshenCheck 'defeat' '--idle --width=1280 --height=720' 'Wave 1 kills 0 hp 0 result 2'
 Invoke-AshenCheck 'input' '--inputs' 'Passed [1-9][0-9]+ live checks'
+Invoke-AshenCheck 'practice' '--practice --ultra --width=1440 --height=810' 'Passed [1-9][0-9]{3,} live checks'
+foreach ($name in @('practice','walking','backpedal','slow-dash','free','practice-pad')) { Test-AshenFrame $name }
 # Exercise the packaged rig without any source clips or offline tools.
 $study = '--footwork --trace-only --fast --width=1120 --height=630'
 foreach ($case in @(

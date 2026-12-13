@@ -380,6 +380,14 @@ void Presentation::checkInput(){
     case 122:check(h.act==Act::Dash&&h.facing.x<-.99f&&h.invuln>0,"Space dodge");break;
     case 141:{
         check(view.zoom<1,"mouse wheel");
+        Device keyboard;
+        keyboard.down['S']=keyboard.down['D']=keyboard.down[VK_CONTROL]=true;
+        auto walk=keyboard.actions(battle,{0,1});
+        check(std::abs(walk.move.len()-.29f)<.00001f&&walk.move.x>0&&walk.move.z<0&&walk.aim.z==1,
+              "walk a reverse diagonal independently of aim");
+        keyboard.down[VK_CONTROL]=false;
+        auto sprint=keyboard.actions(battle,{0,1});
+        check((walk.move-sprint.move*.29f).len()<.00001f,"keyboard stride on Ctrl release");
         // Exercise the same projection as a live cursor at three aspect ratios.
         wi::scene::CameraComponent testCamera;
         for(float aspect:{4.f/3,16.f/9,21.f/9}){

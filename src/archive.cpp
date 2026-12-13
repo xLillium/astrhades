@@ -195,7 +195,7 @@ void Archive::resume(Battle& b)const{
     if(b.phase==Phase::Exits)b.play(Cue::Unseal,b.hero.pos);
 }
 bool Archive::checkpoint(const Battle& b){
-    if(b.phase==Phase::Clear||b.phase==Phase::Crossing||b.result!=Result::Active)return false;
+    if(b.phase==Phase::Practice||b.phase==Phase::Clear||b.phase==Phase::Crossing||b.result!=Result::Active)return false;
     saved=b;saved.events.clear();available=true;
     if(readonly||folder.empty())return false;
     Buffer d{checkpointMagic,version,1,b.seed,Word(b.wave),Word(b.journeyMask),Word(b.invocation),

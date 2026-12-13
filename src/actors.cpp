@@ -112,7 +112,7 @@ bool Actors::build(){
 float Actors::attachmentScale(Arm arm){
     return arm==Arm::Meridian?.729f:arm==Arm::Talons?talon::size:.756f;
 }
-void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bool display,bool photo){
+void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bool display,bool photo,bool guide){
     auto& r=avatar;
     bool swing=h.act==Act::Swing,cast=h.act==Act::Cast,dashing=h.act==Act::Dash;
     float p=h.progress(),dash=dashing?std::sin(std::sqrt(p)*pi):0;
@@ -223,7 +223,7 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
         light(swordLight,mix(bladeBase,bladeTip,.53f)+Y*.21f,.186f+wind*1.15f);
         return;
     }
-    if(!photo){
+    if(!photo&&guide){
         P anchor=lift(h.pos,.036f);
         fx::band(anchor,.552f,.69f,{.078f,.77f,.496f,.36f},{.021f,.58f,.441f,.0f});
         fx::band(anchor,.526f,.56f,{.082f,1.2f,.81f,.82f},{.04f,1.07f,.77f,.73f});
@@ -431,8 +431,8 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
     }
     r.finish();
 }
-void Actors::draw(const Battle& world,float t,bool mild,bool photo,bool solo){
-    drawHero(world.hero,world.arm,t,mild,collapse(world),false,photo);
+void Actors::draw(const Battle& world,float t,bool mild,bool photo,bool solo,bool guide){
+    drawHero(world.hero,world.arm,t,mild,collapse(world),false,photo,guide);
     // Keep the hero's silhouette readable under tall enemies, especially Avar's wings.
     bool overlap=!photo&&world.obscured();
     auto expose=[&](Id id){
