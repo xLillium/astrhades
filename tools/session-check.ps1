@@ -4,7 +4,8 @@
 [CmdletBinding()]
 param(
     [ValidateRange(1,180)][int]$StartupSeconds=9,
-    [switch]$CloseDuringStartup
+    [switch]$CloseDuringStartup,
+    [switch]$UpgradeFrom020
 )
 $ErrorActionPreference='Stop'
 $root=(Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
@@ -14,6 +15,17 @@ $test=Join-Path $root ('build\Real play '+[Guid]::NewGuid().ToString('N').Substr
 $zip = Join-Path (& (Join-Path $PSScriptRoot 'release-dir.ps1')) 'AshenVow-Descent-Windows-x64.zip'
 [System.IO.Compression.ZipFile]::ExtractToDirectory($zip,$test)
 $game=Join-Path $test 'Ashen Vow'
+if($UpgradeFrom020){
+    # Use only the published package from docs/verification.md. Keep its
+    # executable, screenshots and logs separate from the current install.
+    $old=Join-Path $root 'release\v0.2.0\AshenVow-Descent-Windows-x64.zip'
+    if((Get-FileHash -LiteralPath $old).Hash -ne '1e48e1dd188f4bb63d80aa4ff725a618b48537c6b7c5d0966f47f69f155721b8'){
+        throw 'Upgrade test requires the original v0.2.0 Windows ZIP'
+    }
+    $previous=Join-Path $test 'Previous'
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($old,$previous)
+    $legacy=Join-Path $previous 'Ashen Vow'
+}
 $exe=Join-Path $game 'bin\AshenVow.exe'
 $localData=Join-Path $test 'Local data'
 [void][System.IO.Directory]::CreateDirectory($localData)
@@ -126,18 +138,7 @@ function Stop-VowSession {
     "Exit $($proc.ExitCode)"
     $script:proc=$null
 }
-try{
-    if($CloseDuringStartup){
-        foreach($delay in 120,1250,3200){
-            Start-VowSession $delay
-            if($proc.HasExited){throw "Process exited before the early close at $delay ms"}
-            Stop-VowSession
-            if(Test-Path -LiteralPath $slot){throw 'Early close created a checkpoint'}
-            "Clean close after $delay ms from window creation"
-        }
-    }
-    Start-VowSession
-    Wait-VowTitle 'title'
+function Test-VowArmory {
     # Use the normal keyboard path, including Space, which is also a menu
     # confirmation on other screens. Here it should leave the Armory open.
     Send-VowKey 40
@@ -168,6 +169,36 @@ try{
     Get-VowCapture 'spear'
     Send-VowKey 49
     Wait-VowTitle 'equipped'
+}
+function Test-VowPauseCamera {
+    Send-VowKey 113 # F2 from pause
+    Send-VowKey 39 395
+    Send-VowKey 70 # Portrait focus
+    Get-VowCapture 'photograph'
+    Send-VowKey 73 # Isolate the hero while the scene stays frozen
+    Get-VowCapture 'solo'
+    Send-VowKey 73
+    Send-VowKey 113
+}
+try{
+    if($CloseDuringStartup){
+        foreach($delay in 120,1250,3200){
+            Start-VowSession $delay
+            if($proc.HasExited){throw "Process exited before the early close at $delay ms"}
+            Stop-VowSession
+            if(Test-Path -LiteralPath $slot){throw 'Early close created a checkpoint'}
+            "Clean close after $delay ms from window creation"
+        }
+    }
+    if($UpgradeFrom020){
+        $exe=Join-Path $legacy 'bin\AshenVow.exe'
+        $shots=Join-Path $legacy 'screenshots'
+        $from=(Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+        if($from -ne '0.2.0'){throw "Expected v0.2.0, got $from"}
+    }
+    Start-VowSession
+    Wait-VowTitle 'title'
+    if(!$UpgradeFrom020){Test-VowArmory}
     Send-VowKey 13
     Start-Sleep -Milliseconds 740
     Get-VowCapture 'opening'
@@ -179,14 +210,7 @@ try{
     Send-VowKey 69
     Get-VowCapture 'combat'
     Send-VowKey 27
-    Send-VowKey 113 # F2 from pause
-    Send-VowKey 39 395
-    Send-VowKey 70 # Portrait focus
-    Get-VowCapture 'photograph'
-    Send-VowKey 73 # Isolate the hero while the scene stays frozen
-    Get-VowCapture 'solo'
-    Send-VowKey 73
-    Send-VowKey 113
+    if(!$UpgradeFrom020){Test-VowPauseCamera}
     Get-VowCapture 'pause'
     Send-VowKey 38
     Send-VowKey 13  # Save & Leave
@@ -195,6 +219,13 @@ try{
     if((Get-Item -LiteralPath $slot).Length -lt 100){throw 'Checkpoint not written'}
     $fileBefore=(Get-FileHash -LiteralPath $slot).Hash
     Stop-VowSession
+    if($UpgradeFrom020){
+        $exe=Join-Path $game 'bin\AshenVow.exe'
+        $shots=Join-Path $game 'screenshots'
+        $to=(Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+        if([version]$to -le [version]$from){throw "No upgrade from $from to $to"}
+        "Reopening $from checkpoint with $to"
+    }
     Start-VowSession
     Wait-VowTitle 'reopened'
     if((Get-FileHash -LiteralPath $slot).Hash -ne $fileBefore){throw 'Unexpected change loading checkpoint'}
@@ -236,6 +267,13 @@ try{
     Send-VowKey 13
     Start-Sleep -Milliseconds 480
     Get-VowCapture 'continued'
+    if($UpgradeFrom020){
+        Send-VowKey 113
+        Send-VowKey 73
+        Send-VowKey 70
+        Get-VowCapture 'hero'
+        Send-VowKey 113
+    }
     Send-VowKey 9
     Get-VowCapture 'build'
     Send-VowKey 71  # G opens the collection from the journal
