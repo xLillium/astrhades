@@ -272,7 +272,7 @@ bool Battle::push(Foe& e,float dt){
 void Battle::stepFoe(Foe& e,float dt){
     if(!e.alive())return;
     if(e.state==State::Arrival&&e.time<=0&&e.time+dt>0)play(Cue::Spawn,e.pos,e.facing,0,e.size,e.kind);
-    fade(e.flash,dt);fade(e.hit,dt);fade(e.chill,dt);fade(e.frozen,dt);
+    fade(e.flash,dt);fade(e.chill,dt);fade(e.frozen,dt);
     if(e.frozen>0)return;
     if(e.chill>0)dt*=.65f;
     e.time+=dt;

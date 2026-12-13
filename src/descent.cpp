@@ -338,6 +338,13 @@ void Battle::advance(const Input& input){
     for(auto& e:foes)stepFoe(e,tick);
     projectiles(tick);
     separate();
+    for(auto& e:foes)if(e.alive()&&e.frozen<=0){
+        float dt=e.chill>0?.65f*tick:tick;
+        e.reaction.advance(dt);
+        if(e.kind==Kind::Hound||e.kind==Kind::Titan||e.kind==Kind::Regent||e.kind==Kind::Warden)
+            e.feet.advance(e.pos,e.facing,e.size,e.kind==Kind::Hound,
+                           e.state==State::Rush||e.reaction.lift>.01f,dt);
+    }
     complete();
 }
 }

@@ -48,22 +48,16 @@ P joint(P a,P b,float length,P pole){
     P ortho=(pole-along*dot(pole,along)).unit();
     return mix(a,b,.5f)+ortho*std::sqrt(std::max(.009f,length*length-(b-a).len2()*.25f));
 }
-void stride(Puppet& r,const Kit& k,P hips,V motion,float phase,float running,float dash,bool heavy,float kneel=0){
-    float reach=heavy?.575f:.442f;
-    float width=heavy?.238f:.146f;
-    for(float s:{-1.f,1.f}){
-        float stride=std::sin(phase)*s;
-        float step=std::max(0.f,-std::cos(phase)*s);
-        P root=hips+X*(width*s);
-        P rest={s*(width+.096f),.092f,-s*(heavy?.16f:.187f)};
-        P foot=mix(rest,P{width*s,.092f+step*.245f,0}+lift(motion)*(.41f*stride),running);
-        foot=mix(foot,P{s*width,.126f+(s>0?.125f:0),s*.518f-.19f},dash);
-        foot=mix(foot,{s*.202f,.097f,s>0?-.44f:.36f},kneel);
-        P knee=joint(root,foot,reach,Z+X*s*.29f);
-        if(s>0)knee=mix(knee,{.26f,.13f,.051f},kneel);
+void stride(Puppet& r,const Kit& k,const Foe& e,P hips,float dash){
+    for(int i=0;i<2;++i){
+        float s=i?1.f:-1.f;
+        P root=hips+X*(.238f*s);
+        Frame boot=e.feet.local(i,e.size,false);
+        boot.o=mix(boot.o,P{s*.238f,.108f+(s>0?.125f:0),s*.518f-.19f},dash);
+        P knee=joint(root,boot.o,.575f,Z+X*s*.29f);
         r.segment(k.leg,root,knee);
-        r.segment(k.shin,knee,foot);
-        r.put(k.boot,move(foot)*yaw(s*.188f)*pitch(step*running*.236f));
+        r.segment(k.shin,knee,boot.o);
+        r.put(k.boot,boot);
     }
 }
 void arm(Puppet& r,const Kit& k,P shoulder,P hand,float s,float swing,bool heavy){
@@ -254,7 +248,11 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
     float rush=rushing?std::sin(pi*e.progress()):0;
     float walk=e.state==State::Track?sat(e.vel.len()/2.25f):rushing?1.f:0;
     float phase=t*3.06f+e.id*1.63f;
-    float hit=e.hit/.15f;
+    const auto& reaction=e.reaction;
+    const Frame recoil=reaction.body(e.facing),followHead=reaction.follow(e.facing);
+    const float airborne=sat(reaction.lift/.194f);
+    const float load=reaction.compression;
+    float hit=0; // Scripted collapse is separate from the directional hit response.
     float flash=sat(e.flash/.097f)*(mild?.28f:1);
     float fracture=death<0?0:smooth(death/breakTime);
     if(death>=0){
@@ -262,7 +260,7 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
         flash=(mild?.09f:.42f)*(.38f+fracture*.62f);
     }
     float scale=e.size*arrival;
-    r.base=(move(lift(e.pos))*yaw(e.facing.angle())).scaled(scale);
+    r.base=(move(lift(e.pos,reaction.lift*scale))*yaw(e.facing.angle())).scaled(scale);
     r.shade={1.42f+flash*6,1.24f+flash*4.86f,1.14f+flash*4.18f,1};
     Hue glowColor=seerType?0xd063ff:e.kind==Kind::Oracle?0x2dfff7:e.kind==Kind::Harpy?0xff4162:
         e.kind==Kind::Ward?0xb329ff:e.kind==Kind::Regent?0xff9023:0xff361b;
@@ -281,33 +279,33 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
         r.rim=color(tint,(.42f+.66f*fracture)*(mild?.51f:1.f),2.3f);
         r.rimPower=1.96f-1.42f*fracture;
     }
-    contact(e.pos,(e.radius+.37f)*arrival,(e.radius+.31f)*arrival,seerType?.71f:1.f);
+    contact(e.pos,(e.radius+.37f)*arrival,(e.radius+.31f)*arrival,(seerType?.71f:1.f)*(1-.59f*airborne));
     if(houndType){
         const auto& k=hound;
         float leap=rush*.42f;
-        P p={0,.709f+walk*.102f*std::sin(e.walk*2)-wind*.238f+leap+.026f*std::sin(phase),-.17f*wind};
-        Frame body=move(p)*pitch(.194f*wind-.254f*hit-.17f*rush);
+        P p={0,.689f+e.feet.rise()*.362f-wind*.238f+leap+.026f*std::sin(phase)-load,-.17f*wind};
+        Frame body=move(p)*recoil*pitch(.194f*wind-.17f*rush)*roll(e.feet.sway()*.34f);
         r.put(k.torso,body);
-        r.put(k.head,body.at({0,.206f+.048f*wind,.592f})*pitch(-.13f-.333f*wind+.095f*walk*std::sin(e.walk)));
-        r.put(k.waist,body.at({0,-.021f,-.707f})*yaw(.33f*std::sin(phase*1.79f)));
-        for(float s:{-1.f,1.f})for(float f:{-1.f,1.f}){
-            float g=e.walk+f*1.3f+s*.6f;
+        r.put(k.head,body.at({0,.206f+.048f*wind,.592f})*followHead*pitch(-.13f-.333f*wind+.061f*e.feet.weight*std::sin(phase)));
+        r.put(k.waist,body.at({0,-.021f,-.707f})*followHead*yaw(.33f*std::sin(phase*1.79f)));
+        for(int i=0;i<4;i++){
+            float s=i&1?1.f:-1.f,f=i<2?1.f:-1.f;
             P root=body({s*(.225f+.036f*f),.024f,f*.482f});
-            P foot={s*.296f,.105f+std::max(0.f,-std::cos(g))*.234f*walk+leap,
-                f*(.55f+rush*.38f)+.306f*std::sin(g)*walk};
-            P knee=joint(root,foot,.394f,{s*.124f,0,-f});
+            Frame paw=e.feet.local(i,e.size,true);
+            paw.o+=P{0,leap+.112f*airborne,f*(rush*.38f-.169f*airborne)};
+            P knee=joint(root,paw.o,.394f,{s*.124f,0,-f});
             r.segment(k.leg,root,knee);
-            r.segment(k.shin,knee,foot);
-            r.put(k.boot,move(foot));
+            r.segment(k.shin,knee,paw.o);
+            r.put(k.boot,paw);
         }
         light(id,r.base({0,.568f,.794f}),(.78f+2.35f*wind)*arrival);
     }else if(seerType){
         const auto& k=seer;
         float floatY=.11f*std::sin(phase*1.12f);
-        P p={0,1.178f+floatY+wind*.22f-.13f*slam,0};
-        auto body=move(p)*pitch(walk*.138f-hit*.28f-wind*.19f);
+        P p={0,1.178f+floatY+wind*.22f-.13f*slam-load,0};
+        auto body=move(p)*recoil*pitch(walk*.138f-wind*.19f);
         r.put(k.torso,body*yaw(.131f*std::sin(phase)));
-        r.put(k.head,body.at({0,.601f,.068f})*pitch(-.183f));
+        r.put(k.head,body.at({0,.601f,.068f})*followHead*pitch(-.183f));
         r.put(k.halo,body.at({0,.669f,-.32f})*pitch(pi*.5f+.246f)*yaw(t*.719f));
         for(float s:{-1.f,1.f}){
             P hand=body({s*(.652f+wind*.149f),.097f+wind*.653f+.088f*std::sin(phase+s),.194f+slam*.56f});
@@ -319,7 +317,7 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
     }else if(e.kind==Kind::Ward){
         float pulse=.086f*std::sin(phase)+.27f*wind;
         r.put(ward.torso,{});
-        auto core=move({0,1.48f+pulse,0})*yaw(.79f*t);
+        auto core=move({0,1.48f+pulse,0})*recoil*yaw(.79f*t);
         r.put(ward.head,core);
         r.put(ward.halo,core*roll(.59f)*yaw(t*2.53f));
         P p=r.base(core.o);
@@ -329,9 +327,9 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
         const auto& k=thessa;
         float bob=.127f*std::sin(phase*.776f);
         P p={0,1.51f+bob+wind*.264f-.174f*slam+.255f*fracture,-.18f*fracture};
-        auto body=move(p)*pitch(.139f*walk-.27f*wind-.092f*hit+.315f*slam);
+        auto body=move(p)*recoil*pitch(.139f*walk-.27f*wind-.092f*hit+.315f*slam);
         r.put(k.torso,body*yaw(.22f*std::sin(phase*.81f)));
-        r.put(k.head,body.at({0,.833f,.049f})*pitch(-.122f+wind*.212f));
+        r.put(k.head,body.at({0,.833f,.049f})*followHead*pitch(-.122f+wind*.212f));
         r.put(k.halo,body.at({0,.881f,-.5f})*pitch(1.862f)*yaw(t*.32f));
         for(int i=0;i<2;++i){
             float s=i?1.f:-1.f;
@@ -350,9 +348,9 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
     }else if(e.kind==Kind::Harpy){
         float beat=std::sin(t*(winding?12.61f:8.45f)+e.id*1.41f);
         float tilt=walk*.38f+.519f*rush-wind*.392f+slam*.29f;
-        Frame body=move({0,1.432f+.113f*beat+wind*.529f-rush*.564f-.11f*hit,0})*pitch(tilt);
+        Frame body=move({0,1.432f+.113f*beat+wind*.529f-rush*.564f-load,0})*recoil*pitch(tilt);
         r.put(harpy.torso,body);
-        r.put(harpy.head,body.at({0,.381f,.23f})*pitch(-tilt-.04f));
+        r.put(harpy.head,body.at({0,.381f,.23f})*followHead*pitch(-tilt-.04f));
         for(int i=0;i<2;i++){
             float s=i?1.f:-1.f;
             float liftArm=.576f*beat+wind*.756f-rush*.667f;
@@ -363,10 +361,10 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
     }else if(e.kind==Kind::Reaper){
         float release=e.move==Move::Sweep&&recovering?fall(e.time/.251f):0;
         float turn=-.323f-1.42f*wind+(release?-.99f+(tau+.99f)*release:0);
-        Frame body=move({0,1.16f+.072f*std::sin(phase*1.416f)+wind*.112f,0})*
-            pitch(.164f*walk+rush*.416f-.117f*wind-.091f*hit);
+        Frame body=move({0,1.16f+.072f*std::sin(phase*1.416f)+wind*.112f-load,0})*recoil*
+            pitch(.164f*walk+rush*.416f-.117f*wind);
         r.put(reaper.torso,body*yaw(turn*.61f));
-        r.put(reaper.head,body.at({0,.715f,.088f})*pitch(-.266f+.04f*std::sin(phase)));
+        r.put(reaper.head,body.at({0,.715f,.088f})*followHead*pitch(-.266f+.04f*std::sin(phase)));
         P grip=body(lift(dir(turn+.93f))*.839f+Y*.141f);
         for(float s:{-1.f,1.f}){
             P shoulder=body({s*.354f,.407f,0});
@@ -388,17 +386,17 @@ void Actors::drawEnemy(Puppet& r,const Foe& e,float t,bool mild,float death){
         float up=overhead?wind*(1-drop):wind*.51f;
         float follow=overhead?slam+drop:slam*.31f;
         float charge=e.move==Move::Dash?(rushing?1-smooth(e.progress()*2):wind):0;
-        float bodyY=1.156f+.076f*std::abs(std::cos(e.walk))*walk-.211f*follow-.262f*charge-.23f*fracture;
-        P hips={0,bodyY,0};
-        Frame body=move(hips)*pitch(.128f+walk*.194f+.487f*follow-.397f*up-.154f*hit+
+        float bodyY=1.135f+.293f*e.feet.rise()-.211f*follow-.262f*charge-.23f*fracture;
+        P hips={e.feet.sway()*.233f,bodyY,0};
+        Frame body=move(hips)*recoil*roll(-e.feet.sway()*.22f)*pitch(.128f+e.feet.weight*.194f+.487f*follow-.397f*up-.154f*hit+
                                     .481f*charge+.346f*rush)*yaw(.18f+wind*(1-drop)*.322f-.49f*follow);
         r.put(k.torso,body);
         r.put(k.waist,move(hips)*yaw(.12f));
-        r.put(k.head,move(body({0,.923f,.229f}))*pitch(-.037f+.075f*std::sin(phase)+.316f*follow-.158f*hit));
-        stride(r,k,hips,{0,1},e.walk,walk,rush,true);
+        r.put(k.head,move(body({0,.923f,.229f}))*pitch(-.037f+.075f*std::sin(phase)+.316f*follow-.158f*hit)*reaction.bank(reaction.lag,e.facing));
+        stride(r,k,e,hips,rush);
         P shoulder=body({.643f,.7f,0}),left=body({-.643f,.7f,0});
-        P fist=left+P{-.257f,-.637f+.17f*std::sin(e.walk)*walk,.469f};
-        P grip=shoulder+P{.31f,-.534f,.642f+.145f*walk*std::sin(e.walk)};
+        P fist=left+P{-.257f,-.637f+.81f*e.feet.sway(),.469f};
+        P grip=shoulder+P{.31f,-.534f,.642f-.65f*e.feet.sway()};
         P ang={.251f,-.211f,.881f};
         grip=mix(grip,shoulder+P{.14f,.788f,.062f},up);
         ang=mix(ang,{.065f,.765f,-.61f},up);

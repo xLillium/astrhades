@@ -1,6 +1,7 @@
 #pragma once
 #include "journey.hpp"
 #include "steps.hpp"
+#include "pursuit.hpp"
 #include <vector>
 
 namespace vow {
@@ -77,7 +78,9 @@ struct Foe {
     State state=State::Dead;
     Move move=Move::Bite;
     V pos{}, facing={0,-1},dest{},origin{},vel{},knock{};
-    float radius=.47f,time=0,duration=1,delay=0,walk=0,hit=0,flash=0;
+    float radius=.47f,time=0,duration=1,delay=0,walk=0,flash=0;
+    pursuit::Reaction reaction;
+    pursuit::Contacts feet;
     int hp=0,maxHp=0,id=0,lastHit=-1,cycles=0;
     float size=1;
     bool angry=false,connected=false,elite=false,bound=false;

@@ -56,15 +56,18 @@ void Battle::inflict(Foe& e,int damage,V d,float force,Cause origin,bool heavy){
         e.hp=std::max(0,e.hp-damage+absorbed);
     }else e.hp=std::max(0,e.hp-damage);
     if(!dotDamage){
-        e.hit=major?.15f:.076f;e.flash=major?.095f:.051f;
+        e.flash=major?.095f:.051f;
         float mass=e.boss()?.055f:e.kind==Kind::Ward?0:e.kind==Kind::Titan?.32f:1;
         if(e.state==State::Windup||e.state==State::Rush||e.armor)mass*=.15f;
         // A finisher or dash strike can launch a light, unarmored target.
         // Ignore passive hits, interrupted lunges and immovable foes.
-        if(major&&mass>.9f&&force>0&&(lance||heavy||hero.riposte)){
+        const bool launch=major&&mass>.9f&&force>0&&(lance||heavy||hero.riposte);
+        if(launch){
             e.flight=.222f;
             force=std::max(force,lance?13.5f:hero.counter?19.1f:16.5f);
         }
+        float impulse=heavy?1.32f:major?1.f:.46f;
+        e.reaction.strike(d,impulse*(.29f+.71f*mass),launch);
         e.knock+=d*(mass*force);
         if(e.flight>0&&e.knock.len2()>sq(20.f))e.knock=e.knock.unit()*20;
         ++hits;
