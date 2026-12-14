@@ -1,6 +1,6 @@
-"""Edit four native 60 Hz recordings into the 48-second Living Armory trailer.
+"""Edit five native 60 Hz recordings into the 48-second Living Underworld trailer.
 
-Run record.py for the full descent, --hero, --talons and --footwork first.
+Run record.py for the full descent, --cast, --hero, --talons and --footwork first.
 Each shot is timed in 120 BPM bars. Use the same music clock through the cuts
 and move the original sound cues with their corresponding video frames.
 """
@@ -16,6 +16,7 @@ from record import read, ROOT, BIN, SOUNDS, SR, FPS, RELEASE
 
 TAKES = {
     'run': ('AshenVow-Descent-gameplay.mp4', 'take.tsv'),
+    'cast': ('AshenVow-Cast.mp4', 'take-cast.tsv'),
     'hero': ('AshenVow-Hero.mp4', 'take-hero.tsv'),
     'talons': ('AshenVow-Talons.mp4', 'take-talons.tsv'),
     'move': ('AshenVow-Footwork.mp4', 'take-motion.tsv')
@@ -60,16 +61,18 @@ def edit_list(cues):
 
     # Each entry gives the take, zero-based first frame and duration in bars.
     # Anchor the full run to events so cut points can follow the pilot's timing.
+    # Each portrait fills exactly one bar. Cut from the close-up to the
+    # same guardian at arena scale before moving on to the next realm.
     edits = [
-        ('talons', 114, 2), ('hero', 96, 1), ('move', 590, 1),
-        ('run', wave[0]-126, 1), ('run', wave[0]+3, 2),
-        ('run', gate[0]+9, 1), ('move', 976, 1),
-        ('run', wave[3]-140, 1), ('run', fury[0]-6, 1),
-        ('run', gate[3]-127, 1), ('run', gate[4]-127, 1),
-        ('move', 309, 1), ('run', wave[7]+116, 2),
-        ('move', 727, 1), ('run', gate[8]-127, 1),
-        ('run', wave[9]+110, 1), ('run', wave[10]+306, 1),
-        ('run', wave[11]-142, 1), ('run', victory[0]-262, 2)
+        ('cast', 0, 1), ('hero', 96, 1), ('talons', 218, 1),
+        ('run', wave[0]+54, 1), ('cast', BAR, 1), ('move', 590, 1),
+        ('cast', 2*BAR, 1), ('run', gate[0]+9, 1),
+        ('run', wave[3]+116, 1), ('run', fury[0]-56, 1),
+        ('cast', 4*BAR, 1), ('run', gate[4]-127, 1),
+        ('cast', 6*BAR, 1), ('run', wave[5]+261, 1),
+        ('cast', 5*BAR, 1), ('run', wave[7]+116, 2),
+        ('cast', 8*BAR, 1), ('run', wave[10]+306, 1),
+        ('cast', 10*BAR, 1), ('run', wave[11]+102, 1), ('run', victory[0]-262, 2)
     ]
     shots, effects = [], []
     at = 0
@@ -151,7 +154,7 @@ def render(ffmpeg, shots, audio):
         '-maxrate','15500k','-bufsize','22500k','-g','120','-colorspace','bt709',
         '-color_primaries','bt709','-color_trc','bt709','-pix_fmt','yuv420p',
         '-c:a','aac','-ar','48000','-b:a','192k','-movflags','+faststart',
-        '-metadata','title=Ashen Vow | The Living Armory',str(OUT)
+        '-metadata','title=Ashen Vow | The Living Underworld',str(OUT)
     ])
     sp.run(cmd, input=audio, check=True)
 
@@ -159,28 +162,30 @@ def render(ffmpeg, shots, audio):
 def readme_loop(ffmpeg, cues):
     """Use a separate palette for the firelight, water and eclipse sequences."""
     waves = [i for i, name, *_ in cues['run'][1] if name == 'wave']
-    shots = [('talons', 263, 99), ('run', waves[7]+213, 117), ('run', waves[11]+797, 90)]
+    shots = [('run', waves[7]+250, 76), ('cast', 18, 44), ('run', waves[3]+124, 68),
+             ('cast', 10*BAR+20, 44), ('run', waves[11]+789, 76)]
     cmd = [ffmpeg, '-nostdin', '-loglevel', 'error', '-y', '-filter_complex_threads', '2']
     filters = []
     for i, (take, start, count) in enumerate(shots):
         cmd.extend(['-threads', '2', '-ss', f'{start/FPS:.8f}', '-t', f'{(count+1)/FPS:.8f}',
                     '-i', str(RELEASE/TAKES[take][0])])
         filters.extend([
-            f'[{i}:v]trim=end_frame={count},setpts=PTS-STARTPTS,fps=20,'
-            f'scale=544:-2:flags=lanczos,setsar=1,split[g{i}][t{i}]',
-            f'[t{i}]palettegen=stats_mode=diff:reserve_transparent=1:max_colors=256[p{i}]',
+            f'[{i}:v]trim=end_frame={count},setpts=PTS-STARTPTS,fps=15,'
+            f'scale=608:-2:flags=lanczos,setsar=1,split[g{i}][t{i}]',
+            f'[t{i}]palettegen=stats_mode=diff:reserve_transparent=1:max_colors=192[p{i}]',
             f'[g{i}][p{i}]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle[v{i}]'
         ])
-    filters.append('[v0][v1][v2]concat=n=3:v=1:a=0[gif]')
-    path = ROOT/'docs'/'media'/'living-armory.gif'
-    cmd.extend(['-filter_complex',';'.join(filters),'-map','[gif]','-loop','0','-an','-r','20',str(path)])
+    streams = ''.join(f'[v{i}]' for i in range(len(shots)))
+    filters.append(f'{streams}concat=n={len(shots)}:v=1:a=0[gif]')
+    path = ROOT/'docs'/'media'/'living-underworld.gif'
+    cmd.extend(['-filter_complex',';'.join(filters),'-map','[gif]','-loop','0','-an','-r','15',str(path)])
     sp.run(cmd, check=True)
-    print(path)
+    print(path, f'({path.stat().st_size:,} bytes)')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--cues', type=Path, default=BIN, help='Directory with the four take*.tsv files')
+    parser.add_argument('--cues', type=Path, default=BIN, help='Directory with the five take*.tsv files')
     parser.add_argument('--readme-loop', action='store_true', help='Export only the gameplay GIF')
     args = parser.parse_args()
     ffmpeg = shutil.which('ffmpeg')
