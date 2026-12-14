@@ -1,6 +1,6 @@
 # The descent illustrations
 
-The [six patrons](../assets/art/pantheon.png) and the [three guardians](../assets/art/guardians.png) are original game illustrations made with the built-in image generation tool. The user interface samples their atlas cells directly. The corresponding 3D encounters, environments and effects are built in C++.
+The [six patrons](../assets/art/pantheon.png) and the [three guardians](../assets/art/guardians.png) are original game illustrations made with the built-in image generation tool. The user interface samples their atlas cells directly. The guardians, travelers and creatures began with [four-view drawings](turnarounds) made with native image generation. The [local Blender pipeline](../tools/atelier/README.md) builds the geometry, material maps, skeletons and animation curves. It also renders the [portrait tiles](../assets/art/bestiary.png). C++ runs the encounters and builds the environments and effects.
 
 ## Patron prompt
 
