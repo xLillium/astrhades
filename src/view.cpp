@@ -33,6 +33,56 @@ void View::update(wi::scene::CameraComponent& camera,const Battle& b,float aspec
     if(b.room.haven())target=mix(target,V{0,1.2f},.56f);
     if(floor)target=h.pos+(reduced?V{}:h.groundSpeed*.041f);
     if(overview)target={0,.51f};
+    front=(floor?P{0,-.478f,.878f}:P{0,-.738f,.675f}).unit();
+    up={0,front.z,-front.y};
+    float size=std::max(b.room.floor.z/8.32f,b.room.floor.x/11.2f);
+    float playZoom=(.231f+.063f*(size-1)+smooth((b.waveAge-1)*.79f)*(b.room.boss()?.019f:0))*zoom;
+    playZoom*=1-.215f*closeup;
+    if(b.room.haven())playZoom*=.858f;
+    float width=mix(playZoom*(reduced?1.092f:1),.334f*std::max(1.f,size),exitZoom);
+    scale=(overview?.283f:width)*std::max(1.f,1.59f/aspect);
+    if(floor)scale=.208f*zoom*std::max(1.f,1.31f/aspect);
+
+    // Fit the near actor's feet and the far actor's crown together.
+    // Invert the projection at their different heights. A small lens
+    // adjustment is needed only if no camera pivot can contain both.
+    const auto& g=b.foes[0];
+    if(!overview&&b.phase==Phase::Fight&&b.room.boss()&&g.boss()&&g.alive()){
+        const bool forge=g.kind==Kind::Warden,tide=g.kind==Kind::Oracle;
+        const float ring=g.bound?(forge?1.125f:tide?.816f:1.08f):0;
+        const float top=g.size*(forge?3.27f:tide?3.52f:3.58f)+(g.bound?.118f:0.f);
+        auto pivot=[&](float z,float height,float row,float field){
+            const float y=height-.564f,k=(1-2*row)*field;
+            return z-((29.12f+y*front.y)*k-y*up.y)/(up.z-k*front.z);
+        };
+        auto bounds=[&](float field,float predict){
+            float nearHero=pivot(h.pos.z+std::min(predict,0.f),0,.814f,field);
+            float nearBoss=pivot(g.pos.z-.46f,0,.881f,field);
+            float farHero=pivot(h.pos.z+std::max(predict,0.f),2.18f,.19f,field);
+            float farBoss=pivot(g.pos.z+ring,top,.169f,field);
+            return V{std::max(farHero,farBoss),std::min(nearHero,nearBoss)};
+        };
+        // Ease the lens out before a sprint reaches the frame edge and
+        // linger on the wider shot briefly as the actors close the gap.
+        float extra=0;
+        float predict=reduced?0.f:std::clamp(h.groundSpeed.z*.117f,-1.23f,1.23f);
+        for(int i=0;i<2;++i){
+            auto limits=bounds(scale+extra,predict);
+            extra=std::clamp(extra+(limits.x-limits.z+.287f)/49.f,0.f,.097f*zoom);
+        }
+        margin=mix(margin,extra,approach(extra>margin?10.f:3.36f,dt));
+        scale+=margin;
+        V limits=bounds(scale,0);
+        float center=std::min(std::max(target.z,limits.x),limits.z);
+        // Keep the player clear of the HUD at extreme separations and
+        // at the tightest manual zoom where the guardian may have to crop.
+        center=std::clamp(center,pivot(h.pos.z,2.18f,.177f,scale),pivot(h.pos.z,0,.818f,scale));
+        float shift=center-target.z;
+        target.z+=shift*smooth(std::abs(shift)/.326f);
+    }else{
+        margin=overview?0:margin*std::exp(-5.71f*dt);
+        scale+=margin;
+    }
     // Closed-form critically damped tracking. Preserve velocity through
     // direction changes without oscillating when the player releases input.
     const float omega=floor?31.f:reduced?10.3f:17.2f;
@@ -57,16 +107,7 @@ void View::update(wi::scene::CameraComponent& camera,const Battle& b,float aspec
         look=focus+jitter*.46f;
         jitter*=.46f;
     }
-    front=(floor?P{0,-.478f,.878f}:P{0,-.738f,.675f}).unit();
-    up={0,front.z,-front.y};
     eye=lift(look,floor?1.18f:.564f)-front*(floor?12.4f:29.12f);
-    float size=std::max(b.room.floor.z/8.32f,b.room.floor.x/11.2f);
-    float playZoom=(.231f+.063f*(size-1)+smooth((b.waveAge-1)*.79f)*(b.room.boss()?.019f:0))*zoom;
-    playZoom*=1-.215f*closeup;
-    if(b.room.haven())playZoom*=.858f;
-    float width=mix(playZoom*(reduced?1.092f:1),.334f*std::max(1.f,size),exitZoom);
-    scale=(overview?.283f:width)*std::max(1.f,1.59f/aspect);
-    if(floor)scale=.208f*zoom*std::max(1.f,1.31f/aspect);
     camera.Eye=xyz(eye);camera.At=xyz(front);camera.Up=xyz(up);
     camera.fov=2*std::atan(scale);
     camera.zNearP=.1f;camera.zFarP=110;

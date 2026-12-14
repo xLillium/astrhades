@@ -6,7 +6,11 @@ using Ink=XMFLOAT4;
 inline Ink alpha(Ink c,float a){c.w*=a;return c;}
 inline Ink gain(Ink c,float g){c.x*=g;c.y*=g;c.z*=g;return c;}
 inline Ink fade(Ink a,Ink b,float t){return {mix(a.x,b.x,t),mix(a.y,b.y,t),mix(a.z,b.z,t),mix(a.w,b.w,t)};}
+// The studio can advance solver history without submitting intermediate frames.
+inline bool submit=true;
+inline bool groundShadows=true;
 inline void tri(P a,P b,P c,Ink ca,Ink cb,Ink cc){
+    if(!submit)return;
     wi::renderer::DrawTriangle({xyz(a),ca,xyz(b),cb,xyz(c),cc});
 }
 inline void tri(P a,P b,P c,Ink paint){tri(a,b,c,paint,paint,paint);}

@@ -88,6 +88,9 @@ Posture UpperBody::advance(const Hero& h,Arm arm,const steps::Mixer& feet,float 
     const float stride=d.z*std::cos(phase+.17f)+.81f*d.x*std::sin(phase-.11f);
     const float recoil=std::sin(2*phase-.21f);
     const float drive=effort*active;
+    // The stride phase can change instantly when the opposite foot takes
+    // the lead after a brake. Transport the loaded hip through that change.
+    const P weight=hips.follow({stride*effort,plant*effort,0},71.f,dt,reset);
     P thorax=ribs.follow({stride*drive,plant*drive,recoil*drive},39,dt,reset);
     P loose=elbows.follow({stride*drive,plant*drive,recoil*drive},spear?23.f:28.f,dt,reset);
     P impulse=load.follow({change.x*active,change.z*active,angle*active},33,dt,reset);
@@ -103,29 +106,38 @@ Posture UpperBody::advance(const Hero& h,Arm arm,const steps::Mixer& feet,float 
     const auto bias=stance.follow({align,feet.run,0},42,dt,reset);
     out.alignment=bias.x;
     out.run=bias.y;
-    out.shift={.019f*plant*effort*fade+.014f*rock,.0047f*breath,-.008f*rock};
-    out.pelvis=-.141f*stride*effort*fade+.031f*rock;
+    out.shift={.021f*weight.y*fade+.014f*rock,.0047f*breath,-.008f*rock};
+    out.pelvis=-.141f*weight.x*fade+.031f*rock;
     out.ribs=((paired?.102f:spear?.061f:.083f)*thorax.x+.31f*impulse.z)*fade-.019f*rock;
     out.bank=(-.047f*thorax.y-.141f*impulse.x-.046f*impulse.z)*fade+.019f*rock;
     out.lean=(.037f*thorax.z+.161f*impulse.y)*fade-.032f*breath;
     // Shoulder blades slide independently of the chest. The clavicle on
     // the pushing side also reaches briefly into the action, then recoils.
-    const float thrust=cut?smooth(p/.221f)*(1-smooth((p-.28f)/.387f)):0;
+    const float thrust=cut?smooth(p/.187f)*(1-smooth((p-.255f)/.364f)):0;
+    const float main=spear?.24f:1.f,other=spear?.24f:-.23f;
+    // If a dash interrupts a cut, unwind the pushing shoulder rather than
+    // clearing its offset. The lower body catches first, then the shoulder
+    // girdle, then the loose ends of the arms. Preserve both sides on pause.
+    const P push=clavicles.follow({(h.combo==2?other:main)*thrust,
+                                  (h.combo==2?main:other)*thrust,feet.compression},69,dt,reset);
+    const P catchUp=landing.follow({push.z,push.x,push.y},52,dt,reset);
+    const float absorb=(.34f*feet.compression+.66f*push.z)*(1-loss);
     for(int k=0;k<2;k++){
         const float s=k?-1.f:1.f;
-        const float lead=spear?.24f:((h.combo==2)==bool(k)?1.f:-.23f);
-        const float lift=(k?.051f:.072f)*breath-.12f*feet.compression*(1-loss);
+        const float lead=k?push.y:push.x;
+        const float settleBack=(k?catchUp.z:catchUp.y)-lead;
+        const float lift=(k?.051f:.072f)*breath-.12f*absorb;
         out.shoulder[k]=lift+(.064f*s*thorax.y-.044f*loose.z)*fade+
-                        .09f*lead*thrust*(1-loss);
+                        (.097f*lead-.041f*settleBack)*(1-loss);
         out.reach[k]=((spear?.037f:.089f)*s*thorax.x-.045f*impulse.y)*fade+
-                     .023f*breath-.152f*lead*thrust*(1-loss);
+                     .023f*breath-(.154f*lead-.042f*settleBack)*(1-loss);
     }
 
     // Stagger the elbow, forearm and free fingers. Both hands of a
     // two-handed carry have to move together before the socket solve.
     const float swing=loose.x*fade;
     const float roll=loose.y*fade;
-    const float down=loose.z*fade+feet.compression*(1-loss);
+    const float down=loose.z*fade+(.23f*feet.compression+.91f*catchUp.x)*(1-loss);
     const float trail=(thorax.x-loose.x)*fade;
     const float stop=impulse.y*fade;
     out.armLag=.15f*impulse.z*fade-.032f*trail;
@@ -165,7 +177,7 @@ Posture UpperBody::advance(const Hero& h,Arm arm,const steps::Mixer& feet,float 
     P focus=gaze.follow({std::clamp(.65f*cue-.19f*angle,-.38f,.38f)*active,
                          .034f*thorax.z+.10f*impulse.y,.03f*thorax.y+.05f*impulse.z},51,dt,reset);
     out.look=(focus.x-.028f*thorax.x)*fade+.022f*rock;
-    out.nod=focus.y*fade-.014f*breath+.031f*feet.compression*(1-loss);
+    out.nod=focus.y*fade-.014f*breath+.031f*absorb;
     out.tilt=focus.z*fade-.025f*rock;
 
     // Let the fighter find a comfortable balance after a quiet moment.

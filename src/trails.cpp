@@ -86,7 +86,7 @@ void BladeTrail::sweep(const Hero& h,Arm weapon,P center,P tip,bool mild){
         thread.AddPoint(xyz(point),.006f+.025f*f,{2.07f,1.56f,.75f,brightness*.76f});
         previous=point;
     }
-    if(veil.points.size()>=3){
+    if(fx::submit&&veil.points.size()>=3){
         wi::renderer::DrawTrail(&veil);
         wi::renderer::DrawTrail(&thread);
     }

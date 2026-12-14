@@ -1,4 +1,5 @@
 #include "interface.hpp"
+#include "bestiary.hpp"
 #include <fstream>
 namespace vow {
 void Preferences::read(){
@@ -22,7 +23,7 @@ void Preferences::save()const{
 }
 V Layout::button(Screen screen,int i)const{
     switch(screen){
-    case Screen::Title:return {titleX(),h*.5f+1+52.f*i};
+    case Screen::Title:return {titleX(),h*.5f-3+48.f*i};
     case Screen::Pause:return {w*.5f,h*.5f-46+65*i};
     case Screen::Settings:return {w*.5f,h*.5f-167+55*i+(i==7?20:0)};
     case Screen::Guide:return {w*.5f,h*.5f+299};
@@ -35,7 +36,7 @@ V Layout::button(Screen screen,int i)const{
 }
 float Layout::halfWidth(Screen screen)const{return screen==Screen::Settings?291.f:198.f;}
 void GameUI::load(bool test){
-    const char* names[]={"oath","mark","portrait","selection","health","dash","lance","aura","vignette","shade","pantheon","guardians","armory","havens","realms","masteries","dawn","embers"};
+    const char* names[]={"oath","mark","portrait","selection","health","dash","lance","aura","vignette","shade","pantheon","guardians","armory","havens","realms","masteries","dawn","embers","bestiary"};
     for(int i=0;i<Count;i++)art[i]=wi::resourcemanager::Load(std::string("../assets/art/")+names[i]+".png");
     wchar_t directory[MAX_PATH];
     GetWindowsDirectoryW(directory,MAX_PATH);
@@ -57,7 +58,7 @@ void GameUI::update(const Battle& b,float dt){
     delayedHP=std::min(float(b.capacity()),std::max(float(b.hero.hp),delayedHP-dt*43.f));
     intercepted=false;
     if(lastPhase!=b.phaseSerial){
-        lastPhase=b.phaseSerial;hotGate=-1;
+        lastPhase=b.phaseSerial;hotGate=-1;visitorArt=options.gentle;
         if(b.offerOpen())card=b.phase==Phase::Shop?0:1;
     }
 }
@@ -102,6 +103,10 @@ Choice GameUI::choosePower(const Device& d,Battle& b){
     V pos=pointer(layout,d);
     int target=-1,previous=card;
     if(!shop&&b.source==Source::Haven){
+        if(d.press['V']||(d.edges&XINPUT_GAMEPAD_Y)||(click(d)&&hover(pos,layout.visitorToggle(),266,51))){
+            visitorArt=!visitorArt;
+            return Choice::Move;
+        }
         for(int i=0;i<3;i++)if(hover(pos,layout.pact(i),648,127))target=i;
         if(target>=0&&(click(d)||d.pointerMoved))card=target;
         if(d.vertical||d.horizontal)card=(card+3+(d.vertical?d.vertical:d.horizontal))%3;
@@ -161,6 +166,52 @@ Choice GameUI::threshold(const Device& d,Battle& b,const View& v){
         intercepted=true;return Choice::Travel;
     }
     return previous!=hotGate&&hotGate>=0?Choice::Move:Choice::Quiet;
+}
+
+Choice GameUI::browse(const Device& d){
+    const V pos=pointer(layout,d);
+    const bool tap=click(d);
+    const float x=layout.armoryX(),y=layout.h*.5f;
+    if(d.press['H']||(d.edges&XINPUT_GAMEPAD_Y)||(armorySolo&&d.back)){
+        armorySolo=!armorySolo;
+        turningHero=false;shutter=0;
+        return Choice::Confirm;
+    }
+    if(d.back||(!armorySolo&&tap&&hover(pos,{x+134,y+376},240,52))){
+        switchTo(Screen::Title,lastSelected);return Choice::Confirm;
+    }
+    if(d.press[VK_LBUTTON])turningHero=armorySolo||pos.x<x-290;
+    if(!d.down[VK_LBUTTON])turningHero=false;
+    if(d.press[VK_F2]||(d.edges&XINPUT_GAMEPAD_LEFT_SHOULDER))previewFrozen=!previewFrozen;
+    if(d.press['L']||(d.edges&XINPUT_GAMEPAD_RIGHT_SHOULDER)||
+       (!armorySolo&&tap&&hover(pos,{x-134,y+376},240,52))){
+        previewLoop=!previewLoop;
+        if(previewLoop&&!previewPlaying){++playbackRequest;previewFrozen=false;}
+        return Choice::Confirm;
+    }
+    int step=d.vertical;
+    int next=bestiary::jump(subject+d.horizontal,bestiary::count);
+    hotBust=-1;
+    if(!armorySolo&&!turningHero&&!d.usePad){
+        for(int i=0;i<bestiary::count;i++)if(hover(pos,layout.bust(i),80,82))hotBust=i;
+        if(tap&&hotBust>=0)next=hotBust;
+        if(tap)for(int i:{-1,1})if(hover(pos,layout.pageArrow(i),62,53))step=i;
+    }
+    if(subject!=next){
+        subject=next;action=0;previewFrozen=false;
+        return Choice::Move;
+    }
+    int n=bestiary::pages[subject].count();
+    if(step&&n>1){
+        action=bestiary::jump(action+step,n);previewFrozen=false;
+        ++playbackRequest;return Choice::Move;
+    }
+    if(d.press[VK_SPACE]||d.press['J']||(d.edges&XINPUT_GAMEPAD_X)||
+       (!armorySolo&&(d.confirm||(tap&&hover(pos,{x,y+293},402,55))))){
+        previewFrozen=false;++playbackRequest;
+        return Choice::Confirm;
+    }
+    return Choice::Quiet;
 }
 
 Choice GameUI::armory(const Device& d){
@@ -380,6 +431,12 @@ Choice GameUI::route(const Device& d,Battle& b,const View& view){
         }
     }
     if(screen==Screen::Armory)return armory(d);
+    if(screen==Screen::Bestiary)return browse(d);
+    if(screen==Screen::Title&&d.press['B']){
+        lastSelected=selected;
+        switchTo(Screen::Bestiary);
+        return Choice::Confirm;
+    }
     if(screen==Screen::Fight&&b.phase==Phase::Practice){
         if(d.pause||d.press[VK_BACK]||d.press[VK_F3]||(d.edges&XINPUT_GAMEPAD_BACK)){
             switchTo(Screen::Armory,previewArm);
@@ -436,7 +493,7 @@ Choice GameUI::route(const Device& d,Battle& b,const View& view){
     int previous=selected,point=-1;
     V pos=pointer(layout,d);
     if(d.pointerMoved||click(d)){
-        for(int i=0;i<count;i++)if(hover(pos,layout.button(screen,i),2*layout.halfWidth(screen),screen==Screen::Title?52.f:screen==Screen::Settings?54.f:57.f))point=i;
+        for(int i=0;i<count;i++)if(hover(pos,layout.button(screen,i),2*layout.halfWidth(screen),screen==Screen::Title?48.f:screen==Screen::Settings?54.f:57.f))point=i;
         if(point>=0)selected=point;
     }
     if(d.vertical)selected=(selected+count+d.vertical)%count;
@@ -478,7 +535,8 @@ Choice GameUI::route(const Device& d,Battle& b,const View& view){
             if(item==0){
                 if(!archive.available)return Choice::Play;
                 switchTo(Screen::Abandon);
-            }else if(item==5)return Choice::Exit;
+            }else if(item==6)return Choice::Exit;
+            else if(item==5)switchTo(Screen::Bestiary);
             else if(item==1)switchTo(Screen::Armory,int(profile().arm));
             else if(item==2)switchTo(Screen::Shrine,int(profile().relic));
             else switchTo(item==3?Screen::Guide:Screen::Settings);

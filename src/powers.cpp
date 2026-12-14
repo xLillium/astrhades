@@ -88,12 +88,12 @@ void Battle::inflict(Foe& e,int damage,V d,float force,Cause origin,bool heavy){
         ++kills;++waveKills;
         if((room.type==RoomType::Rift&&e.kind==Kind::Ward)||(room.type==RoomType::Champion&&e.elite))
             ++featProgress;
-        if(!e.boss())play(Cue::Vanquish,e.pos,d,0,e.kind==Kind::Titan?1.42f:1,e.kind);
+        if(!e.boss())play(Cue::Vanquish,e.pos,d,e.id,e.kind==Kind::Titan?1.42f:1,e.kind);
         trauma=std::max(trauma,e.boss()?.86f:.51f);
         if(e.boss()){
             freeze=.115f;
             for(auto& other:foes)if(other.alive()){
-                play(Cue::Vanquish,other.pos,d,0,.91f,other.kind);
+                play(Cue::Vanquish,other.pos,d,other.id,.91f,other.kind);
                 other.enter(State::Dead);
                 kills++;waveKills++;
             }

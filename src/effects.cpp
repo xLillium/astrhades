@@ -51,12 +51,15 @@ void seals(const Battle& world,bool mild){
 void telegraph(P p,float r,float q,bool summon=false){
     Ink base=summon?purple:danger;
     Ink edge=summon?vio:hot;
-    float power=summon?.128f+.16f*q:.17f+.22f*q;
+    // Keep the exact outer edge saturated. The centre is often shared
+    // by a second warning, player effects and the contact shadow.
+    float power=summon?.074f+.087f*q:.095f+.116f*q;
     disc(p,r,alpha(base,power),52);
-    circle(p,r,.09f,alpha({.019f,0,.006f,1},.87f),64);
-    circle(p,r,.053f,fade(base,edge,q),64);
+    band(p,r*.74f,r,alpha(base,0),alpha(base,.126f+.083f*q),0,tau,64);
+    circle(p,r,.121f,alpha({.019f,0,.006f,1},.93f),64);
+    circle(p,r,.062f,fade(base,edge,q),64);
     circle(p,r*.91f,.02f,alpha(edge,.657f),64);
-    band(p,r*(1-q)*.763f,r*.928f,alpha(edge,.18f*q),alpha(edge,0));
+    band(p,r*(1-q)*.763f,r*.928f,alpha(edge,.083f*q),alpha(edge,0));
     circle(p,r*(.945f-.839f*q),.033f+q*.029f,alpha(edge,.76f));
     for(int i=0;i<8;i++){
         V n=dir(i*pi/4);
@@ -69,16 +72,23 @@ void telegraph(P p,float r,float q,bool summon=false){
         }
     }
 }
-void tell(const Foe& e,float t){
+void tell(const Foe& e,float t,const cast::Marks& mark,bool mild){
     float p=e.progress();
     P o=lift(e.pos,.044f);
     if(e.state==State::Arrival){
         if(e.time<0)return;
         float r=e.boss()?1.64f:.844f;
-        bool magic=e.kind==Kind::Seer;
-        Ink c=magic?vio:hot;
+        Ink c=e.kind==Kind::Seer||e.kind==Kind::Ward?vio:e.kind==Kind::Oracle?sea:
+              e.kind==Kind::Regent?gleam:e.kind==Kind::Harpy||e.kind==Kind::Reaper?danger:hot;
         circle(o,r*fall(2.2f*p),.063f,alpha(c,1-p*p),32);
         band(o,.12f,r*1.07f,alpha(c,.07f),alpha(c,.38f*(1-p)),0,tau,32);
+        if(e.kind==Kind::Warden||e.kind==Kind::Hound||e.kind==Kind::Titan){
+            const float landing=sat((p-.432f)/.399f);
+            if(landing>0&&landing<1){
+                const float end=r*(.37f+1.013f*fall(landing));
+                band(o,end-.16f*r,end,alpha(c,0),alpha(gleam,.61f*(1-landing)),0,tau,32);
+            }
+        }
         float h=std::sin(p*pi)*1.764f;
         for(int j=0;j<12;j++){
             V n=dir(t*1.43f+tau*j/12);
@@ -92,7 +102,23 @@ void tell(const Foe& e,float t){
         P d=lift(e.facing),side=lift(e.facing.right());
         for(float s:{-1.f,1.f}){
             P a=o+side*(s*e.radius*.781f)+Y*.439f;
-            tri(a+side*.176f,a-side*.176f,a-d*(1.46f*e.size),hot,danger,alpha(danger,0));
+            if(mild||!mark.visible){
+                tri(a+side*.119f,a-side*.119f,a-d*(1.09f*e.size),hot,danger,alpha(danger,0));
+                continue;
+            }
+            // Skimming fragments lift either side of the charge. The bright
+            // trails themselves are attached to the animated silhouette.
+            const float light=smooth(p*7)*smooth((1-p)*6);
+            const auto ink=e.kind==Kind::Harpy||e.kind==Kind::Reaper?danger:hot;
+            for(int j=0;j<(e.boss()?11:5);j++){
+                float u=frac(e.animClock*5.603f+j*.618f+.275f*s);
+                float r=.051f+.161f*sq(std::sin(j*3.771f));
+                float amp=std::sin(u*pi);
+                P q=o+side*(s*(e.radius*(.745f+.55f*u)))+
+                    (Y*(.063f+amp*1.72f*r)-d*(u*(1.279f+2.01f*r)))*e.size;
+                P tangent=side*(-.311f*s)+d+Y*(.31f*(u-.48f));
+                spark(q,tangent*r,cross(toward,tangent)*r*.138f,alpha(ink,light*amp),alpha(danger,0),1.81f);
+            }
         }
         return;
     }
@@ -104,9 +130,9 @@ void tell(const Foe& e,float t){
         P end=lift(e.dest,.044f);
         float w=laneWidth(e);
         P a=side*w,edge=f*.048f;
-        quad(o+a,o-a,end-a,end+a,alpha(danger,.193f+.17f*p));
+        quad(o+a,o-a,end-a,end+a,alpha(danger,.149f+.112f*p));
         P cap=mix(o,end,p);
-        quad(o+a,o-a,cap-a,cap+a,alpha(hot,.164f));
+        quad(o+a,o-a,cap-a,cap+a,alpha(hot,.091f));
         for(float s:{-1.f,1.f}){
             stroke(o+a*s,end+a*s,.062f,{.073f,.001f,.007f,.76f});
             stroke(o+a*s,end+a*s,.035f,danger);
@@ -160,7 +186,7 @@ void tell(const Foe& e,float t){
     }
     default:break;
     }
-    P peak=o+Y*(e.kind==Kind::Hound?1.57f:e.kind==Kind::Seer?2.86f:e.boss()?5.26f:3.37f);
+    P peak=mark.visible?mark.crown:o+Y*(e.kind==Kind::Hound?1.57f:e.kind==Kind::Seer?2.86f:e.boss()?5.26f:3.37f);
     Ink warn=e.kind==Kind::Seer?vio:hot;
     if(p>.59f){
         float pulse=fall((p-.59f)*7);
@@ -286,7 +312,7 @@ void Effects::light(P pos,Hue h,float power,float radius){
     if(active==int(lamps.size()))return;
     Id id=lamps[active++];
     auto& l=*stage().lights.GetComponent(id);
-    l.color=xyz(linear(h));l.intensity=power;l.range=radius;
+    l.color=xyz(linear(h));l.intensity=power*sight.opacity(pos,.43f);l.range=radius;
     place(id,move(pos));
 }
 void Effects::emit(const Signal& s,bool reduced){
@@ -314,7 +340,10 @@ void Effects::emit(const Signal& s,bool reduced){
     case Cue::Evade:n=12;tint=sea;spread=1.42f;life=.68f;break;
     case Cue::Lance:n=17;spread=1.19f;life=.37f;break;
     case Cue::Smash:n=int(14*s.size);tint=hot;spread=s.size;life=.73f;height=.18f;break;
-    case Cue::Pounce:case Cue::Spawn:n=13;tint=hot;height=.13f;life=.42f;break;
+    case Cue::Pounce:case Cue::Spawn:
+        n=13;tint=s.kind==Kind::Seer||s.kind==Kind::Ward?vio:s.kind==Kind::Oracle?sea:
+                  s.kind==Kind::Regent?gleam:s.kind==Kind::Harpy||s.kind==Kind::Reaper?danger:hot;
+        height=.13f;life=.42f;break;
     case Cue::Cast:tint=s.kind==Kind::Seer?vio:hot;n=11;break;
     case Cue::Spark:n=7;tint=s.kind==Kind::Seer?vio:gleam;break;
     case Cue::Parry:n=13;tint=sea;break;
@@ -432,10 +461,10 @@ void Effects::update(float dt,const Chamber& room){
     pulses.erase(std::remove_if(pulses.begin(),pulses.end(),[](auto& p){return p.age>=p.duration;}),pulses.end());
 }
 
-void Effects::draw(const Battle& world,bool mild,bool photo,bool solo){
+void Effects::draw(const Battle& world,bool mild,bool photo,bool solo,bool floorSeals){
     active=0;
     mild|=photo;
-    seals(world,mild);
+    if(floorSeals)seals(world,mild);
     if(solo){
         // Hide transient lights along with their sources. Leave every pulse
         // and particle at the frozen time so toggling back restores the shot.
@@ -445,7 +474,7 @@ void Effects::draw(const Battle& world,bool mild,bool photo,bool solo){
     if(world.finale()>=0)finishGuardian(world,mild);
     else magic(world,mild);
     if(!photo){
-        if(world.phase==Phase::Fight)for(const auto& e:world.foes)if(e.alive())tell(e,world.clock);
+        if(world.phase==Phase::Fight)for(const auto& e:world.foes)if(e.alive())tell(e,world.clock,marks[e.id],mild);
         for(const auto& m:world.marks)if(m.active)
             telegraph(lift(m.pos,.047f),m.radius,m.time/m.delay,true);
     }
@@ -479,14 +508,26 @@ void Effects::draw(const Battle& world,bool mild,bool photo,bool solo){
         case Cue::Impact:case Cue::LanceHit:case Cue::Hurt:{
             float v=1-sat(u*3.46f);
             if(v<=0)break;
-            float radius=s.size*v*power;
             P center=lift(s.pos,s.kind==Kind::Hound?.94f:s.kind==Kind::Regent?1.87f:1.31f)+toward*.36f;
-            Ink c=s.type==Cue::Hurt?pink:s.type==Cue::Impact?sea:gleam;
-            P axis=(screenRight+screenUp*.47f).unit();
-            star(center,radius*.98f,alpha(sun,v));
-            spark(center,axis*radius*1.16f,(screenUp-screenRight*.47f)*radius*.061f,alpha(c,.91f),alpha(sun,.3f));
-            flare(center,.91f*radius,alpha(c,.46f*v));
-            light(center,s.type==Cue::Hurt?0xff172c:0xffbd56,(photo?1.57f:6.6f)*v*power,3.8f);
+            const bool hurt=s.type==Cue::Hurt;
+            const float clarity=sight.opacity(center,hurt?.68f:.33f);
+            const float radius=s.size*v*power*(.56f+.44f*clarity);
+            Ink c=hurt?pink:s.type==Cue::Impact?sea:gleam;
+            // A short white core with a thin, directional spray. A hit
+            // always breaks away from its source, even on a diagonal.
+            const P force=lift(s.dir);
+            const P axis=(screenRight*dot(force,screenRight)+screenUp*dot(force,screenUp)).unit();
+            const P side=cross(toward,axis).unit();
+            star(center,radius*.45f,alpha(sun,v*clarity));
+            for(int j=-1;j<=1;++j){
+                const P ray=axis*std::cos(j*.54f)+side*std::sin(j*.54f);
+                const P edge=cross(toward,ray)*radius*(j?.023f:.047f);
+                const P base=center+ray*radius*(.07f+.41f*(1-v));
+                tri(base-edge,base+edge,base+ray*(radius*(j?.81f:1.29f)),
+                    alpha(sun,clarity*v),alpha(c,clarity*v),alpha(c,0));
+            }
+            flare(center,.74f*radius,alpha(c,.35f*v*clarity));
+            light(center,hurt?0xff172c:0xffbd56,(photo?1.57f:4.29f)*v*power,3.8f);
             break;
         }
         case Cue::Dash:{
@@ -583,7 +624,7 @@ void Effects::draw(const Battle& world,bool mild,bool photo,bool solo){
     for(size_t i=active;i<lamps.size();i++)stage().lights.GetComponent(lamps[i])->intensity=0;
     for(auto& m:motes){
         float f=1-m.age/m.ttl;
-        Ink c=alpha(m.tint,1-sq(1-f));
+        Ink c=alpha(m.tint,(1-sq(1-f))*sight.opacity(m.pos,m.shard?.76f:.32f));
         P along=m.velocity*.029f+screenUp*.019f;
         P wide=cross(along,toward).unit()*m.width*(.38f+.62f*f)*(photo?.58f:1.f);
         if(m.smoke){

@@ -58,6 +58,27 @@ static void upperBodyMotion(){
     }
 
     for(Arm weapon:{Arm::Dawnfire,Arm::Talons,Arm::Meridian}){
+        // An interrupted reach transfers into the landing. Pausing mid-cut
+        // and mid-recovery must not silently advance the shoulder response.
+        for(int side:{0,1}){
+            UpperBody body;
+            steps::Mixer feet;
+            Hero h;
+            h.combo=side+1;h.act=Act::Swing;h.duration=.36f;h.time=.085f;
+            auto start=body.advance(h,weapon,feet,0,0,0,tick,true,false);
+            h.act=Act::Dash;h.time=0;
+            auto hold=body.advance(h,weapon,feet,0,0,0,0,false,false);
+            CHECK(hold.shoulder[side]==start.shoulder[side]);
+            auto next=body.advance(h,weapon,feet,0,tick,0,tick,false,false);
+            CHECK(next.shoulder[side]>0&&next.shoulder[side]<start.shoulder[side]);
+            for(int i=0;i<70;++i){
+                feet.compression=i==4?1.f:0.f;
+                body.advance(h,weapon,feet,0,i*tick,0,tick,false,false);
+                if(i==5)CHECK(body.clavicles.position.z>body.landing.position.x);
+                if(i==11)CHECK(body.clavicles.position.z<body.landing.position.x);
+            }
+            CHECK(body.clavicles.position.len()<.0001f&&body.landing.position.len()<.0001f);
+        }
         for(int i=0;i<16;++i)for(int hz:{30,60,120}){
             const int stride=120/hz;
             const float dt=1.f/hz;

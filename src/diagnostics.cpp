@@ -1,3 +1,4 @@
+#include "bestiary.hpp"
 #include "presentation.hpp"
 #include <Psapi.h>
 
@@ -215,17 +216,13 @@ void Presentation::inspectRig(){
     }
     if(frame==506||frame==520)device.press['I']=true;
     if(frame==517){
-        bool hidden=true;
-        for(auto& enemy:actors.monsters)for(auto id:enemy.parts)
-            if(stage().objects.GetComponent(id)->IsRenderable())hidden=false;
+        bool hidden=!actors.company.visible();
         check(ui.photoSolo&&hidden&&effects.active==0&&battle.time==pauseTime,"isolated hero");
         check(effects.particles.hidden()&&effects.particles.frozen(),"hide paused GPU effects");
         snap="isolated";
     }
     if(frame==524){
-        bool visible=false;
-        for(auto& enemy:actors.monsters)for(auto id:enemy.parts)
-            if(stage().objects.GetComponent(id)->IsRenderable())visible=true;
+        bool visible=actors.company.visible();
         check(!ui.photoSolo&&visible&&battle.time==pauseTime,"restore photographed enemies");
         check(ui.lens==2&&photo.distance<4,"portrait focus and zoom");
         check(!effects.particles.hidden()&&effects.particles.frozen(),"restore frozen GPU particles");
@@ -591,6 +588,23 @@ void Presentation::tourCapture(){
     if(battle.phase==Phase::Fight&&battle.result==Result::Active&&
         (n==75||n==137||n==256||n==345||n==511||n==639||n==739||n==821||n==933))
         snap="trial-"+room+"-"+std::to_string(n);
+    if(battle.phase==Phase::Fight&&battle.room.boss()&&battle.foes[0].bound&&int(battle.foes[0].time*60+.42f)==62)
+        snap="links-"+room;
+    if(wi::arguments::HasArgument("--cast-stills")&&battle.phase==Phase::Fight&&snap.empty()){
+        static bool shown[vow::cast::count][std::size(vow::cast::moves)][4]{};
+        for(auto& e:battle.foes){
+            if(!e.targetable())continue;
+            int k=e.state==State::Windup&&e.progress()>.85f?0:
+                  e.state==State::Rush&&e.progress()>.594f?1:
+                  e.state==State::Recover&&e.time>.058f&&e.time<.158f?2:
+                  e.state==State::Recover&&e.time>.21f&&e.time<.25f?3:-1;
+            if(k<0||shown[int(e.kind)][int(e.move)][k])continue;
+            shown[int(e.kind)][int(e.move)][k]=true;
+            snap=std::string("strike-")+vow::cast::names[int(e.kind)]+"-"+
+                 vow::cast::moves[int(e.move)]+"-"+std::to_string(k);
+            break;
+        }
+    }
     if(battle.rematch()&&battle.omen.live()){
         const auto& o=battle.omen;
         const float target[]={.22f,1.88f,.67f};
@@ -620,6 +634,52 @@ void Presentation::tourCapture(){
     }
 }
 void Presentation::galleryInput(){
+    if(wi::arguments::HasArgument("--visitors")){
+        const int beat=(frame-1)%180;
+        const bool forge=frame>180;
+        const std::string name=forge?"ione":"nema";
+        if(!beat||beat==153){
+            ui.options.gentle=beat==153;
+            const int depth=forge?9:5;
+            ui.transition=0;ui.switchTo(Screen::Fight);ui.visitorArt=false;
+            battle.start(37031,House::Sun,0,true);
+            battle.startWave(depth,!chamberFor(battle.seed,depth,0).haven());
+            battle.hero.pos=battle.room.host()-V{0,2.4f};
+            battle.openDraft(Source::Haven);
+        }
+        if(beat==19)snap="visitor-"+name+"-raise";
+        if(beat==95)snap="visitor-"+name+"-gift";
+        if(beat==101){
+            if(forge)device.edges|=XINPUT_GAMEPAD_Y;
+            else device.press['V']=true;
+        }
+        if(beat==111){
+            check(!meeting&&ui.visitorArt&&battle.phase==Phase::Gift,"visitor illustration");
+            snap="visitor-"+name+"-art";
+        }
+        if(beat==115){
+            const V at=ui.layout.visitorToggle();
+            device.mouse={at.x/ui.layout.w,at.z/ui.layout.h};
+            device.press[VK_LBUTTON]=true;
+        }
+        if(beat==126){
+            check(meeting&&battle.phase==Phase::Gift&&actors.company.visible(),"live visitor");
+            device.press['2']=true;
+        }
+        if(beat==149){
+            check(!meeting&&!ui.visitorArt&&battle.phase==Phase::Exits&&stage().objects.GetComponent(actors.hero.object())->IsRenderable(),
+                  "visitor to exits");
+            snap="visitor-"+name+"-return";
+        }
+        if(beat==154)check(!meeting&&battle.phase==Phase::Gift,"gentle visitor starts on illustration");
+        if(beat==164)device.press['1']=true;
+        if(beat==166){
+            check(battle.phase==Phase::Exits&&battle.clock-temple.offerStart<.33f,
+                  "early visitor choice preserves the first gesture");
+            ui.options.gentle=false;
+        }
+        return;
+    }
     // Visual regression poses. Never used in combat verification or recording.
     const int page=(frame-1)/30;
     static const char* labels[]={"draw","fire","exit","well","bront","bront-play","water","water-gates",
@@ -749,5 +809,84 @@ void Presentation::galleryInput(){
         b.foes[0].pos={-2.86f,.14f};b.foes[0].brands=page==23?3:0;
         b.foes[0].hp-=13;
     }
+}
+}
+
+namespace vow {
+void Presentation::inspectBook(){
+    if(film){
+        // A two-second portrait per page, captured through the live Bestiary.
+        // Block the orbit, lens and time in each take on the same 60 Hz
+        // clock as the full descent. The authored gesture crests on beat 3.
+        struct Shot {int page,move;float left,right,start,end;Cue cue;};
+        constexpr Shot cut[]={
+            {0,0,-.37f,.54f,.89f,.17f,Cue::Pounce},  // Bront
+            {3,0,-.21f,.54f,.08f,.41f,Cue::Pounce},
+            {5,0,.62f,-.21f,.42f,0,Cue::Smash},
+            {4,0,-.28f,.61f,.16f,.66f,Cue::Cast},
+            {9,0,.54f,-.11f,.29f,.81f,Cue::Offer},
+            {1,0,-.25f,.53f,.79f,.14f,Cue::Blink},  // Thessa
+            {6,1,.65f,-.12f,.09f,.43f,Cue::Cast},
+            {7,0,-.39f,.66f,.44f,.04f,Cue::Pounce},
+            {10,0,-.16f,.53f,.27f,.82f,Cue::Chime},
+            {8,0,.59f,-.29f,.28f,.69f,Cue::Arc},
+            {2,2,-.18f,.59f,.69f,.04f,Cue::Fury},   // Avar
+        };
+        static_assert(std::size(cut)==bestiary::count);
+        const int time=std::max(0,frame-firstVideoFrame);
+        const int n=std::min(time/120,bestiary::count-1),f=time%120;
+        const auto& shot=cut[n];
+        if(frame==1){ui.switchTo(Screen::Bestiary);actors.hideHero();}
+        ui.armorySolo=true;ui.subject=armory.page=shot.page;ui.action=shot.move;
+        const auto& page=bestiary::pages[ui.subject];
+        const auto& rig=actors.company.roles[page.role].rig;
+        const auto* take=rig.clip(page.moves[ui.action].clip);
+        if(!take){check(false,"missing cast close-up");done=true;return;}
+        const float u=f/119.f,travel=.32f*u+.68f*smooth(u);
+        armory.yawOffset=mix(shot.left,shot.right,travel);
+        armory.zoom=armory.desiredZoom=mix(shot.start,shot.end,travel);
+        armory.request=ui.playbackRequest;
+        armory.poseTime=.54f+u*2.f;
+        armory.playing=true;
+        armory.elapsed=(.061f+.878f*u)*take->seconds-1.f/60;
+        if(frame>=firstVideoFrame&&f==60)audio.emit({shot.cue,{}},{});
+        if(dress&&frame>=firstVideoFrame&&(f==8||f==60||f==111))
+            snap=std::string("portrait-")+cast::names[page.role]+"-"+std::to_string(f);
+        return;
+    }
+    const int subjects=book?1:bestiary::count;
+    if(book>bestiary::count){check(false,"subject range");done=true;return;}
+    if(frame==1){ui.subject=book?book-1:0;device.press['B']=true;}
+    const int local=(frame-1)%130;
+    const int n=book?book-1:(frame-1)/130;
+    if(frame>subjects*130){
+        if(frame==subjects*130+1)device.back=true;
+        if(frame==subjects*130+3)check(ui.screen==Screen::Title&&!actors.company.visible(),"book closes cleanly");
+        return;
+    }
+    const auto& entry=bestiary::pages[n];
+    const auto& rig=actors.company.roles[entry.role].rig;
+    std::string name=std::string("bestiary-")+cast::names[entry.role];
+    if(local==0&&frame>1)device.horizontal=1;
+    if(local==12){
+        check(armory.page==n&&ui.screen==Screen::Bestiary&&actors.company.visible(),"bestiary selection");
+        for(int i=0;i<entry.count();i++)check(rig.clip(entry.moves[i].clip)!=nullptr,"preview action exists");
+        snap=name;
+    }
+    if(local==14)device.press['H']=true;
+    if(local==23)snap=name+"-full";
+    if(local==24)device.press[VK_SPACE]=true;
+    int peak=51;
+    if(const auto* action=rig.clip(entry.moves[0].clip))peak=24+int(action->seconds*30);
+    if(local==peak){check(ui.previewPlaying,"preview action starts");device.press[VK_F2]=true;}
+    if(local==peak+2){check(ui.previewFrozen,"preview freezes");snap=name+"-peak";}
+    if(local==peak+3){device.press[VK_F2]=true;device.wheel=8;}
+    // Long offerings and the Ward's 2.4 s Hex put contact on or after
+    // the old fixed detail frame. Allow the lens to settle after contact.
+    const int detail=std::min(123,peak+27);
+    if(local==detail)snap=name+"-detail";
+    if(local==detail+1)device.press[VK_RBUTTON]=true;
+    if(local==126)device.back=true;
+    if(local==129)check(!ui.armorySolo&&ui.screen==Screen::Bestiary,"leave portrait");
 }
 }

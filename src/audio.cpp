@@ -158,15 +158,19 @@ void Audio::emit(const Signal& e,V listener){
     default:break;
     }
 }
-void Audio::update(const GameUI& ui,const Battle& b,float dt){
+void Audio::audition(float dt,int level){
     if(!loaded)return;
     for(auto& c:bank)c.cooldown=std::max(c.cooldown-dt,0.f);
     impactLock-=dt;
     duck*=std::exp(-7.3f*dt);
-    if(fxVolume!=ui.options.effects){
-        fxVolume=ui.options.effects;
+    if(fxVolume!=level){
+        fxVolume=level;
         sound::SetSubmixVolume(sound::SUBMIX_TYPE_SOUNDEFFECT,sq(fxVolume*.1f));
     }
+}
+void Audio::update(const GameUI& ui,const Battle& b,float dt){
+    if(!loaded)return;
+    audition(dt,ui.options.effects);
     if(musicVolume!=ui.options.music){
         musicVolume=ui.options.music;
         sound::SetSubmixVolume(sound::SUBMIX_TYPE_MUSIC,sq(musicVolume*.1f));

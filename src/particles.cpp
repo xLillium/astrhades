@@ -76,6 +76,8 @@ bool ImpactParticles::build(){
 }
 void ImpactParticles::reset(){
     pending=0;elapsed=0;wake=false;
+    for(auto& list:replay)list.clear();
+    seeds.state=0xd1127da5u;
     for(auto id:{sparks,mist})if(id)stage().emitters.GetComponent(id)->Restart();
 }
 void ImpactParticles::burst(P at,wi::Color color,int flakes,int haze){
@@ -105,6 +107,20 @@ void ImpactParticles::emit(const Signal& e,float height){
     default:break;
     }
 }
+void ImpactParticles::trail(const Hero& h){
+    if(wake&&elapsed>0){
+        const V delta=h.pos-last;
+        const float distance=delta.len();
+        // Spatial spacing keeps the wake at the same density across
+        // different frame rates, even if a fixed step ends on the rim.
+        const V d=delta.unit();
+        for(int i=1;i<=12&&i*.324f<distance;i++){
+            last+=d*.324f;
+            burst(lift(last,.314f),aqua,4,1);
+        }
+        if(h.act!=Act::Dash)wake=false;
+    }
+}
 void ImpactParticles::submit(const Hero& h,bool reduced,bool visible){
     if(!sparks||!mist){pending=0;elapsed=0;return;}
     auto& scene=stage();
@@ -119,18 +135,7 @@ void ImpactParticles::submit(const Hero& h,bool reduced,bool visible){
         e.FIXED_TIMESTEP=elapsed;
         e.drag=std::exp(-elapsed*(id==sparks?1.86f:3.26f));
     }
-    if(wake&&elapsed>0){
-        const V delta=h.pos-last;
-        const float distance=delta.len();
-        // Spatial spacing keeps the wake at the same density across
-        // different frame rates, even if a fixed step ends on the rim.
-        const V d=delta.unit();
-        for(int i=1;i<=12&&i*.324f<distance;i++){
-            last+=d*.324f;
-            burst(lift(last,.314f),aqua,4,1);
-        }
-        if(h.act!=Act::Dash)wake=false;
-    }
+    trail(h);
     if(visible)for(int i=0;i<pending;i++){
         const auto& b=queued[i];
         const int n=reduced?b.flakes/3:b.flakes;

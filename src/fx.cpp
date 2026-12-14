@@ -18,9 +18,9 @@ void koi(P p,P d,float t,float size,Ink c){
     }
 }
 void fire(P p,float s,float t,int seed,int realm){
-    const Ink red=realm==1?Ink{.02f,.91f,2,.81f}:realm==2?Ink{2.72f,.022f,.183f,.74f}:Ink{3.2f,.064f,.006f,.8f};
-    const Ink gold=realm==1?Ink{.03f,2.39f,2.7f,1}:realm==2?Ink{3.43f,.27f,.87f,1}:Ink{4.25f,.89f,.014f,1};
-    const Ink core=realm==1?Ink{.8f,3.4f,5.1f,1}:realm==2?Ink{4.9f,1.59f,.86f,1}:Ink{6.9f,2.88f,.296f,1};
+    const Ink red=realm==3?Ink{.241f,.009f,1.418f,.848f}:realm==1?Ink{.02f,.91f,2,.81f}:realm==2?Ink{2.72f,.022f,.183f,.74f}:Ink{3.2f,.064f,.006f,.8f};
+    const Ink gold=realm==3?Ink{1.295f,.263f,3.519f,1}:realm==1?Ink{.03f,2.39f,2.7f,1}:realm==2?Ink{3.43f,.27f,.87f,1}:Ink{4.25f,.89f,.014f,1};
+    const Ink core=realm==3?Ink{2.96f,1.734f,4.81f,1}:realm==1?Ink{.8f,3.4f,5.1f,1}:realm==2?Ink{4.9f,1.59f,.86f,1}:Ink{6.9f,2.88f,.296f,1};
     float pulse=1+.09f*std::sin(t*12+seed)+.12f*std::sin(t*8.6f+seed*3);
     P anchor=p+Y*.42f*s;
     flare(anchor,1.41f*s*pulse,alpha(gold,.12f));

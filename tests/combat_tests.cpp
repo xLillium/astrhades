@@ -266,12 +266,16 @@ static void play(int style,Arm arm=Arm::Dawnfire){
 #include "step_checks.hpp"
 #include "posture_checks.hpp"
 #include "pursuit_checks.hpp"
+#include "clarity_checks.hpp"
+int studioTests();
 int main(int argc,char** argv){
+    if(argc==2&&std::string(argv[1])=="--studio")return studioTests();
     if(argc==2&&std::string(argv[1])=="--balance")return balanceReport();
     gait();
     directionalMovement();
     upperBodyMotion();
     groundedPursuit();
+    fightReadability();
     tactileFeedback();
     armsInMotion();
     mechanics();

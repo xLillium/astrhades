@@ -44,7 +44,68 @@ void wave(P o,float radius,Ink tint,float u,float power){
     }
 }
 
-void omenLane(const Battle& world,bool mild,int lane){
+// The Undertow jumps without damaging anything along the path. Two local
+// eddies read as departure and arrival, leaving the marked ground open.
+void undertow(P from,P to,float u,bool mild){
+    const Ink sea={.032f,1.227f,1.516f,.84f};
+    const Ink deep={.008f,.253f,.627f,.56f};
+    for(int k=0;k<2;k++){
+        const bool rise=k==1;
+        const float q=sat(u*(rise?1.f:1.324f));
+        if(q>=1)continue;
+        const float v=rise?fall(q):1-fall(q);
+        const float strength=(1-sq(q))*(mild?.481f:1);
+        const float radius=rise?.47f+.622f*fall(1.37f*q):.83f+.41f*q;
+        const P o=rise?to:from;
+        const float base=(to-from).flat().angle()+(rise?pi:0.f)+q*2.7f;
+        const int steps=mild?11:21;
+        for(int j=0;j<3;j++){
+            const float a=base+tau*j/3;
+            float w=.05f+.043f*strength;
+            band(o,radius-w*2.9f,radius,alpha(deep,0),alpha(sea,strength*.681f),a,1.73f,steps);
+            band(o,radius,radius+w*.51f,alpha(ice,strength*.626f),alpha(sky,0),a,1.71f,steps);
+            // Feather the spiral into a curled crest followed by a little spray.
+            const float breadth=(.162f+.127f*v)*strength;
+            auto strand=[&](float f){
+                const float along=std::sin(f*pi),angle=a+1.23f+f*3.97f;
+                const float h=.142f+f*(.57f+1.394f*v)+along*.18f;
+                return o+lift(dir(angle)*(radius*(.91f-.35f*f+.094f*along)),h);
+            };
+            P old=strand(0);
+            float last=0;
+            for(int i=1;i<=steps;i++){
+                const float f=float(i)/steps;
+                P pt=strand(f);
+                const float m=std::sin(f*pi);
+                auto draw=[&](float low,float high,Ink bottom,Ink top){
+                    P lower=Y*(low*breadth),upper=Y*(high*breadth);
+                    quad(old+lower*last,pt+lower*m,pt+upper*m,old+upper*last,
+                         alpha(bottom,last*strength),alpha(bottom,m*strength),
+                         alpha(top,m*strength),alpha(top,last*strength));
+                };
+                draw(-1,0,alpha(deep,0),alpha(sea,.65f));
+                draw(0,.134f,alpha(sky,.84f),alpha(ice,.77f));
+                old=pt;
+                last=m;
+            }
+            if(mild)continue;
+            const float s=rise?.111f+.741f*q:.91f-.722f*q;
+            const auto body=strand(s);
+            const auto forward=(strand(s+.01f)-strand(s-.01f))*(rise?1.f:-1.f);
+            koi(body,forward,1.623f*q+j,.57f*strength,alpha(sky,strength));
+            for(int i=0;i<5;i++){
+                float b=frac(i*.618034f+j*.296f+q*1.694f);
+                float y=std::sin(b*pi);
+                P drop=strand(.36f+float(i)/10)+Y*(.3f*y)+lift(dir(a+i)*(.41f*b));
+                float sz=(.026f+.009f*(i%3))*y*strength;
+                spark(drop,screenUp*sz,screenRight*sz*.48f,alpha(ice,strength),alpha(sky,0));
+            }
+        }
+        flare(o+Y*(.223f+v*.54f),radius*1.71f,alpha(sea,.42f*strength));
+    }
+}
+
+void omenLane(const Battle& world,bool mild,int lane,const clarity::Silhouette& sight){
     const auto& o=world.omen;
     float t=o.localAge(lane);
     if(t<0||t>=o.tell+o.duration)return;
@@ -58,7 +119,7 @@ void omenLane(const Battle& world,bool mild,int lane){
     Ink fire=surf?ice:gold;
     float q=sat(t/o.tell);
     float fade=smooth((o.duration+o.tell-t)*5.7f);
-    quad(a+side,b+side,b-side,a-side,alpha(Ink{.795f,.009f,.019f,1},(.16f+.27f*q)*fade));
+    quad(a+side,b+side,b-side,a-side,alpha(Ink{.795f,.009f,.019f,1},(.134f+.184f*q)*fade));
     for(float s:{-1.f,1.f}){
         P v=side*s;
         stroke(a+v,b+v,.065f,alpha({.052f,.004f,.02f,1},fade*.91f));
@@ -66,7 +127,7 @@ void omenLane(const Battle& world,bool mild,int lane){
         if(!live)stroke(a+v*(1-q),b+v*(1-q),.026f,alpha(fire,.68f));
     }
     const int count=int((b-a).len()*3.26f);
-    P prev=a,lastCrest=a+Y*.68f;
+    P prev=a,lastCrest=a+Y*(.63f*sat((t-o.tell)*6.8f)*fade);
     for(int i=1;i<=count;i++){
         float f=i/float(count);
         P p=mix(a,b,f);
@@ -86,19 +147,26 @@ void omenLane(const Battle& world,bool mild,int lane){
             }
         }else if(surf){
             float surge=sat((t-o.tell)*6.8f)*fade;
-            float wavelet=std::sin(f*17.f-t*6.28f)*.136f+h*.19f;
-            P top=next+Y*((.602f+wavelet+.105f*offset)*surge)+n*(.143f+.164f*h);
-            Ink cold={.032f,.87f,1.73f,.74f*strength},deep={.015f,.074f,.368f,.25f};
+            // A translucent trough, curling lip and broken foam line. Keep
+            // both red floor edges intact when a dash crosses the wave.
+            const float curl=.5f+.5f*std::sin(f*21.f-t*5.34f);
+            const float wavelet=.273f*curl+.216f*h+.096f*std::sin(f*121.f-t*7.6f);
+            P top=next+Y*((.428f+wavelet)*surge)+n*((.058f+.217f*h)*surge);
+            const float clear=sight.opacity(mix(top,lastCrest,.5f),.21f)*strength*surge;
+            Ink cold={.023f,.713f,1.622f,.62f*clear},deep={.009f,.078f,.329f,.51f*clear};
+            P mid=mix(next+side,top,.64f)-n*.066f;
+            P old=mix(prev+side,lastCrest,.64f)-n*.066f;
             quad(prev-side,next-side,top,lastCrest,deep,deep,cold,cold);
-            quad(lastCrest,top,next+side,prev+side,alpha(ice,.77f),alpha(ice,.77f),cold,cold);
-            stroke(prev,next,.088f,alpha(ice,.636f*strength));
-            streak(top,lastCrest,.065f+.058f*h,alpha(ice,.864f*strength));
-            if(i%3==0)glow(top,d*.64f,Y*.424f,alpha(sky,.448f*strength));
+            quad(old,mid,next+side,prev+side,cold,cold,deep,deep);
+            quad(lastCrest,top,mid,old,alpha(sky,.64f*clear),alpha(sky,.64f*clear),cold,cold);
+            stroke(prev,next,.038f,alpha(sky,.41f*clear));
+            streak(top,lastCrest,.028f+.053f*h,alpha(ice,(.47f+.35f*curl)*clear));
+            if(i%3==0)glow(top,d*.57f,Y*.319f,alpha(sky,.271f*clear));
             float foam=frac(i*.419f+t*2.7f);
-            spark(top+Y*(.46f*foam)+n*(foam*.226f),Y*((1-foam)*.103f),X*.051f,ice,alpha(sky,0));
+            spark(top+Y*(.48f*foam)+n*(foam*.277f),Y*((1-foam)*.115f),d*.049f,alpha(ice,clear),alpha(sky,0));
             lastCrest=top;
         }else{
-            float scale=fade*strength;
+            float scale=fade*strength*sight.opacity(next+Y*(ray?.488f:.053f),.38f);
             stroke(prev,next,ray?.174f:.285f,alpha(edge,.52f*scale));
             stroke(prev,next,ray?.052f:.079f,alpha(fire,.942f*scale));
             P on=next+Y*(ray?.488f:.053f);
@@ -130,7 +198,106 @@ void omenLane(const Battle& world,bool mild,int lane){
     }
 }
 
-void traces(const Battle& world){
+// Guard links run between animated clasps. The open upper ring leaves the
+// guardian's expression visible through the shield, including at a low angle.
+void seal(const Foe& e,const Battle& world,P root,const cast::MarksByActor& marks,bool mild,
+          const clarity::Silhouette& sight){
+    bool tide=e.kind==Kind::Oracle,forge=e.kind==Kind::Warden;
+    auto& host=marks[e.id];
+    const auto t=world.clock;
+    const P center=host.visible?host.chest:root+Y*1.86f;
+    const P crown=host.visible?host.crown+Y*.114f:root+Y*3.79f;
+    const float spin=-t*(mild?.219f:.568f);
+    const auto trim=tide?sky:forge?gold:ice;
+    const float width=forge?1.69f:tide?1.46f:1.75f;
+    const float radius=forge?1.125f:tide?.816f:1.08f;
+    for(const auto& a:world.foes)if(a.alive()&&!a.boss()&&a.time>0){
+        auto& guard=marks[a.id];
+        if(!guard.visible&&a.state==State::Arrival&&a.progress()<.265f)continue;
+        float power=a.state==State::Arrival?smooth((a.progress()-.251f)*3.11f):1.f;
+        const P anchor=guard.visible?guard.chest:lift(a.pos,1.2f);
+        P delta=center-anchor,side=cross(delta,toward).unit();
+        int count=std::max(5,int(delta.len()*3.92f));
+        const float slack=std::min(.763f,.14f*delta.len());
+        const float pulse=frac(t*.708f+a.id*.378f);
+        for(int j=0;j<count;j++){
+            float q=(j+.5f)/count;
+            P o=anchor+delta*q-Y*(4*q*(1-q)*slack);
+            P tangent=(delta-Y*(4-8*q)*slack).unit();
+            const float size=1+.76f*std::max(0.f,1-std::abs(pulse-q)*count);
+            const float shine=power*sight.opacity(o,.18f);
+            spark(o,tangent*.088f*size,side*(j%2?.037f:.052f)*size,
+                  alpha(trim,.746f*shine),alpha(mystic,.46f*shine));
+        }
+        flare(anchor,.332f,alpha(mystic,.37f*power));
+    }
+
+    band(root,width-.094f,width+.013f,alpha(mystic,.54f),alpha(petal,.84f));
+    // Sample the capsule along each rib and facet. A whole shield can
+    // span several hero heights, so dimming at just its ends is insufficient.
+    constexpr int rows=7;
+    auto panel=[&](P p,float u){
+        const auto glass=fade(mystic,petal,u);
+        const float glaze=.024f+.148f*sq(1-u)+.049f*smooth((u-.83f)*6.f);
+        return alpha(glass,glaze*sight.opacity(p,.054f));
+    };
+    constexpr int facets=8;
+    for(int j=0;j<facets;j++){
+        float a=spin+j*tau/facets;
+        P n=lift(dir(a));
+        const P initial=root+n*width,peak=crown+n*radius;
+        P p=initial,top=peak;
+        for(int k=1;k<=5;k++){
+            P v=lift(dir(a+tau/facets*k*.2f));
+            P next=root+v*width,tower=crown+v*radius;
+            P low=p,end=next;
+            auto left=panel(low,0),right=panel(end,0);
+            for(int i=1;i<=rows;++i){
+                float u=float(i)/rows;
+                P hi=mix(p,top,u),farPoint=mix(next,tower,u);
+                auto l=panel(hi,u),r=panel(farPoint,u);
+                quad(low,hi,farPoint,end,left,l,r,right);
+                low=hi;end=farPoint;left=l;right=r;
+            }
+            p=next;top=tower;
+        }
+        const P side=cross(peak-initial,toward).unit();
+        for(int i=0;i<rows;++i){
+            float u=float(i)/rows;
+            P a0=mix(initial,peak,u),a1=mix(initial,peak,float(i+1)/rows);
+            P w=side*(i==0?.029f:.017f);
+            Ink ink=i==0?alpha(trim,.704f):alpha(mystic,.384f);
+            auto start=alpha(ink,sight.opacity(a0,.061f)),end=alpha(ink,sight.opacity(a1,.061f));
+            quad(a0+w,a1+w,a1-w,a0-w,start,end,end,start);
+        }
+        float light=sight.opacity(mix(peak,top,.5f),.15f);
+        band(crown,radius-.026f,radius+.026f,alpha(trim,.76f*light),alpha(mystic,.881f*light),a+.056f,tau/facets-.112f,6);
+        float glint=sight.opacity(peak,.15f);
+        spark(peak,Y*.156f,cross(Y,n)*.069f,alpha(trim,.79f*glint),alpha(mystic,.57f*glint));
+    }
+}
+
+// Bridge the palm charge to the simulated launch plane. Bolts keep their
+// collision positions and their original colour once they leave the hand.
+void fanRelease(const Foe& e,const cast::Marks& mark,bool mild){
+    if(!mark.visible||e.bound||e.move!=Move::Fan)return;
+    const float time=e.state==State::Windup?e.time-e.duration:e.state==State::Recover?e.time:1;
+    if(time<-.139f||time>.168f)return;
+    const auto mist=e.kind==Kind::Oracle?sky:e.kind==Kind::Harpy?petal:mystic;
+    const auto burst=e.boss()?gold:ice;
+    const P a=mark.hands;
+    const P b=lift(e.pos+e.facing*.37f,.866f);
+    const float u=smooth((time+.139f)/.139f);
+    const float power=(mild?.337f:1.f)*u*(1-smooth(time/.168f));
+    const P c=mix(a,b,u)+Y*(.37f*std::sin(u*pi));
+    flare(c,.437f*e.size,alpha(mist,.56f*power));
+    star(c,.172f*e.size,alpha(burst,power));
+    if((a-c).len2()<.0001f)return;
+    streak(a,c,.083f*e.size,alpha(mist,.38f*power));
+    streak(a,c,.023f*e.size,alpha(burst,.79f*power));
+}
+
+void traces(const Battle& world,const cast::MarksByActor& marks,bool mild,const clarity::Silhouette& sight){
     const auto& h=world.hero;
     const auto t=world.clock;
     if(world.has(Gift::Shoal))for(int j=0;j<2;j++){
@@ -220,28 +387,9 @@ void traces(const Battle& world){
                 spark(p,Y*.226f,cross(Y,n)*.078f,gold,alpha(flicker,.68f));
             }
         }
-        if(e.bound){
-            P center=root+Y*1.86f;
-            for(const auto& a:world.foes)if(a.alive()&&!a.boss()&&a.time>0){
-                P tail=lift(a.pos,1.2f);
-                P delta=tail-center,side=cross(delta,toward).unit();
-                int count=int(delta.len()*4)+1;
-                for(int j=0;j<=count;j++){
-                    float q=frac(t*.52f+j/float(count));
-                    P o=center+delta*q-Y*(4*q*(1-q)*.86f);
-                    spark(o,delta.unit()*.109f,side*.039f,alpha(gold,.89f),alpha(flicker,.39f));
-                }
-            }
-            band(root,1.51f,1.587f,alpha(mystic,.57f),alpha(petal,.83f));
-            for(int j=0;j<28;j++){
-                P n=lift(dir(-t+j*tau/28)),b=lift(dir(-t+(j+1)*tau/28));
-                P a=root+n*1.55f,d=root+b*1.55f;
-                P top=root+n*.89f+Y*3.79f,end=root+b*.89f+Y*3.79f;
-                quad(a,top,end,d,alpha(mystic,.214f),alpha(petal,.035f),alpha(petal,.035f),alpha(mystic,.214f));
-                if(j%4==0)streak(a,top,.026f,alpha(mystic,.49f));
-            }
-        }
+        if(e.bound)seal(e,world,root,marks,mild,sight);
         if(!e.targetable())continue;
+        fanRelease(e,marks[e.id],mild);
         if(e.burn>0){
             for(int j=0;j<11;j++){
                 float q=frac(1.84f*t+j*.387f);
@@ -282,8 +430,8 @@ void traces(const Battle& world){
 }
 }
 void Effects::magic(const Battle& world,bool mild){
-    traces(world);
-    if(world.omen.live())for(int i=0;i<world.omen.lanes;i++)omenLane(world,mild,i);
+    traces(world,marks,mild,sight);
+    if(world.omen.live())for(int i=0;i<world.omen.lanes;i++)omenLane(world,mild,i,sight);
     float power=mild?.52f:1;
     for(auto& pulse:pulses){
         const Signal& s=pulse.signal;
@@ -340,9 +488,15 @@ void Effects::magic(const Battle& world,bool mild){
         }
         case Cue::Flourish:
             wave(o,1.66f,sky,u,power);break;
-        case Cue::Slice:case Cue::Blink:{
+        case Cue::Blink:{
+            P exit=o+lift(s.dir);
+            undertow(o,exit,u,mild);
+            light(exit+Y*.77f,0x24ffc9,7.63f*a*a*power,3.8f);
+            break;
+        }
+        case Cue::Slice:{
             P d=lift(s.dir),p=o+Y*1.13f;
-            Ink c=s.type==Cue::Blink?sky:petal;
+            Ink c=petal;
             for(int j=-1;j<=1;j++){
                 P shift=Y*(j*.38f);
                 streak(p+shift,p+d-shift,.069f*a,alpha(c,a*.655f*power));
@@ -363,7 +517,8 @@ void Effects::magic(const Battle& world,bool mild){
                     float h=r*(j%2?.83f:1.55f)*scale;
                     tri(p-x,p+x,p+Y*h+n*.264f,alpha(c,a*.451f*power),alpha(c,a*.451f*power),alpha(c,0));
                 }
-                star(o+Y*2.09f,r*.491f*a,alpha(ice,.67f*power*a));
+                const P flash=o+Y*2.09f;
+                star(flash,r*.391f*a,alpha(ice,.59f*power*a*sight.opacity(flash,.29f)));
             }
             light(o+Y*1.71f,rgb,11.31f*a*a*power,2+r);
             break;

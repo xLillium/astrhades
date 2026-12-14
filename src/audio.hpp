@@ -31,6 +31,7 @@ class Audio {
 public:
     void load(bool mute,const char* recording=nullptr);
     void focus(bool active);
+    void audition(float dt,int level);
     void menu(Choice c);
     void emit(const Signal& e,V listener);
     void update(const GameUI& ui,const Battle& b,float dt);

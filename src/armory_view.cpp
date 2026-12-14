@@ -1,5 +1,6 @@
 #include "armory_view.hpp"
 #include "fx.hpp"
+#include "bestiary.hpp"
 
 namespace vow {
 namespace {
@@ -7,6 +8,73 @@ constexpr P center={132,0,0};
 constexpr P eclipse={-.62f,1.856f,3.04f};
 const Paint brass{0xc38843,Ingot},gilt{0xffda88,Ingot},dark{0x28213d,Stone};
 const Paint basalt{0x141329,Stone},ruby{0xb92623,Cloth},fire{0xff7c28,Fire},spark{0xffc963,LightGold};
+
+// The Bestiary keeps the original forge as its stage. A different seal,
+// pair of lamps and particle palette carry the colours of each entry.
+enum Seal { Furnace, Tides, Veil, Garnet, Sun };
+constexpr int sigil[]={Furnace,Veil,Furnace,Sun,Garnet,Veil,Garnet,Furnace,Tides,Tides,Sun};
+static_assert(std::size(sigil)==cast::count);
+struct Enamel {
+    Hue face,core,rim,dust;
+    Surface glow;
+    int spokes,fire;
+};
+constexpr Enamel enamel[]={
+    {0x1e101e,0xff7840,0xff642c,0xffaa4c,Cinder,12,0},
+    {0x0e2532,0x2defdf,0x15c8ec,0x69fcf7,Cyan,16,1},
+    {0x201438,0xaf66ff,0x8154f9,0xf5c1ff,Purple,8,3},
+    {0x260d22,0xff3653,0xf8265d,0xff9368,Scarlet,10,2},
+    {0x19152b,0xffbe55,0xee7d36,0xffec8b,LightGold,24,0}
+};
+
+Id makeSeal(int motif){
+    const auto& d=enamel[motif];
+    const Paint ink={d.face,Armor},light={d.core,d.glow};
+    Shape m;
+    m.shadow=false;
+    m.local=pitch(-pi*.5f);
+    m.cylinder(-Y*.141f,1.256f,1.26f,.148f,160,ink);
+    for(float a:{1.039f,1.18f,1.358f,1.402f,1.674f,1.973f})
+        m.ring(Y*.018f,a,a+.009f,.009f,192,brass);
+    m.ring(Y*.031f,1.232f,1.259f,.008f,192,light);
+    const float step=tau/d.spokes;
+    for(int k=0;k<d.spokes;++k){
+        float a=k*step;
+        P v=lift(dir(a)),n=cross(Y,v);
+        auto p=[&](float x,float z){return v*z+n*x+Y*.037f;};
+        m.gem(p(0,1.144f),p(0,k%2?1.713f:1.961f),n*.067f,Y*.043f,gilt,.56f);
+        m.gem(p(0,1.368f)+Y*.038f,p(0,1.683f)+Y*.038f,n*.036f,Y*.021f,light,.53f);
+        m.ring(Y*.016f,1.528f,1.546f,.011f,16,k%2?light:brass,a+.046f,step-.092f);
+        for(float s:{-1.f,1.f}){
+            float len=(k%2?1.718f:1.934f);
+            float width=.456f*step;
+            if(motif==Tides){
+                P prev=p(0,1.278f);
+                for(int j=1;j<=9;j++){
+                    float f=j/9.f;
+                    P next=p(s*width*std::sin(f*pi),mix(1.278f,len,f));
+                    m.rod(prev,next,.009f,.009f,j==9?light:brass,5);
+                    prev=next;
+                }
+            }else if(motif==Sun||motif==Furnace){
+                auto tip=p(s*width*.42f,len+.251f);
+                m.gem(p(s*width*.32f,1.476f),tip,n*.027f,Y*.009f,k%2?brass:light,.261f);
+            }else{
+                P corner=p(s*width,1.513f);
+                m.rod(p(0,1.24f),corner,.007f,.012f,brass,5);
+                m.rod(corner,p(0,len),.012f,.008f,light,5);
+            }
+        }
+        m.oval(p(0,k%2?1.78f:2.037f),{.026f,.037f,.026f},light,8,4);
+        for(int j=1;j<8;++j){
+            P axis=lift(dir(a+step*j/8));
+            m.rod(axis*1.617f,axis*(j==4?1.728f:1.658f),.006f,.006f,j==4?light:gilt,5);
+        }
+    }
+    Id id=m.build("Seal of the court");
+    stage().objects.GetComponent(id)->SetRenderable(false);
+    return id;
+}
 
 void colonnade(Shape& m){
     // Fluted basalt, bronze collars, inset crimson standards and mosaic stairs.
@@ -93,7 +161,9 @@ void ArmoryView::build(){
     lamp(center+P{2.14f,1.81f,-1.3f},0x9bd5ff,6.53f,5,.64f);
     rim=lamp(center+P{.022f,2.57f,1.77f},0xff7838,19.5f,5,.39f);
     weaponLight=lamp(center+P{-1.46f,1.18f,-.45f},0x5bffd5,.84f,3.85f,.61f);
-    for(float s:{-1.f,1.f})lamp(center+P{1.94f*s-.43f,.875f,2.14f},0xff6623,7.31f,4.56f,.417f);
+    for(int k=0;k<5;k++)seals[k]=makeSeal(k);
+    for(int k=0;k<2;k++)
+        bowl[k]=lamp(center+P{(k?1.94f:-1.94f)-.43f,.875f,2.14f},0xff6623,7.31f,4.56f,.417f);
 }
 
 void ArmoryView::show(wi::scene::CameraComponent& camera,Actors& actors,const GameUI& ui,
@@ -198,16 +268,41 @@ void ArmoryView::show(wi::scene::CameraComponent& camera,Actors& actors,const Ga
     camera.UpdateCamera();
     cameraAxes(camera);
 
-    stage().lights.GetComponent(weaponLight)->color=xyz(linear(spec.color));
+    lighting(spec.color,t,ui.options.gentle);
+    cut=striking?hero.combo:0;
+    actors.drawHero(hero,weapon,poseTime,ui.options.mild,0,true);
+}
+
+void ArmoryView::lighting(Hue hue,float t,bool still){
+    using namespace fx;
+    const bool book=page>=0;
+    int sign=book?sigil[bestiary::pages[page].role]:-1;
+    const auto& d=enamel[book?sign:Furnace];
+    if(sign!=illuminated){
+        auto use=[&](int k,bool enable){
+            stage().objects.GetComponent(k<0?dial:seals[k])->SetRenderable(enable);
+        };
+        use(illuminated,false);
+        use(sign,true);
+        illuminated=sign;
+        stage().lights.GetComponent(rim)->color=xyz(linear(book?d.rim:0xff7838));
+        for(auto id:bowl){
+            auto& light=*stage().lights.GetComponent(id);
+            light.color=xyz(linear(book?d.rim:0xff6623));
+            light.intensity=book?5.74f:7.31f;
+        }
+    }
+    stage().lights.GetComponent(weaponLight)->color=xyz(linear(hue));
     stage().lights.GetComponent(rim)->intensity=17.5f+1.66f*std::sin(t*2.35f);
-    float spin=ui.options.gentle?0:t*.045f;
+    float spin=still?0:t*.045f;
     P crown=center+eclipse;
-    place(dial,move(crown)*roll(spin));
+    place(book?seals[sign]:dial,move(crown)*roll(spin));
     for(float side:{-1.f,1.f}){
         P base=center+P{1.94f*side-.43f,.51f,2.14f};
-        fx::fire(base,.647f,t,side<0?6:11);
+        fx::fire(base,book?.518f:.647f,t,side<0?6:11,book?d.fire:0);
     }
-    const Ink core={3.61f,.48f,.103f,.83f},haze={1.96f,.116f,.023f,0};
+    const Ink core=book?color(d.core,.681f,1.77f):Ink{3.61f,.48f,.103f,.83f};
+    const Ink haze=book?color(d.rim,0,1.14f):Ink{1.96f,.116f,.023f,0};
     const Frame vertical=move(crown-Z*.055f)*pitch(pi*.5f);
     P prev{};
     for(int i=0;i<=144;++i){
@@ -219,16 +314,102 @@ void ArmoryView::show(wi::scene::CameraComponent& camera,Actors& actors,const Ga
         }
         prev=d;
     }
+    if(sign==Tides){
+        // A pair of motes swims just beyond the eclipse. Keep both paths
+        // behind the actor, even in the closest framing.
+        for(int i=0;i<2;++i){
+            auto a=t*.228f+pi*i;
+            P dir=lift(vow::dir(a)),side=cross(Y,dir);
+            float r=1.838f+.131f*std::sin(3*a);
+            koi(vertical(dir*r+Y*.099f),vertical.vec(side),t,.323f,color(d.dust,.811f,1.412f));
+        }
+    }
     Dice rnd{846371};
     for(int i=0;i<112;++i){
         float age=frac(rnd.unit()+t*rnd.range(.081f,.264f));
         P p=center+P{rnd.range(-3,3)+.162f*std::sin(i+5.73f*age),-.071f+age*3.76f,rnd.range(.06f,4.72f)};
         float r=rnd.range(.0026f,.0123f);
-        Ink c={3.568f,1.2f,.15f,std::sin(pi*age)};
+        Ink c=book?color(d.dust,.881f*std::sin(pi*age),2.1f):Ink{3.568f,1.2f,.15f,std::sin(pi*age)};
         fx::spark(p,(Y+X*.51f)*r*1.6f,X*r,c,alpha(c,0),2.33f);
         if(i%3==0)glow(p,X*r*5,Y*r*5,alpha(c,.25f));
     }
-    cut=striking?hero.combo:0;
-    actors.drawHero(hero,weapon,poseTime,ui.options.mild,0,true);
+}
+}
+
+namespace vow {
+void ArmoryView::exhibit(wi::scene::CameraComponent& camera,Actors& actors,GameUI& ui,
+                         const Device& input,float dt){
+    const auto& entry=bestiary::pages[ui.subject];
+    const auto& rig=actors.company.roles[entry.role].rig;
+    auto* take=rig.clip(entry.moves[ui.action].clip);
+    if(page!=ui.subject){
+        if(page==-1)actors.hideHero();
+        page=ui.subject;
+        lastX=input.mouse.x;
+        drag=false;playing=ui.previewLoop;
+        elapsed=0;poseTime=entry.role==cast::Nema?.87f:.54f;
+        yawOffset=zoom=desiredZoom=0;
+        request=ui.playbackRequest;
+    }
+    if(input.press[VK_LBUTTON]&&ui.turningHero)drag=true;
+    if(!input.down[VK_LBUTTON])drag=false;
+    if(drag&&!input.press[VK_LBUTTON])yawOffset-=(input.mouse.x-lastX)*7.f;
+    lastX=input.mouse.x;
+    yawOffset-=input.right.x*dt*3.4f;
+    if(input.press[VK_RBUTTON]||(input.edges&XINPUT_GAMEPAD_RIGHT_THUMB))yawOffset=desiredZoom=0;
+    desiredZoom=sat(desiredZoom+input.wheel*.115f+input.right.z*dt*.93f);
+    zoom=mix(zoom,desiredZoom,approach(14,dt));
+    if(request!=ui.playbackRequest){
+        playing=true;
+        elapsed=0;
+        request=ui.playbackRequest;
+    }
+    const float advance=ui.previewFrozen?0.f:dt*(ui.previewSlow?.25f:1.f);
+    poseTime+=advance;
+    if(!take)playing=false;
+    if(playing){
+        elapsed+=advance;
+        if(elapsed>=take->seconds){
+            if(ui.previewLoop)elapsed-=take->seconds;
+            else playing=false;
+        }
+    }
+    ui.previewPlaying=playing;
+    ui.playback=playing?elapsed/take->seconds:0;
+    const float face=pi+(entry.role==0?-.92f:-.39f)+yawOffset;
+    Frame world=(move(center)*yaw(face)).scaled(entry.scale);
+    cast::Pose pose;
+    float focus=entry.height;
+    if(rig.type>=0){
+        rig.preview(pose,playing?take:nullptr,poseTime,ui.playback);
+        actors.company.draw(entry.role,-2,pose,world,{1.14f,1.121f,1.119f,1},color(entry.color,.167f));
+        focus=rig.socket(pose,"Focus").o.y*entry.scale;
+        fx::glow(center+Y*.018f,X*1.03f,Z*.82f,{.001f,.002f,.015f,.8f},28);
+    }
+    float ratio=ui.layout.w/ui.layout.h;
+    const float ease=smooth(zoom);
+    const float fraction=ui.armorySolo?1.f:2.f*ui.layout.heroX()/ui.layout.w;
+    const float framing=std::max(1.f,(ui.armorySolo?1.f:1.689f)/ratio);
+    // The Titan steps a half metre toward the camera. Open the frame
+    // during the lift and let the view settle as the rear heel comes down.
+    const float lunge=playing&&take->name=="Hammer"?
+        smooth((ui.playback-.069f)*3.76f)*smooth((.918f-ui.playback)*3.69f):0;
+    float half=mix(entry.half*framing*(ui.armorySolo?1.f:1.04f)*(1+.126f*lunge),.674f,ease);
+    float distance=6.85f*std::max(1.f,ratio/1.7778f);
+    float pan=half*ratio*(1-fraction);
+    float centerY=mix(entry.height-(ui.armorySolo?0:.094f)-.104f*lunge*smooth((ui.playback-.329f)*6),focus,ease);
+    const P axis=ui.armorySolo?lift(eclipse.flat().unit()):Z;
+    camera.Eye=xyz(center+P{pan,centerY+.752f,0}-axis*distance);
+    camera.At=xyz((axis*distance-Y*.752f).unit());
+    camera.Up={0,1,0};
+    camera.fov=2*std::atan(half/distance);
+    camera.zNearP=.1f;camera.zFarP=distance+18;
+    camera.aperture_size=.73f;camera.focal_length=distance-.241f;
+    camera.UpdateCamera();
+    fx::cameraAxes(camera);
+    lighting(entry.color,poseTime,ui.options.gentle);
+    const float wind=playing&&take->name!="Move"&&take->name!="Guard"?
+        smooth(ui.playback/.41f)*smooth((.69f-ui.playback)/.185f):0.f;
+    if(rig.type>=0)cast::accents(rig,pose,world,poseTime,wind,true,ui.options.gentle);
 }
 }

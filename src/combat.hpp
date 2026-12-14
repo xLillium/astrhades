@@ -79,6 +79,9 @@ struct Foe {
     Move move=Move::Bite;
     V pos{}, facing={0,-1},dest{},origin{},vel{},knock{};
     float radius=.47f,time=0,duration=1,delay=0,walk=0,flash=0;
+    float animClock=0;
+    pursuit::Pivot pivot;
+    pursuit::Inertia inertia;
     pursuit::Reaction reaction;
     pursuit::Contacts feet;
     int hp=0,maxHp=0,id=0,lastHit=-1,cycles=0;
@@ -90,6 +93,8 @@ struct Foe {
     bool alive()const{return state!=State::Dead;}
     bool targetable()const{return alive() && !bound && (state!=State::Arrival||progress()>.57f);}
     bool boss()const{return isGuardian(kind);}
+    V heading()const{return pivot.started?dir(pivot.angle):facing;}
+    float turnLimit()const{return boss()?10.43f:kind==Kind::Titan?11.2f:15.68f;}
     void enter(State s,float t=1){state=s;duration=t;time=0;}
 };
 struct Bolt {

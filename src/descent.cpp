@@ -340,9 +340,12 @@ void Battle::advance(const Input& input){
     separate();
     for(auto& e:foes)if(e.alive()&&e.frozen<=0){
         float dt=e.chill>0?.65f*tick:tick;
+        e.animClock+=dt;
+        e.pivot.advance(e.facing,e.turnLimit(),dt);
+        e.inertia.advance(e.pos,e.size,e.pivot.rate,dt);
         e.reaction.advance(dt);
         if(e.kind==Kind::Hound||e.kind==Kind::Titan||e.kind==Kind::Regent||e.kind==Kind::Warden)
-            e.feet.advance(e.pos,e.facing,e.size,e.kind==Kind::Hound,
+            e.feet.advance(e.pos,e.heading(),e.size,e.kind==Kind::Hound,
                            e.state==State::Rush||e.reaction.lift>.01f,dt);
     }
     complete();

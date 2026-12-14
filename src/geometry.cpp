@@ -56,7 +56,11 @@ void materials(){
     foam.SetCastShadow(false);
     auto& mist=make(Mist,"Ash haze",1);
     map(mist,Material::BASECOLORMAP,"veil.png");
-    mist.userBlendMode=wi::enums::BLENDMODE_ALPHA;
+    // Wicked's alpha pass writes depth, even along the soft inner edge of
+    // the haze. Additive haze can test against the floor without erasing
+    // attack warnings, ground shadows and glints drawn later in the frame.
+    mist.userBlendMode=wi::enums::BLENDMODE_ADDITIVE;
+    mist.SetBaseColor({.82f,.86f,.91f,.64f});
     mist.SetDoubleSided();
     mist.SetCastShadow(false);
     mist.SetEmissiveColor({.166f,.061f,.156f,.32f});

@@ -213,11 +213,27 @@ void pact(const Battle& b)const{
     const Hue c=k?0xffb76b:0x65ffe1;
     float x=cx+242;
     auto& host=b.room;
-    rect(cx,cy,w,h,0x030312,.84f);
-    art(Art::Aura,cx-377,cy,812,1058,.41f,c);
-    float dy=ui.options.gentle?0:34*(1-smooth(b.phaseTime*4.79f));
-    frame(cx-365-dy,cy-7,461,613,c);
-    illustration(Art::Havens,k,cx-365-dy,cy-7,443,596);
+    const auto button=ui.layout.visitorToggle();
+    const float px=button.x;
+    const bool live=ui.liveGift(b);
+    if(live){
+        // Leave the left of the frame open to the shoulder camera.
+        const float split=cx-122;
+        rect((w+split)*.5f,cy,w-split,h,0x050415,.894f);
+        art(Art::Shade,split-75,cy,h,150,.86f,0x050415,pi*.5f);
+        art(Art::Shade,px,cy+392,split*1.35f,297,.945f,0x050415,pi);
+        rect(split,cy,1.3f,771,c,.61f);
+        for(float sign:{-1.f,1.f}){
+            rhombus(split,cy+sign*386,8,c);
+            rhombus(split,cy+sign*386,4.2f,ink);
+        }
+    }else{
+        rect(cx,cy,w,h,0x030312,.84f);
+        art(Art::Aura,px,cy,812,1058,.41f,c);
+        frame(px,cy-45,461,613,c);
+        illustration(Art::Havens,k,px,cy-45,443,596);
+    }
+    caption(px,button.z,256,std::string(ui.pad?"Y    ":"V    ")+(live?"ILLUSTRATION":"LIVE PORTRAIT"),false,c);
     text(k?"THE STARSMITH":"THE FERRY KEEPER",x,cy-349,18.3f,c,false,3.8f);
     text(host.traveler(),x,cy-282,73,ivory,true,2.4f);
     rule(x,cy-228,383,c);
@@ -253,5 +269,5 @@ void pact(const Battle& b)const{
     text(ui.pad?"A    Choose       /       View    Your build":"Click or press 1 - 3     /     Tab    Your build",
         x,cy+376,19.7f,ivory,false,.54f);
     text(std::to_string(b.hero.hp)+" / "+std::to_string(b.capacity())+"  HP       /       "+std::to_string(b.gold)+"  GOLD",
-        cx-365,cy+349,21.3f,gold,false,1.21f);
+        px,cy+368,21.3f,gold,false,1.21f);
 }

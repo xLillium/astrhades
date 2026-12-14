@@ -24,7 +24,9 @@ struct Footprint {
     P hip,knee,ankle,heel,ball;
     float clearance=0;
 };
+namespace studio { struct Snapshot; }
 class HeroRig {
+    friend struct studio::Snapshot; // reversible playback of secondary motion
     friend struct PoseProbe; // read-only measurements in the renderer tests
     static constexpr int count=66;
     struct Joint {
@@ -51,7 +53,8 @@ class HeroRig {
     std::array<int,count> parents{};
     std::array<Frame,count> rest{},world{};
     Pose bind;
-    Clip idle,attack;
+    Clip idle,attack,alternates[3];
+    const Clip& raw(int i)const;
     Clip gait[2][8];
     steps::Mixer movement;
     V pivotPoint[2][2]{};
@@ -77,6 +80,10 @@ class HeroRig {
     void supportFeet(Pose& pose);
 public:
     bool load();
+    static constexpr int sourceCount=21;
+    static const char* sourceName(int i);
+    int sourceKeys(int i)const{return int(raw(i).keys.size());}
+    Frame review(int i,float phase);
     Id object()const{return model;}
     void measure(RigMetrics& metrics)const;
     float kneeHeight()const;

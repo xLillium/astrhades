@@ -1,26 +1,34 @@
 # Exercise the packaged game without test mode. Run in Windows PowerShell.
-# The two game processes inherit a private save location. The probes address
+# The game and Studio inherit a private save location. The probes address
 # only the matching process and game window, never the active desktop.
 [CmdletBinding()]
 param(
     [ValidateRange(1,180)][int]$StartupSeconds=9,
     [switch]$CloseDuringStartup,
-    [switch]$UpgradeFrom020
+    [switch]$UpgradeFrom020,
+    [switch]$UpgradeFrom030,
+    [switch]$OnlyStudio,
+    [string]$Package
 )
 $ErrorActionPreference='Stop'
+if ($UpgradeFrom020 -and $UpgradeFrom030) { throw 'Select only one source version per upgrade check.' }
+$upgrade=$UpgradeFrom020 -or $UpgradeFrom030
 $root=(Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.Drawing
 $test=Join-Path $root ('build\Real play '+[Guid]::NewGuid().ToString('N').Substring(0,8))
-$zip = Join-Path (& (Join-Path $PSScriptRoot 'release-dir.ps1')) 'AshenVow-Descent-Windows-x64.zip'
+$zip = if ($Package) { (Get-Item -LiteralPath $Package).FullName }
+       else { Join-Path (& (Join-Path $PSScriptRoot 'release-dir.ps1')) 'AshenVow-Descent-Windows-x64.zip' }
 [System.IO.Compression.ZipFile]::ExtractToDirectory($zip,$test)
 $game=Join-Path $test 'Ashen Vow'
-if($UpgradeFrom020){
-    # Use only the published package from docs/verification.md. Keep its
-    # executable, screenshots and logs separate from the current install.
-    $old=Join-Path $root 'release\v0.2.0\AshenVow-Descent-Windows-x64.zip'
-    if((Get-FileHash -LiteralPath $old).Hash -ne '1e48e1dd188f4bb63d80aa4ff725a618b48537c6b7c5d0966f47f69f155721b8'){
-        throw 'Upgrade test requires the original v0.2.0 Windows ZIP'
+if($upgrade){
+    # Pin the original published ZIP and keep the two installs separate.
+    $version=if($UpgradeFrom030){'0.3.0'}else{'0.2.0'}
+    $expected=if($UpgradeFrom030){'35fc7dda641a79534b1be3348e80052a769836ecd987b3c0ac5b8a434894214c'}
+              else{'1e48e1dd188f4bb63d80aa4ff725a618b48537c6b7c5d0966f47f69f155721b8'}
+    $old=Join-Path $root "release\v$version\AshenVow-Descent-Windows-x64.zip"
+    if((Get-FileHash -LiteralPath $old).Hash -ne $expected){
+        throw "Upgrade test requires the original v$version Windows ZIP"
     }
     $previous=Join-Path $test 'Previous'
     [System.IO.Compression.ZipFile]::ExtractToDirectory($old,$previous)
@@ -43,6 +51,7 @@ public static class VowTestWindow {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle,out uint process);
     [DllImport("user32.dll")] static extern bool PostMessageW(IntPtr handle,uint code,IntPtr wp, IntPtr lp);
     [DllImport("user32.dll")] static extern int GetSystemMetrics(int index);
+    [DllImport("user32.dll")] static extern uint MapVirtualKeyW(uint code,uint type);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window,IntPtr order,int x,int y,int w,int h,uint flags);
     public static bool Place(uint expected){
         IntPtr window=Handle(expected);
@@ -64,17 +73,24 @@ public static class VowTestWindow {
     public static bool Send(uint expected,uint code,int key){
         IntPtr source=Handle(expected);
         if(source==IntPtr.Zero)return false;
-        return PostMessageW(source,code,(IntPtr)key,IntPtr.Zero);
+        // A WM_KEYUP without the transition flag is interpreted by
+        // TranslateMessage as an additional printable key on some layouts.
+        int data=0;
+        if(code==256||code==257){
+            data=1|((int)(MapVirtualKeyW((uint)key,0)&255)<<16);
+            if(code==257)data|=unchecked((int)0xc0000000);
+        }
+        return PostMessageW(source,code,(IntPtr)key,(IntPtr)data);
     }
 }
 "@
 }
 $proc=$null
-function Start-VowSession([int]$waitMilliseconds=($StartupSeconds*1000)) {
+function Start-VowSession([int]$waitMilliseconds=($StartupSeconds*1000),[string]$Arguments='') {
     $original=$env:LOCALAPPDATA
     try {
         $env:LOCALAPPDATA=$localData
-        $script:proc=Start-Process -FilePath $exe -WorkingDirectory $test -WindowStyle Hidden -PassThru -ArgumentList '--seed=37031 --width=1280 --height=720'
+        $script:proc=Start-Process -FilePath $exe -WorkingDirectory $test -WindowStyle Hidden -PassThru -ArgumentList "--seed=37031 --width=1280 --height=720 $Arguments"
     } finally { $env:LOCALAPPDATA=$original }
     $until=$watch.Elapsed.TotalSeconds+60
     while([VowTestWindow]::Handle($proc.Id) -eq [IntPtr]::Zero){
@@ -138,6 +154,92 @@ function Stop-VowSession {
     "Exit $($proc.ExitCode)"
     $script:proc=$null
 }
+function Get-VowReview([string]$name,[int]$key=123,[string]$extension='.png') {
+    # Sidecar creation follows the image write. Check its contents as well
+    # as the image so a stale frame or a missing callback cannot pass.
+    $folder=Join-Path $shots 'Studio'
+    $before=[DateTime]::Now
+    Send-VowKey $key
+    $until=$watch.Elapsed.TotalSeconds+65
+    $retry=$watch.Elapsed.TotalSeconds+2
+    do{
+        Start-Sleep -Milliseconds 88
+        if($proc.HasExited){throw "Studio closed before $name"}
+        $match=Get-ChildItem -LiteralPath $folder -Filter '*.txt' -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -ge $before -and $_.Length -gt 48 } |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        # The loading page accepts F12 but saves a normal screenshot. Retry
+        # only that first capture until the cast has finished loading.
+        if(!$match -and $name -eq 'studio-overview' -and $watch.Elapsed.TotalSeconds -gt $retry){
+            $retry=$watch.Elapsed.TotalSeconds+2
+            Send-VowKey $key
+        }
+        if($watch.Elapsed.TotalSeconds -gt $until){throw "No review $name"}
+    }while(!$match)
+    $image=[IO.Path]::ChangeExtension($match.FullName,$extension)
+    if((Get-Item -LiteralPath $image).Length -lt 20000){throw "Empty review $name"}
+    Copy-Item -LiteralPath $image -Destination (Join-Path $test ($name+$extension))
+    $script:review=[IO.File]::ReadAllLines($match.FullName)
+    if($review.Length -ne 3 -or !$review[2].StartsWith('Studio.bat --actor=')){throw "Incomplete review $name"}
+    "$name at $([math]::Round($watch.Elapsed.TotalSeconds,2))  $($review[0])"
+}
+function Test-VowStudio {
+    $controlsBefore=if(Test-Path -LiteralPath $profile){(Get-FileHash -LiteralPath $profile).Hash}
+    $saveBefore=if(Test-Path -LiteralPath $slot){(Get-FileHash -LiteralPath $slot).Hash}
+    Start-VowSession -Arguments '--studio'
+    Get-VowReview 'studio-overview'
+    if($review[2] -notlike '* --grid=1 *'){throw 'Studio did not open on the cast'}
+    Send-VowKey 113 # F2
+    Send-VowKey 34  # Page Down, Bront to Thessa
+    Send-VowKey 9   # Actions
+    Send-VowKey 40
+    Send-VowKey 40
+    Send-VowKey 75  # K
+    Send-VowKey 36  # Home
+    Send-VowKey 39  # One simulation tick
+    Send-VowKey 71  # Rig
+    Send-VowKey 84  # Arena
+    Send-VowKey 78  # Note
+    $note='Animation des '+[char]0xE9+'paules'
+    foreach($c in $note.ToCharArray()){
+        if(![VowTestWindow]::Send($proc.Id,258,[int]$c)){throw 'Studio text input unavailable'}
+    }
+    Get-VowReview 'studio-note' 13
+    $cue=$review[2]
+    if($review[1] -cne $note -or $cue -notlike 'Studio.bat --actor=thessa --take=whirlpool --frame=1 * --rig=1 *' -or
+       $cue -notlike '* --set=arena *'){throw "Unexpected review $review"}
+    Send-VowKey 34 # different character
+    Send-VowKey 66 # Saved frames
+    Send-VowKey 13
+    Get-VowReview 'studio-reopen'
+    if($review[2] -cne $cue -or $review[1] -cne $note){throw 'Could not restore a saved review'}
+    Send-VowKey 69 # Export
+    Get-VowReview 'studio-loop' 13 '.gif'
+    if($review[2] -cne $cue -or $review[1] -cne $note){throw 'Export lost the reviewed frame'}
+    Get-VowReview 'studio-after-export'
+    if($review[2] -cne $cue){throw 'Export moved the playhead'}
+    Stop-VowSession
+    $controlsAfter=if(Test-Path -LiteralPath $profile){(Get-FileHash -LiteralPath $profile).Hash}
+    $saveAfter=if(Test-Path -LiteralPath $slot){(Get-FileHash -LiteralPath $slot).Hash}
+    if($controlsAfter -ne $controlsBefore -or $saveAfter -ne $saveBefore){throw 'Studio changed player data'}
+    'Studio gallery, Thessa, exact seek, Unicode note, history and GIF passed. Profile and checkpoint unchanged.'
+}
+function Test-VowBook {
+    # The title shortcut must also work with an unfinished run. Follow
+    # a real page change, a frozen attack and a full-view photo.
+    Send-VowKey 66 # B
+    Send-VowKey 39 # Bront -> Thessa
+    Get-VowCapture 'book-page'
+    Send-VowKey 40 # Scatter
+    Send-VowKey 76 # Loop
+    Send-VowKey 72 # Full view
+    Send-VowKey 113 # Freeze
+    Get-VowCapture 'book-motion' 13
+    Send-VowKey 27
+    Get-VowCapture 'book-frozen'
+    Send-VowKey 27
+    Wait-VowTitle 'after-book'
+}
 function Test-VowArmory {
     # Use the normal keyboard path, including Space, which is also a menu
     # confirmation on other screens. Here it should leave the Armory open.
@@ -181,6 +283,7 @@ function Test-VowPauseCamera {
     Send-VowKey 113
 }
 try{
+    if($OnlyStudio){Test-VowStudio;return}
     if($CloseDuringStartup){
         foreach($delay in 120,1250,3200){
             Start-VowSession $delay
@@ -190,15 +293,15 @@ try{
             "Clean close after $delay ms from window creation"
         }
     }
-    if($UpgradeFrom020){
+    if($upgrade){
         $exe=Join-Path $legacy 'bin\AshenVow.exe'
         $shots=Join-Path $legacy 'screenshots'
         $from=(Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
-        if($from -ne '0.2.0'){throw "Expected v0.2.0, got $from"}
+        if($from -ne $version){throw "Expected v$version, got $from"}
     }
     Start-VowSession
     Wait-VowTitle 'title'
-    if(!$UpgradeFrom020){Test-VowArmory}
+    if(!$upgrade){Test-VowArmory}
     Send-VowKey 13
     Start-Sleep -Milliseconds 740
     Get-VowCapture 'opening'
@@ -210,7 +313,7 @@ try{
     Send-VowKey 69
     Get-VowCapture 'combat'
     Send-VowKey 27
-    if(!$UpgradeFrom020){Test-VowPauseCamera}
+    if(!$upgrade){Test-VowPauseCamera}
     Get-VowCapture 'pause'
     Send-VowKey 38
     Send-VowKey 13  # Save & Leave
@@ -219,16 +322,19 @@ try{
     if((Get-Item -LiteralPath $slot).Length -lt 100){throw 'Checkpoint not written'}
     $fileBefore=(Get-FileHash -LiteralPath $slot).Hash
     Stop-VowSession
-    if($UpgradeFrom020){
+    if($upgrade){
         $exe=Join-Path $game 'bin\AshenVow.exe'
         $shots=Join-Path $game 'screenshots'
         $to=(Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
         if([version]$to -le [version]$from){throw "No upgrade from $from to $to"}
         "Reopening $from checkpoint with $to"
     }
+    Test-VowStudio
     Start-VowSession
     Wait-VowTitle 'reopened'
     if((Get-FileHash -LiteralPath $slot).Hash -ne $fileBefore){throw 'Unexpected change loading checkpoint'}
+    Test-VowBook
+    if((Get-FileHash -LiteralPath $slot).Hash -ne $fileBefore){throw 'Bestiary altered the saved descent'}
     # Enter the real Practice floor while a checkpoint is present. The
     # hidden test window places the cursor to the hero's right.
     Send-VowKey 40
@@ -267,7 +373,7 @@ try{
     Send-VowKey 13
     Start-Sleep -Milliseconds 480
     Get-VowCapture 'continued'
-    if($UpgradeFrom020){
+    if($upgrade){
         Send-VowKey 113
         Send-VowKey 73
         Send-VowKey 70

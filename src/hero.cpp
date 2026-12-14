@@ -153,6 +153,11 @@ bool HeroRig::load(){
             if((a.position-b.position).len2()>.000001f||std::abs(dotQ)<.99999f)return false;
         }
     }
+    // The combat mixer ignores three alternates. Read them only for the
+    // inspector so the shipped game pays no extra per-run memory cost.
+    if(wi::arguments::HasArgument("--studio")){
+        if(!read("Walk",alternates[0])||!read("Walk (Alt)",alternates[1])||!read("Run",alternates[2]))return false;
+    }
     // The source attack closes both hands completely. Fit the Rose pose once,
     // in the local axes of the finger tracks, against the weighted glove mesh.
     // The two hands are asymmetric. Each triple is a rotation vector in degrees.
@@ -197,6 +202,41 @@ bool HeroRig::load(){
     sc.layers.GetComponent(model)->layerMask=2;
     stage().Merge(sc);
     return true;
+}
+
+const HeroRig::Clip& HeroRig::raw(int i)const{
+    if(i<=0)return idle;
+    if(i==1)return attack;
+    if(i<18)return gait[(i-2)/8][(i-2)%8];
+    return alternates[std::min(i-18,2)];
+}
+const char* HeroRig::sourceName(int i){
+    static constexpr const char* stock[]={"Walk","Walk (Alt)","Run"};
+    if(i<=0)return "Idle";
+    if(i==1)return "Attack";
+    if(i<18)return steps::takes[(i-2)/8][(i-2)%8];
+    return stock[std::min(i-18,2)];
+}
+Frame HeroRig::review(int i,float phase){
+    Pose pose=bind;
+    raw(i).sample(pose,phase,1);
+    forwardPose(pose);
+    // Keep every original key including root displacement. This is the bare
+    // imported take, before combat IK, cloth, contacts and hand attachments.
+    const Frame base=yaw(pi).scaled(actorScale);
+    place(root,base*facing.scaled(scale));
+    for(int j=0;j<count;j++){
+        Frame local=rotation(pose[j].rotation);
+        local.o=pose[j].position;
+        place(bones[j],local);
+    }
+    show(model,true);
+    auto& o=*stage().objects.GetComponent(model);
+    o.SetForeground(false);
+    o.color={1.081f,1.05f,1.08f,1};o.emissiveColor={1,1,1,1};
+    o.rimHighlightColor={.41f,.84f,1,.21f};
+    o.rimHighlightFalloff=3.7f;
+    return base;
 }
 
 void HeroRig::Clip::sample(Pose& dst,float phase,float weight)const{

@@ -2,13 +2,16 @@
 [CmdletBinding()]
 param(
     [switch]$Soak,
+    [switch]$OnlyStudio,
+    [string]$Package,
     [ValidateRange(0,100)][int]$LaunchChecks=0
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.Drawing
 $root = (Get-Item -LiteralPath (Join-Path $PSScriptRoot '..')).FullName
-$zip = Join-Path (& (Join-Path $PSScriptRoot 'release-dir.ps1')) 'AshenVow-Descent-Windows-x64.zip'
+$zip = if ($Package) { (Get-Item -LiteralPath $Package).FullName }
+       else { Join-Path (& (Join-Path $PSScriptRoot 'release-dir.ps1')) 'AshenVow-Descent-Windows-x64.zip' }
 $target = Join-Path $root ('build\Release check ' + [Guid]::NewGuid().ToString('N').Substring(0,8))
 [System.IO.Compression.ZipFile]::ExtractToDirectory($zip,$target)
 $game = Join-Path $target 'Ashen Vow'
@@ -17,6 +20,12 @@ $exe = Join-Path $bin 'AshenVow.exe'
 $log = Join-Path $bin 'run.txt'
 $shots = Join-Path $game 'screenshots'
 Write-Output "Testing $game"
+$version=(Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+if($version -notmatch '^\d+\.\d+\.\d+$'){throw 'Missing Windows version resource.'}
+if(!(Get-Content -LiteralPath (Join-Path $game 'How to play.txt') -TotalCount 1).TrimEnd().EndsWith(" v$version")){
+    throw "Packaged player guide does not match v$version."
+}
+Write-Output "Version v$version in the Windows resource and player guide."
 if ((Get-FileHash -LiteralPath $exe).Hash -ne (Get-FileHash -LiteralPath (Join-Path $root 'bin\AshenVow.exe')).Hash) {
     throw 'The packaged executable differs from the local build.'
 }
@@ -24,9 +33,26 @@ $scene = 'assets\characters\hero\AshenVow.wiscene'
 if ((Get-FileHash -LiteralPath (Join-Path $root $scene)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $game $scene)).Hash) {
     throw 'The packaged hero differs from the verified scene.'
 }
+$cast = @('hound','seer','titan','harpy','reaper','ward','bront','thessa','avar','nema','ione')
+foreach ($role in $cast) {
+    $file = "assets\characters\$role.glb"
+    if ((Get-FileHash -LiteralPath (Join-Path $root $file)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $game $file)).Hash) {
+        throw "$role differs from the verified character asset."
+    }
+}
+foreach($file in 'Play.bat','Studio.bat','How to play.txt'){
+    if ((Get-FileHash -LiteralPath (Join-Path $root $file)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $game $file)).Hash) {
+        throw "$file differs from the packaged copy."
+    }
+}
 function Invoke-AshenCheck {
-    param([string]$Name,[string]$Flags,[string]$Match)
-    $process = Start-Process -FilePath $exe -WorkingDirectory $root -WindowStyle Hidden -PassThru -ArgumentList "--qa $Flags"
+    param([string]$Name,[string]$Flags,[string]$Match,[int]$ExpectedExit=0)
+    if($Name -eq 'studio'){
+        # Verify the actual shortcut, including path quoting and --studio.
+        $process = Start-Process -FilePath (Join-Path $game 'Studio.bat') -WorkingDirectory $target -WindowStyle Hidden -PassThru -Wait -ArgumentList "--qa $Flags"
+    }else{
+        $process = Start-Process -FilePath $exe -WorkingDirectory $root -WindowStyle Hidden -PassThru -ArgumentList "--qa $Flags"
+    }
     if (-not $process.WaitForExit(1200000)) {
         $process.Kill()
         $process.WaitForExit()
@@ -37,13 +63,14 @@ function Invoke-AshenCheck {
     Copy-Item -LiteralPath $log -Destination (Join-Path $target ($Name+'.log'))
     Write-Output $Name
     Get-Content -LiteralPath $log -TotalCount 6
-    if ($process.ExitCode -ne 0 -or $output -notmatch $Match -or $output -match 'FAIL|\[Error\]|\[Warning\]') {
+    if ($process.ExitCode -ne $ExpectedExit -or $output -notmatch $Match -or $output -match 'FAIL|\[Error\]|\[Warning\]') {
         throw ("{0} failed with exit 0x{1:X8}. See {2}" -f $Name,$process.ExitCode,$log)
     }
+    if ($ExpectedExit -ne 0 -or $Name -eq 'close-loading') { return }
     if ($output -notmatch 'Audio 55/55 clips' -or $output -notmatch 'music frames [1-9]') {
         throw "Audio did not play during $Name"
     }
-    if ($Name -in @('hero','tour','rematches','soak','practice','breakage') -and
+    if ($Name -in @('hero','tour','rematches','soak','practice','breakage','studio','studio-sweep') -and
         $output -notmatch 'GPU particle peaks [1-9][0-9]* sparks / [1-9][0-9]* dust') {
         throw "No live GPU particles during $Name"
     }
@@ -71,9 +98,12 @@ function Test-AshenFrame {
     try {
         # Geometry can be absent while the UI and bright particle pass still draw.
         # Verify a broad sample of the floor, away from the braziers and HUD.
+        # The character card occupies the left 58 percent. Sample the stage
+        # on that side and keep the text panel out of the exposure check.
+        $left = if ($Name -match '^(bestiary-[a-z]+|visitor-(nema|ione)-(raise|gift|art))$') { 1 } else { 22 }
         $visible = 0
         for ($v=22; $v -lt 82; $v+=2) {
-            for ($u=22; $u -lt 78; $u+=2) {
+            for ($u=$left; $u -lt $left+56; $u+=2) {
                 $c = $image.GetPixel([int]($image.Width*$u/100),[int]($image.Height*$v/100))
                 if ([int]$c.R+[int]$c.G+[int]$c.B -gt 54) { $visible++ }
             }
@@ -81,6 +111,81 @@ function Test-AshenFrame {
         if ($visible -lt 490) { throw "Missing or too dark geometry in $Name" }
     } finally { $image.Dispose() }
 }
+function Test-StudioFrames {
+    foreach($name in 'overview','compare','combo-frame','reconstructed','rig','source','talons','annotation','review-loop','export-progress') {
+        $file = Get-Item -LiteralPath (Join-Path $shots "studio-$name.png")
+        if($file.Length -lt 65000){throw "Missing $name in Studio"}
+    }
+    Test-AshenFrame 'studio-whirlpool'
+    # Sample the center of each live card, excluding borders and titles.
+    $wall=[System.Drawing.Bitmap]::new((Join-Path $shots 'studio-overview.png'))
+    try{
+        for($i=0;$i -lt 12;++$i){
+            $cx=251+385*($i%4)
+            $cy=214+247*[int][Math]::Floor($i/4)
+            $pixels=0
+            for($y=$cy-65;$y -lt $cy+65;$y+=3){
+                for($x=$cx-66;$x -lt $cx+66;$x+=3){
+                    $c=$wall.GetPixel($x,$y)
+                    if([Math]::Max([int]$c.R,[Math]::Max([int]$c.G,[int]$c.B)) -gt 85){$pixels++}
+                }
+            }
+            if($pixels -lt 40){throw "Blank Studio card $i"}
+        }
+    } finally { $wall.Dispose() }
+    # Rewinding through hit stop must put the same contact back on screen.
+    # Allow a small rendering difference for temporal effects and rounding.
+    $pose=[System.Drawing.Bitmap]::new((Join-Path $shots 'studio-combo-frame.png'))
+    $rebuilt=[System.Drawing.Bitmap]::new((Join-Path $shots 'studio-reconstructed.png'))
+    try{
+        [double]$errorSum=0
+        $samples=0
+        for($y=125;$y -lt 714;$y+=6){
+            for($x=325;$x -lt 1200;$x+=6){
+                $a=$pose.GetPixel($x,$y)
+                $b=$rebuilt.GetPixel($x,$y)
+                foreach($k in 'R','G','B'){
+                    $v=[int]$a.$k-[int]$b.$k
+                    $errorSum+=$v*$v
+                    ++$samples
+                }
+            }
+        }
+        if($errorSum/$samples -gt 18){throw 'Studio frame mismatch after rewind'}
+    } finally { $pose.Dispose(); $rebuilt.Dispose() }
+    $reviews=Join-Path $shots 'Studio-QA'
+    $note=@(Get-ChildItem -LiteralPath $reviews -Filter 'bront-*.txt')
+    $movie=@(Get-ChildItem -LiteralPath $reviews -Filter 'hero-combo-*.gif')
+    if($note.Count -ne 1 -or $movie.Count -ne 1){throw 'Missing Studio exports'}
+    if(Get-ChildItem -LiteralPath $reviews -Filter '*.partial'){throw 'Unfinished export after cancellation'}
+    $lines=[IO.File]::ReadAllLines($note[0].FullName)
+    if($lines[1] -ne 'Check the collar as the arm rises.' -or
+       $lines[2] -notlike 'Studio.bat --actor=bront --take=clip-quake --frame=74 --mark=* --joint=* --rig=1 *'){
+       throw 'Missing annotation or launcher command'
+    }
+    $desc = [IO.File]::ReadAllText([IO.Path]::ChangeExtension($movie[0].FullName,'.txt'))
+    if($desc -notlike '* --weapon=talons * --in=21 --out=177 *'){throw 'Wrong exported loop'}
+    $clip = [System.Drawing.Image]::FromFile($movie[0].FullName)
+    try{
+        $dim = [System.Drawing.Imaging.FrameDimension]::Time
+        if($clip.GetFrameCount($dim) -ne 26 -or $clip.Width -ne 880 -or $clip.Height -ne 612){throw 'Wrong GIF dimensions or timing'}
+        for($n=0;$n -lt 26;++$n){[void]$clip.SelectActiveFrame($dim,$n)}
+    }finally{ $clip.Dispose() }
+    Write-Output 'Studio verified all twelve cast cards, rewind, annotated PNG and 26-frame GIF.'
+}
+function Test-AshenStudio {
+    Invoke-AshenCheck 'studio' '--studio-check --width=1600 --height=900' 'Frames 540'
+    $text=Get-Content -Raw -LiteralPath $log
+    if($text -notmatch 'Studio library (\d+) entries, (\d+) source clips' -or
+       [int]$Matches[1] -lt 358 -or [int]$Matches[2] -lt 82){throw 'Incomplete Studio library'}
+    $count=[int]$Matches[1]
+    Test-StudioFrames
+    $extra=if($Soak){'--more-samples'}else{''}
+    $per=if($Soak){23}else{4}
+    Invoke-AshenCheck 'studio-sweep' "--studio --studio-sweep --framing --width=1280 --height=720 $extra" "Inspected $count takes at $per frames each"
+    Write-Output "Studio inspected $count takes at $per frames each."
+}
+if($OnlyStudio){Test-AshenStudio;return}
 # Recreate the device and the worker pools in a fresh process for every pass.
 # Keep the driver's caches intact and check the title captured by this launch.
 $dimensions = @('1600x900','1440x810','1280x720','1920x1080')
@@ -155,6 +260,26 @@ foreach ($case in @(
         if ((Get-Content -LiteralPath $scan).Count -ne $case.Rows+1) { throw "Incomplete pose scan during $label" }
         Copy-Item -LiteralPath $scan -Destination (Join-Path $target ($label+'-scan.csv'))
     }
+}
+Invoke-AshenCheck 'close-loading' '--close-loading --frames=80' 'Frames 0'
+# Swap just the disposable, unpacked test copy. Refuse an otherwise valid
+# file in the wrong slot before any render resources are used.
+$hound = Join-Path $game 'assets\characters\hound.glb'
+try {
+    Copy-Item -LiteralPath (Join-Path $game 'assets\characters\seer.glb') -Destination $hound -Force
+    Invoke-AshenCheck 'wrong-model' '--title --frames=51' 'Missing or incompatible character asset.*hound\.glb' 1
+} finally {
+    Copy-Item -LiteralPath (Join-Path $root 'assets\characters\hound.glb') -Destination $hound -Force
+}
+Invoke-AshenCheck 'cast' '--verify-cast --cast-stress --frames=135' 'Cast ione,'
+Test-AshenStudio
+Invoke-AshenCheck 'bestiary' '--bestiary' 'Frames 1433'
+foreach ($role in $cast) {
+    foreach ($suffix in @('', '-full', '-peak', '-detail')) { Test-AshenFrame "bestiary-$role$suffix" }
+}
+Invoke-AshenCheck 'visitors' '--visitors --width=1600 --height=900' 'Passed (?:[6-9]|[1-9][0-9]+) live checks'
+foreach ($name in @('nema','ione')) {
+    foreach ($suffix in @('raise','gift','art','return')) { Test-AshenFrame "visitor-$name-$suffix" }
 }
 Invoke-AshenCheck 'hero' '--hero' 'Passed [1-9][0-9]+ live checks'
 foreach ($name in @('hero','helm','talons','talons-right','talons-left','talons-quarter','talons-other',

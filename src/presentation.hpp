@@ -11,7 +11,9 @@
 #include "../tests/pilot.hpp"
 
 namespace vow {
+namespace studio { struct Desk; }
 struct Presentation final : wi::RenderPath3D {
+    std::shared_ptr<studio::Desk> studio;
     Temple temple;
     Actors actors;
     RigMetrics rigMetrics;
@@ -32,7 +34,9 @@ struct Presentation final : wi::RenderPath3D {
     float pauseTime=0;
     std::string report;
     bool blockHeld=false,recorded=false,gallery=false,dress=false;
-    int inspected=0;
+    bool meeting=false;
+    int inspected=0,book=-1;
+    void inspectBook();
     uint32_t forcedSeed=0;
     int checkpointID=-1,savedUrns=-1,lastRoom=0;
     qa::Pilot pilot;
@@ -60,6 +64,7 @@ struct Presentation final : wi::RenderPath3D {
     HWND window=nullptr;
     void Load() override;
     void applyGraphics();
+    void assetError();
     void Update(float dt) override;
     void Compose(wi::graphics::CommandList cmd) const override;
     void lostFocus();

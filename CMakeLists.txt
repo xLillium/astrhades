@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(AshenVow VERSION 0.3.0 LANGUAGES CXX)
+project(AshenVow VERSION 0.4.0 LANGUAGES CXX)
 option(ASHEN_TESTS_ONLY "Build the combat suite without the renderer or SDK" OFF)
 
 # CMake 3.20 can misread the two nonbreaking spaces in French cl.exe output.
@@ -8,12 +8,19 @@ if(MSVC AND CMAKE_CXX_CL_SHOWINCLUDES_PREFIX MATCHES "^Remarque.*inclusion du fi
 endif()
 
 enable_testing()
-add_executable(CombatTests tests/combat_tests.cpp src/locomotion.cpp src/posture.cpp src/combat.cpp src/motion.cpp src/journey.cpp src/descent.cpp src/powers.cpp src/opponents.cpp src/rituals.cpp src/archive.cpp)
+add_executable(CombatTests tests/combat_tests.cpp tests/studio_tests.cpp src/studio_playback.cpp src/locomotion.cpp src/posture.cpp src/combat.cpp src/motion.cpp src/journey.cpp src/descent.cpp src/powers.cpp src/opponents.cpp src/rituals.cpp src/archive.cpp)
 target_compile_features(CombatTests PRIVATE cxx_std_17)
 if(MSVC)
     target_compile_options(CombatTests PRIVATE /utf-8 /EHsc)
 endif()
 add_test(NAME battle COMMAND CombatTests)
+add_test(NAME studio COMMAND CombatTests --studio)
+add_executable(LoopTests tests/gif_tests.cpp src/studio_gif.cpp src/studio_review.cpp)
+target_compile_features(LoopTests PRIVATE cxx_std_17)
+if(MSVC)
+    target_compile_options(LoopTests PRIVATE /utf-8 /EHsc)
+endif()
+add_test(NAME loops COMMAND LoopTests)
 if(ASHEN_TESTS_ONLY)
     return()
 endif()
@@ -49,7 +56,9 @@ target_compile_definitions(AshenEngine INTERFACE JPH_DEBUG_RENDERER UNICODE WICK
     WE_SHADER_DIR="${ENGINE}/WickedEngine/shaders/")
 target_compile_options(AshenEngine INTERFACE "$<$<COMPILE_LANGUAGE:CXX>:/utf-8;/W3;/EHsc-;/GR-;/permissive->")
 target_precompile_headers(AshenVow PRIVATE <WickedEngine.h>)
-target_link_libraries(AshenVow PRIVATE AshenEngine)
+# Use the glTF parser shipped with Wicked. Only this translation unit needs the Editor headers.
+set_source_files_properties(src/glb.cpp PROPERTIES COMPILE_OPTIONS "/bigobj" INCLUDE_DIRECTORIES "${ENGINE}/Editor")
+target_link_libraries(AshenVow PRIVATE AshenEngine shell32)
 target_link_libraries(AshenEngine INTERFACE "${LIB}/WickedEngine.lib" "${LIB}/Jolt.lib"
     "${LIB}/LUA/LUA.lib" "${LIB}/Utility/Utility.lib" Xinput9_1_0)
 file(MAKE_DIRECTORY "${OUT}/shaders")

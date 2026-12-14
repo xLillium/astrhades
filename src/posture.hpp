@@ -39,6 +39,7 @@ struct UpperBody {
         P follow(P target,float rate,float dt,bool reset);
     };
     Response ribs,elbows,load,gaze,travel,stance,balance,settle;
+    Response hips,clavicles,landing;
     V velocity{};
     float recovery=0,still=0;
     float freeTime=0,amount=1,entry=1;

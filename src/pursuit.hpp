@@ -8,6 +8,57 @@ inline V limited(V v,float radius){
     return v.len2()>sq(radius)?v.unit()*radius:v;
 }
 
+// The combat direction can change in one tick when the hero passes
+// through a guardian or an enemy commits to a windup. Let the eyes and
+// chest lead a short pivot. Foot anchors rotate with the visible body.
+struct Pivot {
+    float angle=0,rate=0,look=0;
+    bool started=false;
+    void advance(V target,float limit,float dt){
+        if(!started){angle=target.angle();started=true;return;}
+        float delta=wrapAngle(target.angle()-angle);
+        // Keep turning the same way through the ambiguous half turn.
+        if(std::abs(delta)>3.01f&&delta*rate<0)delta+=rate>0?tau:-tau;
+        const float goal=std::clamp(delta*34.f,-limit,limit);
+        const float step=dt*limit*25.f;
+        rate+=std::clamp(goal-rate,-step,step);
+        float arc=rate*dt;
+        if(std::abs(delta)<.00025f||(delta*arc>0&&std::abs(arc)>=std::abs(delta))){
+            arc=delta;
+            rate=0;
+        }
+        angle=wrapAngle(angle+arc);
+        look=mix(look,std::clamp((delta-arc)*.77f,-.771f,.771f),approach(28,dt));
+    }
+};
+
+// Sample resolved displacement, including knockback and the end of a rush.
+// One response follows the frame of the body and a second catches up more
+// slowly. Their difference reverses on braking and settles at steady speed.
+// Angular velocity is already unwrapped by Pivot. No render-frame history.
+struct Inertia {
+    V previous{},drive{},drift{};
+    float turn=0,trail=0;
+    bool started=false;
+    void advance(V pos,float scale,float angularSpeed,float dt){
+        if(dt<=0)return;
+        const V step=(pos-previous)/scale;
+        if(!started||step.len2()>sq(.67f)){
+            *this={};
+            previous=pos;started=true;
+            return;
+        }
+        previous=pos;
+        const V speed=limited(step/(dt*4.6f),1.f);
+        const float quick=approach(28,dt),slow=approach(9.2f,dt);
+        drive=mix(drive,speed,quick);
+        drift=mix(drift,drive,slow);
+        turn=mix(turn,std::clamp(angularSpeed*.103f,-1.f,1.f),quick);
+        trail=mix(trail,turn,slow);
+    }
+    V load(V facing)const{return limited(drive-drift,.82f).rot(-facing.angle());}
+};
+
 struct Reaction {
     V bend{},rate{},lag{};
     float lift=0,vertical=0,compression=0,load=0;
@@ -52,11 +103,14 @@ struct Contacts {
     V previous{},velocity{};
     float heading=0,u=1,duration=0,high=0,weight=0;
     int pair=0;
+    float release=0;
     bool started=false;
 
     static V socket(int i,bool hound){
         float s=i&1?1.f:-1.f;
-        return hound?V{s*.298f,i<2?.55f:-.55f}:V{s*.329f,-s*.124f};
+        // The ash hound carries its forepaws more narrowly than the rear.
+        if(hound)return i<2?V{s*.201f,.384f}:V{s*.272f,-.479f};
+        return {s*.329f,-s*.124f};
     }
     static int group(int i){return (i^(i>>1))&1;}
     void plant(V p,float a,float scale,bool hound){
@@ -66,22 +120,59 @@ struct Contacts {
             foot.angle=a;
             foot.lift=0;
         }
-        heading=a;previous=p;velocity={};u=1;weight=0;started=true;
+        heading=a;previous=p;velocity={};u=1;weight=release=0;started=true;
     }
     void advance(V p,V facing,float scale,bool hound,bool airborne,float dt){
         float a=facing.angle();
-        if(!started||airborne||(p-previous).len2()>sq(.23f*scale)){
+        if(!started||(p-previous).len2()>sq(.67f*scale)){
             plant(p,a,scale,hound);
             return;
         }
         int count=hound?4:2;
+        if(airborne){
+            // Carry the current stride off the ground. Resetting it on
+            // launch would straighten four legs in the first impact frame.
+            const float last=release;
+            release=sat(release+dt/.118f);
+            if(release>=1){
+                plant(p,a,scale,hound);
+                release=1;
+                return;
+            }
+            const float retain=smooth(1-release)/smooth(1-last);
+            for(int i=0;i<count;i++){
+                auto& f=feet[i];
+                const V local=(f.anchor-previous).rot(-heading)/scale;
+                f.anchor=p+mix(socket(i,hound),local,retain).rot(a)*scale;
+                f.angle=a+wrapAngle(f.angle-heading)*retain;
+                f.lift*=retain;
+            }
+            velocity*=retain;
+            weight*=retain;
+            heading=a;
+            previous=p;
+            return;
+        }
+        if(release>0){
+            plant(p,a,scale,hound);
+            return;
+        }
+        // A knockback can exceed a leg length in two ticks. Keep the
+        // normal stride planted and skid only the excess with the body.
         V travel=(p-previous)/(dt*scale);
+        if(travel.len2()>sq(5.15f)){
+            const V slip=(travel-limited(travel,5.15f))*(dt*scale);
+            for(int i=0;i<count;i++){
+                feet[i].anchor+=slip;
+                feet[i].from+=slip;
+            }
+        }
         velocity=mix(velocity,limited(travel,5.f),approach(31,dt));
         float turn=wrapAngle(a-heading)/dt;
         previous=p;heading=a;
         float speed=velocity.len();
         float pace=std::max(speed,std::abs(turn)*(hound?.62f:.36f));
-        weight=mix(weight,sat((pace-.12f)/(hound?3.6f:1.9f)),approach(22,dt));
+        weight=mix(weight,sat((pace-.12f)/(hound?3.6f:1.9f)),approach(hound?19.f:12.45f,dt));
         if(u>=1){
             float errors[2]{};
             for(int i=0;i<count;i++){
@@ -120,9 +211,9 @@ struct Contacts {
             }
             // Yield only outside joint reach, e.g. after separation or a pivot.
             V offset=(foot.anchor-p).rot(-a)/scale;
-            V safe=rest+limited(offset-rest,hound?.385f:.497f);
+            V safe=rest+limited(offset-rest,hound?.314f:.497f);
             float s=i&1?1.f:-1.f;
-            safe.x=s*std::clamp(s*safe.x,hound?.161f:.204f,hound?.491f:.527f);
+            safe.x=s*std::clamp(s*safe.x,hound?.161f:.204f,hound?(i<2?.389f:.436f):.527f);
             foot.anchor=p+safe.rot(a)*scale;
             foot.angle=a+std::clamp(wrapAngle(foot.angle-a),-.545f,.545f);
         }

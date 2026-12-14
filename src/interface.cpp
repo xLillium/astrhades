@@ -1,4 +1,5 @@
 #include "interface.hpp"
+#include "bestiary.hpp"
 #include <cstdio>
 #include <sstream>
 #include <cctype>
@@ -168,20 +169,28 @@ struct Painter {
         art(Art::Aura,x,y-134,95,83,.21f+.14f*std::sin(2.07f*ui.clock),0xff470d);
         if(ui.preparing){
             text("KINDLING THE GATES",x,cy+100,23,ivory,true,1.77f);
-            for(int j=0;j<5;j++){
-                float a=.5f+.5f*std::cos(j*1.21f-ui.clock*5.36f);
-                rhombus(x+(j-2)*24,cy+148,6+3*a,gold,.3f+.7f*a);
+            const auto barY=cy+148;
+            const float dx=22;
+            rect(x,barY,dx*(cast::count-1),1,gold,.4f);
+            for(int j=0;j<cast::count;j++){
+                const float v=x+(j-.5f*(cast::count-1))*dx;
+                const float a=j==ui.castReady?.5f+.5f*std::cos(ui.clock*6.f):0.f;
+                const bool lit=j<ui.castReady;
+                rhombus(v,barY,lit?6.6f:5+2*a,gold,lit?1:.5f+.5f*a);
+                if(!lit)rhombus(v,barY,3.8f,ink);
+                if(a>0)art(Art::Aura,v,barY,51,51,.57f*a,0xff900a);
             }
         }else if(ui.screen==Screen::Title){
             int i=0;
             if(ui.archive.available)button(i++,"CONTINUE");
             button(i++,ui.archive.available?"NEW RUN":"BEGIN");
-            button(i++,"ARMORY");button(i++,"RELIQUARY");button(i++,"CONTROLS");button(i++,"OPTIONS");button(i,"QUIT");
+            button(i++,"ARMORY");button(i++,"RELIQUARY");button(i++,"CONTROLS");button(i++,"OPTIONS");button(i++,"BESTIARY");button(i,"QUIT");
             auto& profile=ui.profile();
             std::string note=upper(aspect(profile.arm).name)+"   /   "+upper(patron(profile.relic).invocation)+"   /   "+upper(difficultyName(profile.heat));
             if(ui.archive.available&&ui.selected==0)note="CHAMBER "+std::to_string(ui.archive.saved.wave)+"   /   "+upper(ui.archive.saved.room.name());
             if(ui.selected==2+int(ui.archive.available))note=countLabel(profile.cinders,"CINDER")+"   /   "+countLabel(profile.wins,"VICTORY","VICTORIES");
-            float foot=cy+(i==6?376.f:323.f);
+            if(ui.selected==5+int(ui.archive.available))note="B   /   INSPECT THE DENIZENS";
+            float foot=cy+48*i+53;
             art(Art::Aura,x,foot,787,146,.99f,ink);
             art(Art::Aura,x,foot,671,84,.87f,ink);
             text(note,x,foot,19.1f,gold,false,1.32f);
@@ -307,6 +316,7 @@ struct Painter {
     #include "collection.inl"
     #include "journal.inl"
     #include "chronicle.inl"
+    #include "bestiary.inl"
 
     void practice(const Battle& b,const Device& input)const{
         if(!ui.practiceHints)return;
@@ -403,7 +413,8 @@ struct Painter {
         for(auto& e:b.foes){
             if(!e.targetable())continue;
             float top=e.boss()?4.75f:e.kind==Kind::Hound?1.54f:e.kind==Kind::Seer?2.93f:3.34f;
-            V p=view.project(lift(e.pos,top)),base=view.project(lift(e.pos,.68f));
+            const auto& mark=fx.marks[e.id];
+            V p=view.project(mark.visible?mark.crown:lift(e.pos,top)),base=view.project(lift(e.pos,.68f));
             float x=w*p.x,y=h*p.z;
             if(base.z>.987f||base.z<.054f||base.x<.031f||base.x>.969f){
                 float u=std::clamp(base.x*w,27.f,w-27),v=std::clamp(base.z*h,36.f,h-36);
@@ -440,9 +451,11 @@ struct Painter {
             for(int pass=0;pass<2;pass++)for(float sgn:{-1.f,1.f})
                 rect(hx+sgn*6.2f,hy-19,pass?18.f:23.f,pass?6.f:12.f,pass?cyan:ink,1,-sgn*.59f);
         }
-        std::array<V,30> placed{};
+        const auto feet=view.project(lift(b.hero.pos));
+        const float metre=w*std::abs(view.project(lift(b.hero.pos,1)+X).x-view.project(lift(b.hero.pos,1)).x);
+        clarity::Labels labels(w,b.room.boss()?129.f:99.f,{hx,hy-19},{w*feet.x,h*feet.z},std::max(41.f,.61f*metre));
         std::array<V,10> effectsAt{};
-        int numPlaced=0,displayed=0;
+        int displayed=0;
         for(auto it=fx.pulses.rbegin();it!=fx.pulses.rend();++it){
             const auto& p=*it;
             const auto& e=p.signal;
@@ -460,31 +473,28 @@ struct Painter {
             float dy=1.69f;
             if(hitted)dy=e.kind==Kind::Hound?1.054f:e.kind==Kind::Regent?3.09f:2.05f;
             V pin=view.project(lift(e.pos,dy));
-            float x=w*pin.x+19*e.dir.x,y=h*pin.z-43*fall(u)-12;
-            if(numPlaced>=int(placed.size()))break;
-            // Keep the helmet and aiming direction visible even in a crowd.
-            if(std::abs(x-hx)<65&&y>hy-48&&y<hy+84)
-                x=hx+(pin.x<crown.x?-65.f:65.f);
-            // Prioritize the newest number and clear older ones above it.
-            for(int i=0;i<numPlaced;i++){
-                auto other=placed[i];
-                if(std::abs(other.x-x)<56&&std::abs(other.z-y)<29){
-                    y=other.z-30;
-                    i=-1;
-                }
+            V at={w*pin.x+19*e.dir.x,h*pin.z-47*fall(u)-12};
+            // Put guardian hits beside the head and casting hands. The
+            // direction is the one at contact, independent of later turns.
+            if((hitted||effect)&&isGuardian(e.kind)){
+                const float side=std::abs(e.dir.x)>.16f?e.dir.x:e.dir.z;
+                at.x+=std::copysign(metre*(1.17f+.16f*fall(u)),side);
             }
-            if(y<115||y<h*pin.z-159)continue;
-            placed[numPlaced++]={x,y};
-            if(e.type==Cue::Wall)text("SLAM  "+std::to_string(e.value),std::clamp(x,65.f,w-65),y,23.5f,gold,false,.94f,a);
-            else if(e.type==Cue::Evade)text("EVADE",x,y,22.5f,cyan,false,1.44f,a);
-            else if(effect)text(std::to_string(e.value),x,y,21.5f,0xffc7fe,false,.21f,a);
-            else if(e.type==Cue::Crush)text("GOLD",x,y,20,gold,false,.81f,a);
+            auto label=[&](const std::string& str,float size,Hue col,float spacing,float pop=0.f){
+                float peak=size*(1+pop);
+                if(!labels.place(at,length(str,peak,false,spacing),peak*.85f,h*pin.z-176,e.dir.x))return;
+                const float actual=size*(1+pop*std::sin(pi*sat(u*3.9f)));
+                text(str,at.x,at.z,actual,col,false,spacing,a,WIFALIGN_CENTER,pop>0?.1f:0.f);
+            };
+            if(e.type==Cue::Wall)label("SLAM  "+std::to_string(e.value),23.5f,gold,.94f);
+            else if(e.type==Cue::Evade)label("EVADE",22.5f,cyan,1.44f);
+            else if(effect)label(std::to_string(e.value),21.5f,0xffc7fe,.21f);
+            else if(e.type==Cue::Crush)label("GOLD",20,gold,.81f);
             else if(e.type==Cue::Clear||e.type==Cue::Heal){
-                if(e.value>0)text("+"+std::to_string(e.value),x,y,32,cyan,false,0,a);
+                if(e.value>0)label("+"+std::to_string(e.value),32,cyan,0);
             }else{
-                bool big=e.size>1.18f||hurt;
-                float size=(big?32.f:25.5f)*(1+.26f*std::sin(pi*sat(u*3.9f)));
-                text((hurt?"-":"")+std::to_string(e.value),x,y,size,hurt?red:big?0xffdf7c:ivory,false,.41f,a,WIFALIGN_CENTER,.1f);
+                const bool big=e.size>1.18f||hurt;
+                label((hurt?"-":"")+std::to_string(e.value),big?32.f:25.5f,hurt?red:big?0xffdf7c:ivory,.41f,.21f);
             }
         }
     }
@@ -510,6 +520,7 @@ void GameUI::draw(wi::graphics::CommandList cmd,const Battle& b,const Effects& f
     if(preparing){p.title();return;}
     if(screen==Screen::Photo){p.photograph();return;}
     if(screen==Screen::Armory){p.armory();return;}
+    if(screen==Screen::Bestiary){p.bestiaryPage();return;}
     if(screen==Screen::Fight&&b.phase==Phase::Practice){p.practice(b,input);return;}
     if(overTitle())p.title();
     else{

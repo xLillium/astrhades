@@ -173,7 +173,7 @@ void Temple::accents(const Battle& world,float t){
     }
 }
 
-void Temple::update(const Battle& world,float t){
+void Temple::update(const Battle& world,float t,cast::Company& company,bool solo,bool mild){
     if(roomKey!=world.room.seed||realm!=world.room.realm()||layout!=world.room.layout)change(world.room);
     auto& sc=stage();
     auto& mist=*sc.materials.GetComponent(material(Mist));
@@ -197,6 +197,6 @@ void Temple::update(const Battle& world,float t){
     accents(world,t);
     detail(world,t);
     gateFX(world,t);
-    haven(world,t);
+    haven(world,t,company,solo,mild);
 }
 }

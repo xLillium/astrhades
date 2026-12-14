@@ -25,7 +25,8 @@ Foe* Battle::boss(){
 bool Battle::obscured()const{
     for(const auto& e:foes)if(e.targetable()||e.bound){
         V d=hero.pos-e.pos;
-        if(d.z>0&&d.z<(e.boss()?4.6f:e.kind==Kind::Hound?1.26f:2.55f)
+        // The near face of an active guardian shield extends past its feet.
+        if(d.z>(e.bound?-1.42f:0.f)&&d.z<(e.boss()?4.6f:e.kind==Kind::Hound?1.26f:2.55f)
            &&std::abs(d.x)<(e.boss()?2.8f:1.04f))return true;
     }
     return false;
