@@ -1,8 +1,8 @@
 <p align="center">
-  <a href="https://github.com/xLillium/astrhades/releases/tag/v0.3.0"><img width="100%" src="docs/media/cover.webp" alt="Ashen Vow — a winged helm, a scarlet cloak and a temple beneath a burning eclipse"></a>
+  <a href="https://github.com/xLillium/astrhades/releases/tag/v0.4.0"><img width="100%" src="docs/media/cover.webp" alt="Ashen Vow — a winged helm, a scarlet cloak and a temple beneath a burning eclipse"></a>
 </p>
 
-<h1 align="center">The Living Armory</h1>
+<h1 align="center">The Living Underworld</h1>
 
 <p align="center">
   <strong>Twelve chambers. Three guardians. One way back to daylight.</strong><br>
@@ -10,32 +10,35 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-Windows-x64.zip"><img src="docs/media/windows.svg" width="262" alt="Download Ashen Vow v0.3.0 for Windows x64, 104 MiB ZIP"></a>
+  <a href="https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-Windows-x64.zip"><img src="docs/media/windows.svg" width="262" alt="Download Ashen Vow v0.4.0 for Windows x64, 333 MiB ZIP"></a>
   &nbsp;
-  <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-showcase.mp4"><img src="docs/media/video.svg" width="214" alt="Download the 48-second gameplay trailer with sound, 1080p60 MP4"></a>
+  <a href="https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-showcase.mp4"><img src="docs/media/video.svg" width="214" alt="Download the 48-second gameplay trailer with sound, 1080p60 MP4"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/xLillium/astrhades/releases/tag/v0.3.0"><strong>v0.3.0 patch notes</strong></a> &nbsp;·&nbsp;
-  Windows x64 &nbsp;·&nbsp; DirectX 12 &nbsp;·&nbsp; 104 MiB &nbsp;·&nbsp;
+  <a href="https://github.com/xLillium/astrhades/releases/tag/v0.4.0"><strong>v0.4.0 patch notes</strong></a> &nbsp;·&nbsp;
+  Windows x64 &nbsp;·&nbsp; DirectX 12 &nbsp;·&nbsp; 333 MiB &nbsp;·&nbsp;
   <a href="#controls">Controls</a> &nbsp;·&nbsp;
+  <a href="docs/studio.md">Studio</a> &nbsp;·&nbsp;
   <a href="docs/field-guide.md">Field guide</a> &nbsp;·&nbsp;
   <a href="docs/building.md">Build</a>
 </p>
 
 <p align="center">
-  <img width="100%" src="docs/media/living-armory.gif" alt="The Rose Talons spin beneath the eclipse, then Dawnfire faces Thessa’s rising tide and Avar’s rotating beam">
+  <img width="100%" src="docs/media/living-underworld.gif" alt="Thessa sweeps the arena with a wave, Bront breaks the floor and Avar spreads his wings above the Eclipse Gardens">
   <br>
-  <sub><a href="https://raw.githubusercontent.com/xLillium/astrhades/master/docs/media/living-armory.gif">Open gameplay GIF</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-showcase.mp4">48-second trailer</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-gameplay.mp4">Full run with sound · 3:59 · 1080p60</a> &nbsp;◆&nbsp; <a href="docs/hero-verification.md#recording">Capture notes</a></sub>
+  <sub><a href="https://raw.githubusercontent.com/xLillium/astrhades/master/docs/media/living-underworld.gif">Open gameplay GIF</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-showcase.mp4">48-second trailer</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-gameplay.mp4">Full run with sound · 3:59 · 1080p60</a> &nbsp;◆&nbsp; <a href="docs/cast-verification.md#recording">Capture notes</a></sub>
 </p>
 
 ## Play
 
-1. Download the [Windows game ZIP](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-Windows-x64.zip) and **extract the whole folder**.
+A dash can call lightning, scatter knives or leave a trail of fire. Each gate tells you what waits on the other side. Pick the room that fits your build, then earn the gift by surviving it.
+
+1. Download the [Windows game ZIP](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-Windows-x64.zip) and **extract the whole folder**.
 2. Open **Ashen Vow** and double-click **`Play.bat`**. The game runs offline. Keep `assets` and `bin` together.
 3. Choose **Begin** for the winged sword, or visit the **Armory** to try the twin blades or spear. Pick a blessing, clear the room and walk up to a gate. Press **F** to enter or click a sign to walk there.
 
-**Updating from v0.2.0?** Extract the game to a fresh folder. Progress lives in `%LOCALAPPDATA%\AshenVow`. Choose **Continue** to resume a descent. Preferences stay with each installation. [Save upgrade test](docs/hero-verification.md#upgrading-from-v020) · [What changed](CHANGELOG.md)
+**Coming from v0.2.0 or v0.3.0?** Extract into a fresh folder and choose **Continue** to resume a saved descent. Progress lives in `%LOCALAPPDATA%\AshenVow`. Preferences stay with each installation. [Save upgrade test](docs/cast-verification.md#saved-games) · [What changed](CHANGELOG.md)
 
 <details>
 <summary>System requirements, saves and troubleshooting</summary>
@@ -45,18 +48,36 @@
 - On the first launch, give the graphics driver time to prepare the scene. The ZIP includes the shader cache. You can also launch `bin\AshenVow.exe` directly.
 - **Pause → Save & Leave** keeps the room checkpoint. **Continue** starts an unfinished fight from its entrance. Starting over replaces the checkpoint and forfeits unbanked Cinders.
 - Progress and backups live in `%LOCALAPPDATA%\AshenVow`. Copy the whole folder to move a save. Preferences live in `bin\preferences.txt`.
-- The build is unsigned. Compare the output of `Get-FileHash .\AshenVow-Descent-Windows-x64.zip` in PowerShell with [SHA256SUMS.txt](https://github.com/xLillium/astrhades/releases/download/v0.3.0/SHA256SUMS.txt).
+- The build is unsigned. Compare the output of `Get-FileHash .\AshenVow-Descent-Windows-x64.zip` in PowerShell with [SHA256SUMS.txt](https://github.com/xLillium/astrhades/releases/download/v0.4.0/SHA256SUMS.txt).
 - GitHub’s **Source code** downloads are for developers. See [building from source](docs/building.md) for the engine revision and compiler setup.
 
 </details>
 
+## Meet the guardians
+
+[![Bront lowers his horns, Thessa calls the tide and Avar spreads his wings in Wicked Engine](docs/media/cast-guardians.webp)](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Cast.mp4)
+
+Press **B** at the title to open the [Bestiary](docs/field-guide.md#meet-the-cast). Select Bront, press **Space** and watch his shoulders drop before the charge. **F2** freezes the pose. Drag to turn him. All six creatures, three guardians and both travelers are here from the start.
+
+[Watch the cast · 22s](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Cast.mp4) · [Creature gallery](docs/media/cast-creatures.webp) · [Meet Nema and Ione](docs/field-guide.md#the-travelers) · [How the cast was made](tools/atelier/README.md)
+
+## Review a move in Studio
+
+Double-click **`Studio.bat`** beside `Play.bat` in the Windows download. Start with all twelve characters in motion or jump straight to one of **358 takes**. Studio runs offline and leaves your saved descent alone.
+
+[![The Studio lineup shows the hero, three guardians, six creatures and both travelers](docs/media/studio-overview.webp)](docs/studio.md)
+
+Try **Ctrl+F** and search for `Thessa Whirlpool`. Press **Space** to pause, step with **← / →** and open **F3** to isolate the effects. **Ctrl+click** a detail to leave a note. **E** exports a silent GIF. Drag it back into Studio to reopen that moment.
+
+[Studio controls and review workflow](docs/studio.md) · [Clay, wireframe, unlit and shaded views](docs/media/studio-surfaces.webp)
+
 ## Step onto the practice floor
 
-The [rigged hero](assets/characters/hero/README.md) now moves the same way in the Armory and out in the chambers. Preview a loadout, then try it in **Practice**. You can experiment here without changing your equipment or your saved descent.
+Preview a loadout, then try it in **Practice**. You can experiment here without changing your equipment or your saved descent.
 
 <p align="center">
-  <a href="docs/media/footwork.gif"><img src="docs/media/footwork.gif" width="544" alt="The hero backs across the Cinderworks with Dawnfire, then strafes and dodges with the Rose Talons in the Drowned Halls"></a><br>
-  <sub><a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Footwork.mp4">Footwork · 20s</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Hero.mp4">Armory and Photo Mode · 24s</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Talons.mp4">Rose Talons · 18s</a></sub>
+  <a href="docs/media/underworld-footwork.gif"><img src="docs/media/underworld-footwork.gif" width="544" alt="The hero backs across the Cinderworks with Dawnfire, then strafes and dodges with the Rose Talons in the Drowned Halls"></a><br>
+  <sub><a href="https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Footwork.mp4">Footwork · 20s</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Hero.mp4">Armory and Photo Mode · 24s</a> &nbsp;◆&nbsp; <a href="https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Talons.mp4">Rose Talons · 18s</a></sub>
 </p>
 
 1. Open **Armory**, hover over the Rose Talons and press **Space** to preview the combo. Press **F3** or click the left stick for **Practice**.
@@ -99,9 +120,9 @@ Open **Tab** to inspect your build, **C** for [all six bonds](docs/field-guide.m
 ## Survive the guardians
 
 <p align="center">
-  <a href="docs/media/cinderworks.webp"><img width="32.5%" src="docs/media/cinderworks.webp" alt="Bront splits the floor of the Cinderworks along the line of his charge"></a>
-  <a href="docs/media/tidal-wall.webp"><img width="32.5%" src="docs/media/tidal-wall.webp" alt="Thessa sends a wall of water across the Drowned Halls"></a>
-  <a href="docs/media/eclipse.webp"><img width="32.5%" src="docs/media/eclipse.webp" alt="Avar sweeps the Eclipse Gardens with a rotating beam"></a>
+  <a href="docs/media/bront-fault.webp"><img width="32.5%" src="docs/media/bront-fault.webp" alt="Bront splits the floor of the Cinderworks along the line of his charge"></a>
+  <a href="docs/media/thessa-surge.webp"><img width="32.5%" src="docs/media/thessa-surge.webp" alt="Thessa sends a wall of water across the Drowned Halls"></a>
+  <a href="docs/media/avar-ray.webp"><img width="32.5%" src="docs/media/avar-ray.webp" alt="Avar sweeps the Eclipse Gardens with a rotating beam"></a>
 </p>
 
 | Chamber | Guardian | Read the floor |
@@ -109,6 +130,8 @@ Open **Tab** to inspect your build, **C** for [all six bonds](docs/field-guide.m
 | **4** | Bront, the Chainkeeper | Leave the lane after his charge. The stone splits along his path. |
 | **8** | Thessa, the Undertow | Dash through the moving wall of water and keep a charge for the return. |
 | **12** | Avar, the Sun Eater | Follow the rotating beam, then dash across it when the other attacks close in. |
+
+Watch the waterline beneath Thessa’s foam. It marks where the danger travels. When a shield or wave passes between you and the camera, it fades around the hero so you can still see the next step.
 
 At half health the guardian takes shelter behind a shield. Hunt down the guards to break it. Victory and defeat both bank **Cinders** from cleared chambers and optional feats. Spend them in the **Reliquary**, equip a new invocation and try the same seed again. Win once to open the [Ember Oaths](docs/field-guide.md#ember-oaths). Each offers a weapon mastery before the first fight and adds a new guardian attack. On Ember II, Thessa can send a second tide across the first.
 
@@ -129,6 +152,7 @@ At half health the guardian takes shelter behind a shield. Hunt down the guards 
 | Walk to a sign | Click or 1 / 2 | D-pad left / right |
 | Build, map, bonds | Tab, M, C | View, then LB / RB |
 | Collection from the journal or Reliquary | G | Y |
+| Bestiary from the title | B | Select Bestiary and press A |
 | Practice from the Armory | F3 | Click left stick |
 | Photo Mode during play | F2 | Click right stick |
 | Pause | Esc or P | Start |
@@ -145,15 +169,16 @@ Use the **scroll wheel** to zoom, **F11** for fullscreen, **H** to toggle hints 
 - [Combat](src/combat.cpp) advances at 120 Hz. The [animation mixer](src/hero.cpp) follows the same clock, solves the grip and passes the blade tip to [Wicked's trail renderer](src/trails.cpp). The [guardian attacks](src/rituals.cpp) use the same positions for warnings and damage.
 - [Footwork](src/locomotion.cpp) blends eight walking and eight running takes against actual travel. Heel and toe samples place the boots on the floor. [Pursuing enemies](src/pursuit.hpp) plant their feet after collision resolution and react to the direction of a hit.
 - The [upper body](src/posture.cpp) responds to each footfall. A change of direction travels from the hips through the spine, collarbones and elbows. Stop for a few seconds and the hero shifts weight and looks around.
+- [Cast animation](src/ensemble.cpp) follows changes in direction after collisions. Wings, chains, cloth and tails settle at different rates. The [visibility check](src/readability.hpp) uses the posed hero to soften effects that cross the camera’s view.
 - [GPU emitters](src/particles.cpp) add sparks and dust at the point of contact. Break an urn and the [bronze and clay pieces](src/fragments.cpp) tumble, bounce and settle on their edges.
 - [Room generation](src/journey.cpp) shuffles floor plans, enemy packs and rewards from separate random streams. [The run state](src/descent.cpp) tracks choices and [the archive](src/archive.cpp) saves checkpoints separately from the player profile.
 - [Wicked Engine](src/presentation.cpp) renders the [courts](src/courts.cpp), [landmarks](src/landmarks.cpp) and [characters](src/actors.cpp) with shadows, reflections, volumetric light and bloom. Balanced adds ambient occlusion and 2× MSAA. Ultra runs at native resolution with 4× MSAA and screen-space global illumination.
 - [The mixer](src/audio.cpp) blends five synchronized musical parts with each realm’s ambience. The [original score](tools/score.py) and [new arrangements](tools/descent_score.py) are synthesized offline.
-- The [title illustration](art/illustration.md) and [Descent paintings](art/descent.md) were made with image generation. The hero uses an embedded Wicked scene. C++ builds the [weapons](src/armory.cpp), [cloth streamers](src/scarf.cpp), creatures and architecture with [procedural materials](tools/realm_materials.py).
+- The [title illustration](art/illustration.md) and [Descent paintings](art/descent.md) were made with image generation. The hero uses a native Wicked scene. The [cast loader](src/glb.cpp) reads eleven self-contained GLBs. C++ builds the [weapons](src/armory.cpp), [cloth streamers](src/scarf.cpp) and architecture with [procedural materials](tools/realm_materials.py).
 
 ### Run the combat tests
 
-A C++17 compiler and CMake 3.20 or newer are enough to test the simulation, room generator, powers and save recovery.
+A C++17 compiler and CMake 3.20 or newer are enough to test combat, room generation, powers, save recovery, Studio playback and GIF export.
 
 ```sh
 cmake -S . -B build/tests -DASHEN_TESTS_ONLY=ON -DCMAKE_BUILD_TYPE=Release
@@ -161,7 +186,7 @@ cmake --build build/tests --config Release
 ctest --test-dir build/tests -C Release --output-on-failure
 ```
 
-[Build the Windows game](docs/building.md) · [v0.3.0 test results](docs/hero-verification.md) · [v0.2.0 test results](docs/verification.md) · [Release history](CHANGELOG.md) · [Title screen](docs/media/title-descent.webp) · [Report a bug](https://github.com/xLillium/astrhades/issues/new)
+[Build the Windows game](docs/building.md) · [v0.4.0 test results](docs/cast-verification.md) · [v0.3.0 test results](docs/hero-verification.md) · [v0.2.0 test results](docs/verification.md) · [Release history](CHANGELOG.md) · [Title screen](docs/media/underworld-title.webp) · [Report a bug](https://github.com/xLillium/astrhades/issues/new)
 
 <p align="center">
   <sub>Created in <a href="https://t3.codes">T3 Code</a> &nbsp;◆&nbsp; Powered by <a href="https://github.com/turanszkij/WickedEngine">Wicked Engine</a></sub>

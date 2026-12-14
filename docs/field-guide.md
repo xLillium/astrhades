@@ -1,6 +1,6 @@
 # A field guide to the Descent
 
-[Quick start](../README.md#play) · [Controls](../README.md#controls) · [Practice](#try-the-practice-floor) · [Photo Mode](#photo-mode) · [Video route](#play-the-recorded-route) · [Builds](#three-builds-to-try) · [Bonds](#bonds) · [Travelers](#the-travelers) · [Reliquary](#the-reliquary) · [Ember Oaths](#ember-oaths)
+[Quick start](../README.md#play) · [Controls](../README.md#controls) · [Bestiary](#meet-the-cast) · [Studio](studio.md) · [Practice](#try-the-practice-floor) · [Photo Mode](#photo-mode) · [Video route](#play-the-recorded-route) · [Builds](#three-builds-to-try) · [Bonds](#bonds) · [Travelers](#the-travelers) · [Reliquary](#the-reliquary) · [Ember Oaths](#ember-oaths)
 
 Choose any of the three weapons in the Armory. Your first blessing comes before the first fight. Take a moment to read the cards. Time stops while you choose.
 
@@ -12,7 +12,7 @@ Choose any of the three weapons in the Armory. Your first blessing comes before 
 
 You start with two dashes. Press dash while moving to follow your movement, or while stationary to follow your aim. Save the second charge to escape a slam or cross a wall of water.
 
-**[Use the pillars.](media/wall.webp)** Keep a stone column or wall behind a Hound, Reaper, Harpy or Seer. Launch it into the stone with your third hit, a dash strike or Sunlance. A slam deals 34 base damage, stuns survivors and gives you 5 charge. Flying enemies can even break urns along the way. Break an elite’s armor first. Pool edges, grazing hits and heavy enemies resist this tactic.
+**[Use the pillars.](media/wall-impact.webp)** Keep a stone column or wall behind a Hound, Reaper, Harpy or Seer. Launch it into the stone with your third hit, a dash strike or Sunlance. A slam deals 34 base damage, stuns survivors and gives you 5 charge. Flying enemies can even break urns along the way. Break an elite’s armor first. Pool edges, grazing hits and heavy enemies resist this tactic.
 
 ## Inspect your hero
 
@@ -28,10 +28,37 @@ Hold **Shift** or **LT** during a preview for quarter speed. Press **F2** or **L
   <a href="media/dawnfire.webp"><img width="32.5%" src="media/dawnfire.webp" alt="Dawnfire leaves a turquoise trail in the Cinderworks"></a>
   <a href="media/talons.webp"><img width="32.5%" src="media/talons.webp" alt="The Rose Talons cross at the end of the combo"></a>
   <a href="media/meridian.webp"><img width="32.5%" src="media/meridian.webp" alt="Meridian in Photo Mode with portrait focus"></a><br>
-  <sub>In-game photographs · <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Hero.mp4">All three loadouts</a> · <a href="https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Talons.mp4">Rose Talons in slow motion</a></sub>
+  <sub>In-game photographs · <a href="https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Hero.mp4">All three loadouts</a> · <a href="https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Talons.mp4">Rose Talons in slow motion</a></sub>
 </p>
 
-### Try the practice floor
+## Meet the cast
+
+[![Avar in the Bestiary, with the three guardians, six creatures and two travelers available](media/bestiary.webp)](media/bestiary.webp)
+
+Press **B** on the title screen or choose **Bestiary**. Every portrait is available at the start. Click a face or move left and right, then press up or down to cycle through its moves. For example, watch the wings fold before a Harpy dives, or follow the light as Nema raises her lantern.
+
+| Action | Keyboard and mouse | Controller |
+|---|---|---|
+| Play again | Space or J | X |
+| Toggle looping | L | RB |
+| Quarter speed | Hold Shift | Hold LT |
+| Freeze or resume | F2 | LB |
+| Turn and zoom | Drag and scroll | Right stick |
+| Reset the view | Right-click | Click right stick |
+| Full view | H | Y |
+| Save a clean PNG in full view | Enter or F12 | A |
+
+[![Ash Hound, Seer and Titan above Harpy, Reaper and Soul Ward](media/cast-creatures.webp)](media/cast-creatures.webp)
+
+To step through a move with its effects, open **`Studio.bat`** beside `Play.bat`. Press **Ctrl+F**, search for `Bront Quake` and press **Enter**. Pause with **Space** and use **← / →** to inspect a single tick. [Save a review or export a loop](studio.md#share-a-review).
+
+**Read the first movement.** The Ash Hound sinks back before it springs. The Titan raises the kiln above its head. The Seer spreads both hands. The Harpy folds its wings for a dive. The Reaper turns its shoulders before the sweep, and the Soul Ward closes its eye as the hex goes off.
+
+[![Nema holds a spirit fish and Ione offers a star](media/cast-travelers.webp)](media/cast-travelers.webp)
+
+At Lantern Quay and the Star Forge, the traveler holds out the gift until you choose. Press **V** or **Y** to switch between the animated encounter and the painted portrait. With reduced motion enabled, the illustration appears first. The switch leaves the three keepsakes unchanged.
+
+## Try the practice floor
 
 Highlight a weapon in the Armory and press **F3**, click **Practice** or press the left stick. The camera follows close behind the action in an empty chamber. You can switch weapons here without changing your equipped weapon or your saved descent.
 
@@ -81,7 +108,7 @@ A fork gives you two rooms to choose from. Hover over the signs or press **M** t
 | Elite hunt | Two rare or bonded options | Slay an elite within seven seconds |
 
 <p align="center">
-  <a href="media/press.webp"><img width="80%" src="media/press.webp" alt="Two bright purple summoning wards on opposite sides of the Drowned Halls"></a><br>
+  <a href="media/mirror-wards.webp"><img width="80%" src="media/mirror-wards.webp" alt="Two summoning wards at Mirror Lake, with a pack of creatures closing in"></a><br>
   <sub>Break the wards early. Each surviving ward can summon reinforcements.</sub>
 </p>
 
@@ -133,8 +160,8 @@ Find a power from each of the two patrons to add their bond to future draws. A m
 ## The travelers
 
 <p align="center">
-  <a href="media/lantern.webp"><img width="49%" src="media/lantern.webp" alt="Nema at Lantern Quay offers a choice between three keepsakes"></a>
-  <a href="media/forge.webp"><img width="49%" src="media/forge.webp" alt="Ione at the Star Forge offers three different gifts"></a>
+  <a href="media/nema.webp"><img width="49%" src="media/nema.webp" alt="Nema at Lantern Quay offers a choice between three keepsakes"></a>
+  <a href="media/ione.webp"><img width="49%" src="media/ione.webp" alt="Ione at the Star Forge offers three different gifts"></a>
 </p>
 
 A **Haven** replaces the fight in chamber 5 or 9. Take one keepsake. The selection is fixed, so you can save your redraw.
@@ -145,8 +172,10 @@ A **Haven** replaces the fight in chamber 5 or 9. Take one keepsake. The selecti
 
 ## The last seal
 
+**Follow the floor.** Bront’s charge leaves a glowing seam that ruptures a moment later. Cross Thessa’s wave where the foam meets the floor. Avar’s ray keeps turning after the first sweep. The crest fades when it passes in front of you. The floor warning stays visible.
+
 <p align="center">
-  <a href="media/encounter.webp"><img width="80%" src="media/encounter.webp" alt="Avar spreads his wings in the Eclipse Gardens"></a>
+  <a href="media/sunless-throne.webp"><img width="80%" src="media/sunless-throne.webp" alt="The eclipse ray crosses Avar’s throne room"></a>
 </p>
 
 Avar’s beam pivots around the center of the throne room. Keep some distance from the pivot so you can read its direction. When he shields himself, clear the guards. Save your invocation for vulnerable targets. The fight ends when Avar falls.
@@ -179,9 +208,9 @@ Open **Reliquary → Difficulty** to see the three rematches. Win once to unlock
 **Start with a mastery.** Your opening draw on every Ember difficulty includes one of your weapon's techniques. Use your free redraw to see the other one. Try **Silken Step** on the Rose Talons. Dash through the first pack to mark them, turn around and send Sunlance through the group.
 
 <p align="center">
-  <a href="media/splinters.webp"><img width="32.5%" src="media/splinters.webp" alt="Three bright fissures fan out under Bront"></a>
-  <a href="media/crosscurrent.webp"><img width="32.5%" src="media/crosscurrent.webp" alt="A second wall of water crosses the first during Thessa’s volley"></a>
-  <a href="media/twin-eclipse.webp"><img width="32.5%" src="media/twin-eclipse.webp" alt="Two rotating rays divide Avar’s chamber into four sectors"></a>
+  <a href="media/shattered-ground.webp"><img width="32.5%" src="media/shattered-ground.webp" alt="Three bright fissures fan out under Bront"></a>
+  <a href="media/thessa-crosscurrent.webp"><img width="32.5%" src="media/thessa-crosscurrent.webp" alt="A second wall of water crosses the first during Thessa’s volley"></a>
+  <a href="media/twin-ray.webp"><img width="32.5%" src="media/twin-ray.webp" alt="Two rotating rays divide Avar’s chamber into four sectors"></a>
 </p>
 
 | First appears | Trial | How to survive |
@@ -202,7 +231,7 @@ Start a new run on **Oathbound** with **Dawnfire** and **Sunfall**. In the folde
 
 Look for **0x000090A7** on the map. This route turns a simple sword combo into a returning blade, a ring of knives and a burst of fire. Halfway through, Nema’s fish unlock two bonds thanks to the patrons you’ve already met.
 
-[Download the full run with sound](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-gameplay.mp4) · [Watch the 48-second cut](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-showcase.mp4) · [How to set a seed](building.md#reproduce-a-run)
+[Download the full run with sound](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-gameplay.mp4) · [Watch the 48-second cut](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-showcase.mp4) · [How to set a seed](building.md#reproduce-a-run)
 
 <details>
 <summary>Follow all 15 picks, including the three well blessings and boss rewards</summary>

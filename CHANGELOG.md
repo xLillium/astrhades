@@ -1,5 +1,66 @@
 # Ashen Vow · Release history
 
+## [v0.4.0 · The Living Underworld](https://github.com/xLillium/astrhades/releases/tag/v0.4.0) · 14 December 2026
+
+**[Download the Windows x64 game and Studio · 333 MiB](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-Windows-x64.zip)** &nbsp;·&nbsp; [48-second trailer](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-showcase.mp4) &nbsp;·&nbsp; [Meet the cast · 22s](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Cast.mp4) &nbsp;·&nbsp; [Checksums](https://github.com/xLillium/astrhades/releases/download/v0.4.0/SHA256SUMS.txt)
+
+Watch Bront’s shoulders drop before he charges. Look for the seam in the stone as he passes. You have a moment to move before the floor splits.
+
+All six creatures, three guardians and both travelers have new models and animations. Watch a move in the **Bestiary**, take it on in the chambers or slow it down to a single frame in **Studio**.
+
+<p align="center">
+  <img width="100%" src="docs/media/living-underworld.gif" alt="Thessa’s tidal wall, Bront’s charge and Avar’s eclipse ray in Ashen Vow v0.4.0">
+</p>
+
+### Start here
+
+Extract the entire ZIP into a fresh folder and open **Ashen Vow**. Both launchers work offline.
+
+| Open | What to try |
+|---|---|
+| **`Play.bat`** | Choose **Begin** for a descent or press **B** for the [Bestiary](docs/field-guide.md#meet-the-cast). All eleven entries are open from the start. |
+| **`Studio.bat`** | Press **Ctrl+F**, search for `Thessa Whirlpool` and hit **Enter**. Switch to the arena with **T**, pause with **Space** and step through the windup with **← / →**. |
+
+**Returning players** can choose **Continue** to pick up a saved descent. Progress lives in `%LOCALAPPDATA%\AshenVow`. Keep the old folder if you want its local preferences. Upgrades from the published v0.2.0 and v0.3.0 games passed [save and restart checks](docs/cast-verification.md#saved-games).
+
+### Meet the cast
+
+- **Bront, Thessa and Avar** carry their movement through their chains, fins and wings. The Bestiary uses the same rigs as the fights. Press **Space** to replay a move, hold **Shift** for quarter speed and **F2** to freeze it.
+- **Ash Hounds, Seers, Titans, Harpies, Reapers and Soul Wards** have distinct silhouettes and attack cues. Watch the Harpy fold its wings and the Ward close its eye. A change of direction now travels through the body as a pursuer brakes or turns.
+- **Nema and Ione** meet you in person at Lantern Quay and the Star Forge. Press **V** or controller **Y** to switch to the painted portrait while choosing a keepsake. Reduced Motion opens on the painting.
+
+[![Bront, Thessa and Avar in the Bestiary](docs/media/cast-guardians.webp)](docs/field-guide.md#meet-the-cast)
+
+### When the arena fills up
+
+- The hero shifts weight into a dodge. Shoulders and elbows follow through when you change direction or interrupt a move.
+- Guardian shields, chains and the foam on Thessa’s tide fade locally as they pass in front of the hero. The floor warnings keep their shape.
+- Hit sparks follow the impact. Damage numbers stack away from the helm and the brightest flashes leave more of the armor visible.
+
+### Studio comes with the game
+
+The opening lineup shows all twelve characters in motion. Search **358 takes**, including **82 source clips**, actions, powers and effects. Pause, reverse, loop or step one simulation tick at a time. Turn on the rig with **G**, switch surfaces with **F3** or isolate the effects.
+
+[![Studio shows the complete Ashen Vow cast in one view](docs/media/studio-overview.webp)](docs/studio.md)
+
+**Ctrl+click** to pin a note. **F12** saves a still and **E** exports a silent loop. Drag the original PNG or GIF back into Studio to reopen it with the same camera and timeline. [Try two saved reviews](docs/studio.md#try-two-saved-reviews).
+
+### Watch a run or follow the route
+
+[Full descent with sound · 3:59](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-gameplay.mp4) · [Armory and Photo Mode · 24s](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Hero.mp4) · [Rose Talons · 18s](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Talons.mp4) · [Footwork · 20s](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Footwork.mp4)
+
+Run `.\Play.bat --seed=37031` in PowerShell from the game folder. Follow the [timestamped route](docs/field-guide.md#play-the-recorded-route) through both havens or take the other gate at the first fork. The videos use scripted inputs and in-engine cameras. [Capture details](docs/cast-verification.md#recording).
+
+### System requirements and checks
+
+The Windows build is unsigned. It requires Windows 10 or 11 x64, a DirectX 12 GPU and a CPU with AVX, F16C and FMA3. The ZIP includes the shader cache. The first launch can take a few seconds. The MP4s are optional.
+
+The extracted ZIP passed twelve launches, full Oathbound and Ember III victories, six consecutive runs and a sweep of every Studio take. Testing used one Windows PC with a GeForce RTX 2080 Ti. Controller input was simulated. [Verification report](docs/cast-verification.md) · [Controls](README.md#controls) · [Full changes](https://github.com/xLillium/astrhades/compare/v0.3.0...v0.4.0)
+
+**Windows ZIP SHA-256**
+
+`e8813edeb3bc689b76160cf8244f21afcbdbe12a179676ba03e74a240db2f7f0`
+
 ## [v0.3.0 · The Living Armory](https://github.com/xLillium/astrhades/releases/tag/v0.3.0) · 13 December 2026
 
 **[Download the Windows x64 game · 104 MiB](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-Windows-x64.zip)** &nbsp;·&nbsp; [48-second trailer](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-showcase.mp4) &nbsp;·&nbsp; [Full run · 3:59](https://github.com/xLillium/astrhades/releases/download/v0.3.0/AshenVow-Descent-gameplay.mp4) &nbsp;·&nbsp; [Checksums](https://github.com/xLillium/astrhades/releases/download/v0.3.0/SHA256SUMS.txt)
