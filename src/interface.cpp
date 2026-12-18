@@ -545,7 +545,7 @@ void GameUI::draw(wi::graphics::CommandList cmd,const Battle& b,const Effects& f
                 }
             }
         }
-        if(transition>0)p.rect(p.cx,p.cy,p.w,p.h,0x030413,sat(transition*4.7f));
+        if(transition>0)p.rect(p.cx,p.cy,p.w,p.h,0x030413,fadeStrength*sat(transition*4.7f));
     }
     if(screen==Screen::Fight||screen==Screen::Title)return;
     float opacity=screen==Screen::End?.64f:.69f;

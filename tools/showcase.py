@@ -1,4 +1,4 @@
-"""Edit five native 60 Hz recordings into the 48-second Living Underworld trailer.
+"""Edit five native 60 Hz recordings into the 48-second Reforged Armory trailer.
 
 Run record.py for the full descent, --cast, --hero, --talons and --footwork first.
 Each shot is timed in 120 BPM bars. Use the same music clock through the cuts
@@ -64,9 +64,9 @@ def edit_list(cues):
     # Each portrait fills exactly one bar. Cut from the close-up to the
     # same guardian at arena scale before moving on to the next realm.
     edits = [
-        ('cast', 0, 1), ('hero', 96, 1), ('talons', 218, 1),
-        ('run', wave[0]+54, 1), ('cast', BAR, 1), ('move', 590, 1),
-        ('cast', 2*BAR, 1), ('run', gate[0]+9, 1),
+        ('hero', 96, 1), ('talons', 218, 1), ('move', 542, 1),
+        ('run', wave[0]+54, 1), ('move', 797, 1), ('hero', 445, 1),
+        ('run', gate[0]+9, 1), ('cast', 0, 1),
         ('run', wave[3]+116, 1), ('run', fury[0]-56, 1),
         ('cast', 4*BAR, 1), ('run', gate[4]-127, 1),
         ('cast', 6*BAR, 1), ('run', wave[5]+261, 1),
@@ -133,8 +133,8 @@ def render(ffmpeg, shots, audio):
                        f'scale=1920:1080:flags=lanczos,setsar=1[v{i}]')
     n = len(shots)
     sequence = ''.join(f'[v{i}]' for i in range(n))
-    filters.append(f'{sequence}concat=n={n}:v=1:a=0,fade=in:s=0:n=9,'
-                   f'fade=out:s={FRAMES-BAR-12}:n=12[game]')
+    # Hard cuts keep the first frame and the entire closing card visible.
+    filters.append(f'{sequence}concat=n={n}:v=1:a=0[game]')
 
     for name in ('oath.png', 'mark.png'):
         cmd.extend(['-framerate', str(FPS), '-i', str(ROOT/'assets'/'art'/name)])
@@ -143,8 +143,7 @@ def render(ffmpeg, shots, audio):
         f'[{n}:v]scale=1920:1080:{matrix},format=yuv444p,setsar=1[art]',
         f'[{n+1}:v]scale=782:-2:{matrix},format=yuva444p,setsar=1[mark]',
         '[art][mark]overlay=104:(H-h)/2:format=yuv444,format=yuv420p,'
-        f'loop=loop={BAR-1}:size=1:start=0,setpts=N/({FPS}*TB),'
-        f'fade=in:s=0:n=8,fade=out:s={BAR-16}:n=16[slate]',
+        f'loop=loop={BAR-1}:size=1:start=0,setpts=N/({FPS}*TB)[slate]',
         '[game][slate]concat=n=2:v=1:a=0[video]'
     ])
     cmd.extend([
@@ -154,7 +153,7 @@ def render(ffmpeg, shots, audio):
         '-maxrate','15500k','-bufsize','22500k','-g','120','-colorspace','bt709',
         '-color_primaries','bt709','-color_trc','bt709','-pix_fmt','yuv420p',
         '-c:a','aac','-ar','48000','-b:a','192k','-movflags','+faststart',
-        '-metadata','title=Ashen Vow | The Living Underworld',str(OUT)
+        '-metadata','title=Ashen Vow | The Reforged Armory',str(OUT)
     ])
     sp.run(cmd, input=audio, check=True)
 
@@ -162,8 +161,10 @@ def render(ffmpeg, shots, audio):
 def readme_loop(ffmpeg, cues):
     """Use a separate palette for the firelight, water and eclipse sequences."""
     waves = [i for i, name, *_ in cues['run'][1] if name == 'wave']
-    shots = [('run', waves[7]+250, 76), ('cast', 18, 44), ('run', waves[3]+124, 68),
-             ('cast', 10*BAR+20, 44), ('run', waves[11]+789, 76)]
+    # Pair a close look at each weapon with a guardian in the same realm.
+    shots = [('move', 32, 52), ('run', waves[3]+124, 48),
+             ('talons', 264, 60), ('run', waves[7]+258, 48),
+             ('move', 554, 52), ('run', waves[11]+789, 48)]
     cmd = [ffmpeg, '-nostdin', '-loglevel', 'error', '-y', '-filter_complex_threads', '2']
     filters = []
     for i, (take, start, count) in enumerate(shots):

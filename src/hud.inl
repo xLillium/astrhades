@@ -235,7 +235,7 @@ void gateways(const Battle& b,const View& view)const{
 void crossing(const Battle& b)const{
     float p=smooth(b.phaseTime/crossingTime);
     float t=smooth((p-.256f)*1.59f);
-    rect(cx,cy,w,h,0x06040f,t);
+    rect(cx,cy,w,h,0x06040f,ui.fadeStrength*t);
     float size=86*std::sin(t*pi);
     rhombus(cx,cy,size,gold,t);
     rhombus(cx,cy,size*.92f,ink,t);

@@ -86,7 +86,7 @@ struct GameUI {
     bool keyHints=true,azerty=false,preparing=true;
     int castReady=0;
     float age=0,clock=0,delayedHP=maxHealth;
-    float transition=0;
+    float transition=0,fadeStrength=1;
     bool pad=false;
     Preferences options;
     Layout layout;

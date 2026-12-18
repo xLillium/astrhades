@@ -65,6 +65,8 @@ void Presentation::Load(){
     }
     dress=test&&wi::arguments::HasArgument("--rehearse");
     film=test&&(wi::arguments::HasArgument("--film")||dress);
+    // Hold some detail through the gate and arrival fades in the 60 Hz takes.
+    if(film)ui.fadeStrength=.5f;
     heroReel=film&&wi::arguments::HasArgument("--hero-reel");
     talonReel=heroReel&&wi::arguments::HasArgument("--talons");
     movementReel=film&&wi::arguments::HasArgument("--movement-reel");
