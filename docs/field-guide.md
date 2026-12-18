@@ -16,7 +16,7 @@ You start with two dashes. Press dash while moving to follow your movement, or w
 
 ## Inspect your hero
 
-On the title screen, open **Armory** and hover over the cards to compare weapons. Press **Space** to play all three strikes. Drag on the left to turn the hero, scroll for a closer look and right-click to reset the view. Click a weapon or press **1–3** to take it on your next descent. Backing out keeps your last selection. A saved descent always keeps its original weapon.
+[See the new helm and cowl](media/helm.webp). On the title screen, open **Armory** and hover over the cards to compare weapons. Press **Space** to play all three strikes. Drag on the left to turn the hero, scroll for a closer look and right-click to reset the view. Click a weapon or press **1–3** to take it on your next descent. Backing out keeps your last selection. A saved descent always keeps its original weapon.
 
 On a controller, move between cards with the D-pad. Use the right stick to turn or zoom and click it to reset. Press **X** to preview a combo, **A** to equip or **B** to return.
 
@@ -26,9 +26,9 @@ Hold **Shift** or **LT** during a preview for quarter speed. Press **F2** or **L
 
 <p align="center">
   <a href="media/dawnfire.webp"><img width="32.5%" src="media/dawnfire.webp" alt="Dawnfire leaves a turquoise trail in the Cinderworks"></a>
-  <a href="media/talons.webp"><img width="32.5%" src="media/talons.webp" alt="The Rose Talons cross at the end of the combo"></a>
-  <a href="media/meridian.webp"><img width="32.5%" src="media/meridian.webp" alt="Meridian in Photo Mode with portrait focus"></a><br>
-  <sub>In-game photographs · <a href="https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Hero.mp4">All three loadouts</a> · <a href="https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Talons.mp4">Rose Talons in slow motion</a></sub>
+  <a href="media/talons.webp"><img width="32.5%" src="media/talons.webp" alt="A Rose Talon strikes an Ash Hound in the Cinderworks"></a>
+  <a href="media/meridian.webp"><img width="32.5%" src="media/meridian.webp" alt="The hero lunges toward a Hound with Meridian"></a><br>
+  <sub>In-game photographs · <a href="https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Hero.mp4">All three loadouts</a> · <a href="https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Talons.mp4">Rose Talons in slow motion</a></sub>
 </p>
 
 ## Meet the cast
@@ -231,7 +231,7 @@ Start a new run on **Oathbound** with **Dawnfire** and **Sunfall**. In the folde
 
 Look for **0x000090A7** on the map. This route turns a simple sword combo into a returning blade, a ring of knives and a burst of fire. Halfway through, Nema’s fish unlock two bonds thanks to the patrons you’ve already met.
 
-[Download the full run with sound](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-gameplay.mp4) · [Watch the 48-second cut](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-showcase.mp4) · [How to set a seed](building.md#reproduce-a-run)
+[Download the full run with sound](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Descent-gameplay.mp4) · [Watch the 48-second cut](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Descent-showcase.mp4) · [How to set a seed](building.md#reproduce-a-run)
 
 <details>
 <summary>Follow all 15 picks, including the three well blessings and boss rewards</summary>

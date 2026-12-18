@@ -1,5 +1,62 @@
 # Ashen Vow · Release history
 
+The images and loops on this page show the current build. Each release heading links to its original downloads and recordings.
+
+## [v0.5.0 · The Reforged Armory](https://github.com/xLillium/astrhades/releases/tag/v0.5.0) · 18 December 2026
+
+**[Download the Windows x64 game and Studio · 397.34 MiB](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Descent-Windows-x64.zip)** &nbsp;·&nbsp; [48-second trailer](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Descent-showcase.mp4) &nbsp;·&nbsp; [Armory and Photo Mode · 24s](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Hero.mp4) &nbsp;·&nbsp; [Checksums](https://github.com/xLillium/astrhades/releases/download/v0.5.0/SHA256SUMS.txt)
+
+Watch the gold stitching on the scarf as the hero turns. The blades stop first. The two tails swing past the shoulder, then settle against the armor.
+
+The second pass of the **Baku hero** brings worn enamel, brass fasteners and stitched leather to Ashen Vow. **Dawnfire**, the **Rose Talons** and **Meridian** have new models and materials. The same three weapons travel from the Armory to the last chamber.
+
+<p align="center">
+  <img width="100%" src="docs/media/cover.webp" alt="The winged hero with Dawnfire and an oxblood scarf under the Armory eclipse">
+</p>
+
+### Start here
+
+Extract the entire ZIP into a fresh folder and open **Ashen Vow**. Both launchers work offline.
+
+| Open | What to try |
+|---|---|
+| **`Play.bat`** | Choose **Armory** and press **H** for full view. Press **1–3** to switch weapons, **Space** to swing and **Shift** to slow the combo. Freeze a pose with **F2** and drag to turn it. |
+| **`Studio.bat`** | Select the hero and search for `Talons back left` with **Ctrl+F**. Pause with **Space** and step with **← / →**. **Shift + 1–3** changes the loadout. |
+
+**Returning players** can choose **Continue** to resume a saved descent. Progress lives in `%LOCALAPPDATA%\AshenVow`. Preferences stay with each installation.
+
+### Three weapons in motion
+
+<p align="center">
+  <a href="docs/media/dawnfire.webp"><img width="32.5%" src="docs/media/dawnfire.webp" alt="Dawnfire catches an Ash Hound with a sweeping cut"></a>
+  <a href="docs/media/talons.webp"><img width="32.5%" src="docs/media/talons.webp" alt="The Rose Talons strike at close range"></a>
+  <a href="docs/media/meridian.webp"><img width="32.5%" src="docs/media/meridian.webp" alt="Meridian reaches across the Cinderworks"></a>
+</p>
+
+- **Dawnfire** rests diagonally across the breastplate. Follow the green edge into the third swing to time a reflected bolt.
+- **Rose Talons** share one dagger model between the two gloves. Hold the combo and watch the reverse grips cross at the finish. [Slow-motion loop](docs/media/rose-talons.gif) · [Full take · 18s](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Talons.mp4)
+- **Meridian** sits in both hands. The crescent head traces a wide arc as the hero steps through the finishing sweep.
+
+The [winged helm and cowl](docs/media/helm.webp) share four 4K maps with the armor. Each weapon carries four 2K PBR maps. The weathered oxblood streamers pick up the folds and gilt thread of the cowl. [Model and rig notes](assets/characters/hero/README.md) · [Studio review files](docs/studio.md#try-two-saved-reviews)
+
+### Watch the descent
+
+[![All three weapons and the three guardian fights](docs/media/living-underworld.gif)](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Descent-showcase.mp4)
+
+[Full run with sound · 3:59](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Descent-gameplay.mp4) · [Footwork · 20s](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Footwork.mp4) · [Meet the cast · 22s](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Cast.mp4)
+
+Run `.\Play.bat --seed=37031` in PowerShell to [follow the recorded route](docs/field-guide.md#play-the-recorded-route). All five takes were recorded again on Ultra with scripted inputs and in-engine cameras. The trailer cuts between them on the beat. [Recording commands](docs/building.md#recreate-the-release-videos)
+
+### System requirements and checks
+
+The unsigned Windows build requires Windows 10 or 11 x64, a DirectX 12 GPU and a CPU with AVX, F16C and FMA3. The ZIP includes the shader cache. The six MP4s are optional.
+
+The extracted game loaded the Pass 2 scene and all three weapon files. It passed four launch checks, full Oathbound and Ember III runs, and a sweep of 358 Studio takes. [Package checks](docs/building.md#v050-results) · [Controls](README.md#controls) · [Full changes](https://github.com/xLillium/astrhades/compare/v0.4.0...v0.5.0)
+
+**Windows ZIP SHA-256**
+
+`e30c1b4644d89b2c79843c54c971fb747e80f37037d2bd7c1646e05b25cb7baf`
+
 ## [v0.4.0 · The Living Underworld](https://github.com/xLillium/astrhades/releases/tag/v0.4.0) · 14 December 2026
 
 **[Download the Windows x64 game and Studio · 333 MiB](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-Windows-x64.zip)** &nbsp;·&nbsp; [48-second trailer](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-showcase.mp4) &nbsp;·&nbsp; [Meet the cast · 22s](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Cast.mp4) &nbsp;·&nbsp; [Checksums](https://github.com/xLillium/astrhades/releases/download/v0.4.0/SHA256SUMS.txt)
@@ -9,7 +66,7 @@ Watch Bront’s shoulders drop before he charges. Look for the seam in the stone
 All six creatures, three guardians and both travelers have new models and animations. Watch a move in the **Bestiary**, take it on in the chambers or slow it down to a single frame in **Studio**.
 
 <p align="center">
-  <img width="100%" src="docs/media/living-underworld.gif" alt="Thessa’s tidal wall, Bront’s charge and Avar’s eclipse ray in Ashen Vow v0.4.0">
+  <img width="100%" src="docs/media/living-underworld.gif" alt="Bront’s charge, Thessa’s tidal wall and Avar’s eclipse ray">
 </p>
 
 ### Start here
@@ -70,7 +127,7 @@ Open the **Armory**, hover over the Rose Talons and press **Space**. Hold **Shif
 That same hero now fights in all twelve chambers of **Ashen Vow**.
 
 <p align="center">
-  <img width="100%" src="docs/media/living-armory.gif" alt="The Rose Talons spin, Thessa's tidal wall and Avar's eclipse ray in Ashen Vow v0.3.0">
+  <img width="100%" src="docs/media/living-armory.gif" alt="The Rose Talons spin, Thessa's tidal wall and Avar's eclipse ray">
 </p>
 
 **First launch** · Extract the whole ZIP, open **Ashen Vow** and double-click **`Play.bat`**. Choose **Begin** for a descent or **Armory → Practice** to try all three loadouts. The game runs offline. GitHub’s *Source code* archives are for developers.
@@ -86,7 +143,7 @@ That same hero now fights in all twelve chambers of **Ashen Vow**.
 
 <p align="center">
   <a href="docs/media/dawnfire.webp"><img width="32.5%" src="docs/media/dawnfire.webp" alt="Dawnfire against a charging hound"></a>
-  <a href="docs/media/talons.webp"><img width="32.5%" src="docs/media/talons.webp" alt="The crossed finish of the Rose Talons"></a>
+  <a href="docs/media/talons.webp"><img width="32.5%" src="docs/media/talons.webp" alt="The Rose Talons cut across a charging Hound"></a>
   <a href="docs/media/meridian.webp"><img width="32.5%" src="docs/media/meridian.webp" alt="Meridian in the Cinderworks"></a>
 </p>
 
@@ -141,7 +198,7 @@ The fourth fight used to be the finale of **Ashen Vow**. Now it’s your first c
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/undertow.webp">
     <source media="(prefers-reduced-motion: no-preference)" type="image/webp" srcset="docs/media/descent.webp">
-    <img width="100%" src="docs/media/descent.gif" alt="Dawnfire cuts through a charge, fights a tide in the Drowned Halls and dodges the eclipse ray">
+    <img width="100%" src="docs/media/descent.gif" alt="Dawnfire in the Cinderworks, Rose Talons in the Drowned Halls and Meridian in the Eclipse Gardens">
   </picture>
 </p>
 

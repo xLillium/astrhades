@@ -1,6 +1,6 @@
 # Ashen Vow Studio
 
-Extract the [Windows game ZIP](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-Windows-x64.zip) and double-click **`Studio.bat`** beside `Play.bat`. The twelve characters on the opening screen are live models. Click one to inspect it. Return to the lineup with **F2**. The app uses the same Wicked Engine renderer and character assets as the game and leaves player saves alone.
+Extract the [Windows game ZIP](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Descent-Windows-x64.zip) and double-click **`Studio.bat`** beside `Play.bat`. The twelve characters on the opening screen are live models. Click one to inspect it. Return to the lineup with **F2**. The app uses the same Wicked Engine renderer and character assets as the game and leaves player saves alone.
 
 ![Studio cast overview](media/studio-overview.webp)
 
@@ -43,12 +43,12 @@ Files go in `screenshots/Studio` beside the launchers. Drag an original PNG, GIF
 Save one of the original files below, then drag it from File Explorer into the main Studio view. The camera, timeline and note travel inside the file. If you see a preview in your browser, use **Save image as** to keep the original format.
 
 <p align="center">
-  <a href="https://raw.githubusercontent.com/xLillium/astrhades/v0.4.0/docs/media/studio-bront.png"><img src="media/studio-bront.png" width="54%" alt="Bront frozen at frame 74 of Quake with the rig visible and the arm selected"></a>
-  <a href="https://raw.githubusercontent.com/xLillium/astrhades/v0.4.0/docs/media/studio-talons.gif"><img src="media/studio-talons.gif" width="44%" alt="A looping Studio export of the Rose Talons combo"></a>
+  <a href="https://raw.githubusercontent.com/xLillium/astrhades/v0.5.0/docs/media/studio-bront.png"><img src="media/studio-bront.png" width="54%" alt="Bront frozen at frame 74 of Quake with the rig visible and the arm selected"></a>
+  <a href="https://raw.githubusercontent.com/xLillium/astrhades/v0.5.0/docs/media/studio-talons.gif"><img src="media/studio-talons.gif" width="44%" alt="A looping Studio export of the Rose Talons combo"></a>
 </p>
 
-- [Bront · original PNG](https://raw.githubusercontent.com/xLillium/astrhades/v0.4.0/docs/media/studio-bront.png) opens **Quake** on frame **74**. Turn the pose to inspect the collar as the arm rises.
-- [Rose Talons · original GIF](https://raw.githubusercontent.com/xLillium/astrhades/v0.4.0/docs/media/studio-talons.gif) restores the combo with loop boundaries at frames **21** and **177**. Step through the spin or press **Space** to play it.
+- [Bront · original PNG](https://raw.githubusercontent.com/xLillium/astrhades/v0.5.0/docs/media/studio-bront.png) opens **Quake** on frame **74**. Turn the pose to inspect the collar as the arm rises.
+- [Rose Talons · original GIF](https://raw.githubusercontent.com/xLillium/astrhades/v0.5.0/docs/media/studio-talons.gif) restores the combo with loop boundaries at frames **21** and **177**. Step through the spin or press **Space** to play it.
 
 ### Open a take directly
 

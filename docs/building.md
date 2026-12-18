@@ -1,6 +1,6 @@
-# Building Ashen Vow · The Living Underworld
+# Building Ashen Vow · The Reforged Armory
 
-For the ready-to-play game, [download the Windows ZIP](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Descent-Windows-x64.zip) and follow the [quick start](../README.md#play). To work on combat, room generation or saves, [run the simulation tests](../README.md#run-the-combat-tests) with a standalone C++17 compiler.
+For the ready-to-play game, [download the Windows ZIP](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Descent-Windows-x64.zip) and follow the [quick start](../README.md#play). To work on combat, room generation or saves, [run the simulation tests](../README.md#run-the-combat-tests) with a standalone C++17 compiler.
 
 The game uses C++17, MSVC x64, CMake 3.20 or newer, Ninja, a Windows SDK and the static Release build of [Wicked Engine 0.72.157](https://github.com/turanszkij/WickedEngine/tree/42f03d3b89adf2afe6087555b8d96e6399a24dd2). The game repository includes its runtime artwork, textures and sound. You can build and play without Python.
 
@@ -12,7 +12,7 @@ To regenerate a character or compare the runtime skeleton to its Blender counter
 
 ## Hero assets
 
-The game loads [the native scene](../assets/characters/hero/AshenVow.wiscene) at startup. The [hero guide](../assets/characters/hero/README.md) explains how to inspect the skeleton and rebuild the archive with the matching Wicked Editor glTF importer.
+The game loads the [Pass 2 Baku scene](../assets/characters/hero/AshenVow.wiscene) at startup. Keep `dawnfire.glb`, `rose_talon.glb` and `meridian.glb` in [assets/weapons](../assets/weapons). The hero carries four 4K maps and each weapon carries four 2K maps. The same dagger mesh attaches to both gloves. The [scarf](../src/scarf.cpp) adds the two moving tails to the cowl in the scene. The [hero guide](../assets/characters/hero/README.md) explains how to inspect the skeleton and rebuild the archive with the matching Wicked Editor glTF importer.
 
 ### Regenerate the directional clips
 
@@ -107,18 +107,39 @@ if ($game.ExitCode -ne 0) { throw 'See bin\run.txt' }
 .\tools\session-check.ps1 -CloseDuringStartup
 ```
 
-[Packaging](../tools/package.ps1) writes the following files under `release\v0.4.0`.
+[Packaging](../tools/package.ps1) writes the following files under `release\v0.5.0`.
 
 - `AshenVow-Descent-Windows-x64.zip` contains the game, `Play.bat`, `Studio.bat`, controls, runtime assets, precompiled DX12 shaders, compiler DLL and notices. It leaves out personal saves, preferences, logs, test captures and shader dependency metadata.
 - `SHA256SUMS.txt` covers the ZIP and any recorded videos in the same folder. After recording, run `.\tools\package.ps1 -ChecksumsOnly` to refresh the list while preserving the verified ZIP.
 
 For a local test that preserves existing release files, use `-OutputDirectory build\candidate` with the packaging script and `-Package "build\candidate\AshenVow-Descent-Windows-x64.zip"` with the verification and session check scripts.
 
-[Verification](../tools/verify.ps1) extracts the ZIP into a new directory under `build`, compares the hashes of the executable and all twelve runtime characters, and launches the game from outside the extracted folder. The checks include a shutdown during decoding, a deliberate role mismatch in a disposable copy, pose and foot contact tests, four captures per Bestiary entry, and the two live visitor encounters. The test needs working DirectX 12 and audio devices. The optional `-LaunchChecks 12` starts twelve fresh processes before the playthrough, cycling through four resolutions. Each must produce a new, correctly sized image with **Begin** selected. Driver caches stay intact. Use `-Soak` for a full Ember III descent, denser sampling in Studio and six consecutive outcomes in one process.
+[Verification](../tools/verify.ps1) extracts the ZIP into a new directory under `build`, compares the hashes of the executable, all twelve runtime characters and the three weapon files, and launches the game from outside the extracted folder. The Armory check requires a successful load message for each GLB and a full-view image for each weapon. This catches a silent switch to procedural geometry. The checks include a shutdown during decoding, a deliberate role mismatch in a disposable copy, pose and foot contact tests, four captures per Bestiary entry, and the two live visitor encounters. The test needs working DirectX 12 and audio devices. The optional `-LaunchChecks 12` starts twelve fresh processes before the playthrough, cycling through four resolutions. Each must produce a new, correctly sized image with **Begin** selected. Driver caches stay intact. Use `-Soak` for a full Ember III descent, denser sampling in Studio and six consecutive outcomes in one process.
 
 The Studio check launches `Studio.bat`, examines all twelve lineup cards, rewinds a combo, saves an annotated still and decodes the resulting 26-frame GIF. The second pass opens every indexed take. Use `.\tools\verify.ps1 -OnlyStudio` to run these checks alone. Add `-Soak` to sample 23 points per take instead of four.
 
-The [session check](../tools/session-check.ps1) drives the normal Windows game and Studio with keyboard messages and a private profile in the extraction folder. The optional `-CloseDuringStartup` closes three fresh windows at different points during startup. Each must exit cleanly without creating a run checkpoint. On slower hardware, increase the initial wait with `-StartupSeconds 20`. See the [package results](cast-verification.md) for what was tested on the release machine.
+The [session check](../tools/session-check.ps1) drives the normal Windows game and Studio with keyboard messages and a private profile in the extraction folder. The optional `-CloseDuringStartup` closes three fresh windows at different points during startup. Each must exit cleanly without creating a run checkpoint. On slower hardware, increase the initial wait with `-StartupSeconds 20`. See the [earlier save upgrade tests](cast-verification.md#saved-games) for the v0.4.0 results.
+
+### v0.5.0 results
+
+The [Windows ZIP](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Descent-Windows-x64.zip) contains **509 files** including **394 compiled shaders**. It measures **416,645,329 bytes** (397.34 MiB). The extracted executable and player guide both identify v0.5.0.
+
+**ZIP SHA-256** `e30c1b4644d89b2c79843c54c971fb747e80f37037d2bd7c1646e05b25cb7baf`
+
+| Check | Result |
+|---|---|
+| Release build | `Build.bat` completed with MSVC x64. The packaged executable matched the local build byte for byte. |
+| CPU tests | 3,179,784 combat checks, 666,056 Studio checks and 5,793 GIF checks passed. |
+| Hero | The native scene matched the Pass 2 bake. The editable GLB contains 68,048 triangles, 66 joints, 21 clips and four 4096 × 4096 maps. |
+| Weapon attachments | All three packaged GLBs matched their source hashes. The game logged 31,750 triangles for Dawnfire, 28,860 per Rose Talon and 31,252 for Meridian. Each GLB contains four 2048 × 2048 maps. |
+
+The extracted package passed four title launches from 1280 × 720 through 1920 × 1080. The Balanced Oathbound tour finished with 88 kills, 13 perfect dodges and 158 health. It passed 10,923 live checks and the verifier inspected 58 gameplay captures across all three realms.
+
+The Ember III tour verified all three rematch warnings and attacks. It finished with 94 kills, 15 perfect dodges and 158 health, passing 12,228 live checks.
+
+The Armory passed 1,260 live checks and the pose study captured 53 views. Six movement tests passed 75,302 checks. Studio verified all twelve cast cards, reversed a combo and exported an annotated PNG and a 26-frame GIF. The library sweep covered all 358 takes at four points each. The Bestiary check inspected 44 captures. Controller input was simulated.
+
+Testing used one Windows PC with a GeForce RTX 2080 Ti and Wicked Engine 0.72.157. The [v0.4.0 cast report](cast-verification.md) covers the earlier Blender comparisons and save upgrades.
 
 ### Check a saved descent from v0.3.0
 
@@ -157,6 +178,7 @@ Get-Content .\bin\run.txt -TotalCount 8
 | `--title` | Load the engine, capture the title and exit |
 | `--menus` | Title, Armory, Reliquary, settings, controls and pause |
 | `--hero` | Preview all combos, check both Talons in profile, rotate a frozen spin, save a full-view PNG, enter a run and exercise Photo Mode |
+| `--strike --ultra` | Orbit Dawnfire's first live swing in Photo Mode. Use `--talons` or `--meridian` for the other attachments. |
 | `--practice` | Enter from the Armory with a saved run, try keyboard, mouse and simulated XInput controls, then resume the saved chamber |
 | `--footwork` | Sixteen movement studies with two boot samples per frame in `bin\footwork.csv`. Add `--walk` or `--side` to change speed or camera. |
 | `--footwork --scan` | Test 768 steady gaits, 768 starts and stops and 408 turns, including sustained rotation. Writes `footwork-scan.csv`, `start-scan.csv` and `pivot-scan.csv` in `bin`. |
@@ -191,14 +213,27 @@ You can also pass a `footwork.csv` from a full 1,920-frame walk or run. The same
 The optional [balance report](../tests/balance.hpp) runs 1,728 simulations on the CPU. It prints wins for each combination of weapon, difficulty and input policy. The report uses seeds 203 through 238, Sunfall and no permanent upgrades.
 
 ```bat
-ctest --test-dir build --output-on-failure --balance
+.\build\CombatTests.exe --balance
 ```
 
 ## Record gameplay
 
-For the 22-second [cast reel](https://github.com/xLillium/astrhades/releases/download/v0.4.0/AshenVow-Cast.mp4), use `python tools/record.py --cast --width=1920 --height=1080`. The Bestiary camera moves around each actor for two seconds. The game writes `bin\take-cast.tsv` and the recorder saves `AshenVow-Cast.mp4`.
+For v0.5.0, the five source takes and the trailer all decoded end to end as 1920 × 1080 H.264 at 60 fps with stereo AAC. The scan found no frames with 98% or more of their pixels below luma 32. The 48-second trailer uses 21 shots, 360 sound cues and a closing title card.
 
-For the 20-second movement reel, run `python tools/record.py --footwork --width=1920 --height=1080`. The 1,200-frame take follows all three loadouts through the Cinderworks, Drowned Halls and Eclipse Gardens, then shows two staged encounters using the regular combat simulation. The camera, inputs and timing are scripted. The lateral dodge and parts of the fights run at half speed. The MP4 goes to `release\v0.4.0\AshenVow-Footwork.mp4` and its audio cues to `bin\take-motion.tsv`. Use `--qa --rehearse --movement-reel --ultra` on the game executable for stills without video encoding.
+| Recording | Video frames | Time |
+|---|---:|---:|
+| [Full descent](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Descent-gameplay.mp4) | 14,353 | 3:59.22 |
+| [Bestiary](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Cast.mp4) | 1,320 | 0:22 |
+| [Hero](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Hero.mp4) | 1,440 | 0:24 |
+| [Rose Talons](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Talons.mp4) | 1,080 | 0:18 |
+| [Footwork](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Footwork.mp4) | 1,200 | 0:20 |
+| [Trailer](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Descent-showcase.mp4) | 2,880 | 0:48 |
+
+The recorded pilot took Dawnfire through both havens on seed `37031`, chose 15 gifts and finished with 89 kills and 158 health. It pauses for the menus and makes different choices from the verification tour. The encoder uses a fixed simulation step, so playback speed does not measure real-time performance.
+
+For the 22-second [cast reel](https://github.com/xLillium/astrhades/releases/download/v0.5.0/AshenVow-Cast.mp4), use `python tools/record.py --cast --width=1920 --height=1080`. The Bestiary camera moves around each actor for two seconds. The game writes `bin\take-cast.tsv` and the recorder saves `AshenVow-Cast.mp4`.
+
+For the 20-second movement reel, run `python tools/record.py --footwork --width=1920 --height=1080`. The 1,200-frame take follows all three loadouts through the Cinderworks, Drowned Halls and Eclipse Gardens, then shows two staged encounters using the regular combat simulation. The camera, inputs and timing are scripted. The lateral dodge and parts of the fights run at half speed. The MP4 goes to `release\v0.5.0\AshenVow-Footwork.mp4` and its audio cues to `bin\take-motion.tsv`. Use `--qa --rehearse --movement-reel --ultra` on the game executable for stills without video encoding.
 
 The [movement loop](media/underworld-footwork.gif) uses zero-based frames 61–183 and 260–424 of that recording. This PowerShell command produces 96 frames at 544 × 306 and 20 fps.
 
@@ -208,17 +243,27 @@ $edit = '[0:v]trim=start_frame=61:end_frame=184,setpts=PTS-STARTPTS[v0];' +
         '[v0][v1]concat=n=2:v=1:a=0,fps=20,scale=544:-2:flags=lanczos,split[a][b];' +
         '[a]palettegen=stats_mode=diff:reserve_transparent=0[p];' +
         '[b][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle'
-ffmpeg.exe -i .\release\v0.4.0\AshenVow-Footwork.mp4 -an -filter_complex $edit -loop 0 .\docs\media\underworld-footwork.gif
+ffmpeg.exe -y -i .\release\v0.5.0\AshenVow-Footwork.mp4 -an -filter_complex $edit -loop 0 .\docs\media\underworld-footwork.gif
 ```
 
-For a 24-second close look at the hero, run `python tools/record.py --hero --width=1920 --height=1080`. It records the three weapon combos, an opening battle and a Photo Mode orbit in one take on Ultra. The result is `release\v0.4.0\AshenVow-Hero.mp4` with a separate cue sheet in `bin\take-hero.tsv`.
+For a 24-second close look at the hero, run `python tools/record.py --hero --width=1920 --height=1080`. It records the three weapon combos, an opening battle and a Photo Mode orbit in one take on Ultra. The result is `release\v0.5.0\AshenVow-Hero.mp4` with a separate cue sheet in `bin\take-hero.tsv`.
 
 Run `python tools/record.py --talons --width=1920 --height=1080` for the 18-second Rose Talons take. It turns the hero from the front to profile in full view, plays the combo at quarter speed and orbits the crossed finish in a real fight. It writes `AshenVow-Talons.mp4` in the same folder and `bin\take-talons.tsv`.
 
-The [v0.3.0 Armory loop](media/rose-talons.gif) uses frames 56 through 370 inclusive of the 60 fps Talons recording. To review the same 5.25 seconds with audio, run this from the repository root after recording at 1920 × 1080.
+The [Armory loop](media/rose-talons.gif) uses frames 56 through 370 inclusive of the 60 fps Talons recording. Crop the middle of the full-view shot and make a 560 × 420 loop at 25 fps.
 
 ```powershell
-ffmpeg.exe -i .\release\v0.4.0\AshenVow-Talons.mp4 `
+$rose = '[0:v]trim=start_frame=56:end_frame=371,setpts=PTS-STARTPTS,crop=1440:1080:240:0,' +
+        'fps=25,scale=560:-2:flags=lanczos,split[a][b];' +
+        '[a]palettegen=stats_mode=diff:reserve_transparent=1[p];' +
+        '[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle'
+ffmpeg.exe -y -i .\release\v0.5.0\AshenVow-Talons.mp4 -an -filter_complex $rose -loop 0 .\docs\media\rose-talons.gif
+```
+
+To review the same 5.25 seconds with audio, run this from the repository root after recording at 1920 × 1080.
+
+```powershell
+ffmpeg.exe -i .\release\v0.5.0\AshenVow-Talons.mp4 `
   -vf "trim=start_frame=56:end_frame=371,setpts=PTS-STARTPTS,crop=1440:1080:240:0" `
   -af "atrim=start=0.93333333:end=6.18333333,asetpts=PTS-STARTPTS,afade=in:st=0:d=0.13,afade=out:st=4.96:d=0.29" `
   -c:v libx264 -preset slow -threads 5 -crf 15 -pix_fmt yuv420p -profile:v high -level 4.2 `
@@ -241,9 +286,9 @@ python tools/showcase.py --readme-loop
 .\tools\package.ps1 -ChecksumsOnly
 ```
 
-The first command streams the entire descent from the DX12 swap chain. The [edit list](../tools/showcase.py) intercuts it with the cast, Armory and movement reels and remixes the game's sound cues over a continuous score. All six videos go to `release\v0.4.0`. The editor checks the frame rate and frame count of each source against its cue sheet. Pass `--cues <directory>` to read archived cue sheets from another folder.
+The first command streams the entire descent from the DX12 swap chain. Recording and rehearsal use half-strength fades at gates and arrivals so the room stays visible. Normal play keeps the original fades. The [edit list](../tools/showcase.py) intercuts it with the cast, Armory and movement reels and remixes the game's sound cues over a continuous score. All six videos go to `release\v0.5.0`. The editor checks the frame rate and frame count of each source against its cue sheet. Pass `--cues <directory>` to read archived cue sheets from another folder.
 
-The [README loop](media/living-underworld.gif) combines footage of all three guardian battles with portraits from the cast reel. Each shot gets its own palette. Review the [recording notes](cast-verification.md#recording) and the cut points after changing combat or pilot timing.
+The [README loop](media/living-underworld.gif) pairs each weapon with a guardian battle. Each shot gets its own palette. Review the cut points after changing combat or pilot timing. The [movement](media/underworld-footwork.gif) and [Talons](media/rose-talons.gif) loops use the two FFmpeg commands above.
 
 ## Optional production tools
 
