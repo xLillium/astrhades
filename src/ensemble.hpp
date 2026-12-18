@@ -5,6 +5,8 @@
 #include <memory>
 
 namespace vow::cast {
+Id loadWeaponMesh(const char* file);
+
 constexpr int Nema=9,Ione=10,count=11,maxJoints=128;
 constexpr const char* names[count]={"hound","seer","titan","avar","harpy","ward",
                                    "reaper","bront","thessa","nema","ione"};

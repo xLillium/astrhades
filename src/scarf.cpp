@@ -2,30 +2,58 @@
 
 namespace vow {
 namespace {
-uint32_t dye(Hue color){
-    const P c=linear(color);
+uint32_t dye(P c){
     return 0xff000000u|uint32_t(255*c.x+.5f)|(uint32_t(255*c.y+.5f)<<8)|(uint32_t(255*c.z+.5f)<<16);
+}
+
+// A single strip of unevenly dyed twill in cloth coordinates. Both the wool
+// and the gilt thread use this weave, which stays fixed to the skinned mesh.
+wi::Resource twill(){
+    constexpr int width=192,height=1024;
+    std::vector<wi::Color> texels(width*height);
+    uint32_t seed=0x9e3779b9;
+    for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+        seed=1664525u*seed+1013904223u;
+        const float grain=float(seed>>24)/255-.5f;
+        const float warp=std::sin(.56f*x+.07f*y+.28f*std::sin(.13f*y));
+        const float weft=std::cos(.48f*y-.11f*x);
+        const float nap=std::sin(.19f*x+.036f*y)*std::cos(.068f*y-.051f*x);
+        const float yarn=((x+2*y)%5<2)?.051f:-.034f;
+        // A running stitch just inside each selvage. The short shadow gaps
+        // live in UV space so the thread flexes with the rest of the cloth.
+        const int hem=std::min(x,width-1-x);
+        const float stitch=(hem>=15&&hem<=18)?((y+hem/2)%9<6?1.15f:.36f):1.f;
+        const float value=stitch*(.85f+.093f*warp*weft+.106f*nap+yarn+.192f*grain);
+        const uint8_t c=uint8_t(255*sat(value));
+        texels[y*width+x]=wi::Color(c,c,c,255);
+    }
+    wi::Resource cloth;
+    wi::graphics::Texture map;
+    if(wi::texturehelper::CreateTexture(map,texels.data(),width,height))
+        cloth.SetTexture(map);
+    return cloth;
 }
 }
 
 void Scarf::build(){
     using namespace wi::scene;
     auto& sc=stage();
-    const Id satin=sc.Entity_CreateMaterial("Vermilion satin");
-    auto& mat=*sc.materials.GetComponent(satin);
+    const auto weave=twill();
+    const Id wool=sc.Entity_CreateMaterial("Oxblood twill");
+    auto& mat=*sc.materials.GetComponent(wool);
     mat.shaderType=MaterialComponent::SHADERTYPE_PBR_CLOTH;
-    mat.SetSheenColor({.42f,.041f,.024f});
-    mat.SetSheenRoughness(.54f);
-    mat.roughness=.72f;
+    mat.SetSheenColor({.177f,.029f,.022f});
+    mat.SetSheenRoughness(.68f);
+    mat.roughness=.674f;
     mat.reflectance=.025f;
     mat.SetDoubleSided();mat.SetUseVertexColors(true);
-    mat.SetEmissiveColor({.53f,.007f,.003f,.18f});
+    mat.textures[MaterialComponent::BASECOLORMAP].resource=weave;
     mat.SetCastShadow(true);
     const Id thread=sc.Entity_CreateMaterial("Sun-thread brocade");
     auto& trim=*sc.materials.GetComponent(thread);
     trim.SetUseVertexColors(true);trim.SetDoubleSided();
-    trim.metalness=.53f;trim.roughness=.31f;
-    trim.SetEmissiveColor({.54f,.218f,.03f,.25f});
+    trim.metalness=.68f;trim.roughness=.414f;
+    trim.textures[MaterialComponent::BASECOLORMAP].resource=weave;
 
     Id id=sc.Entity_CreateMesh("Votive streamers");
     item=instance(id,{},true,"The last oath");
@@ -47,12 +75,24 @@ void Scarf::build(){
             auto& inverse=rig.inverseBindMatrices.emplace_back();
             XMStoreFloat4x4(&inverse,XMMatrixTranslation(0,0,-float(i)/links));
         }
-        auto vertex=[&](float f,float u,Hue tint){
+        auto vertex=[&](float f,float u,bool gold){
             const float edge=1-smooth((f-.72f)/.28f)*.96f;
             const float w=(k?.111f:.144f)*edge*(1+.18f*std::sin(f*pi)-.306f*smooth(1-f*6));
-            const float bend=4.63f*u+f*3.1f+.73f*k;
-            const float h=.111f*std::sin(bend)-.061f*u*u;
-            const float slope=.514f*std::cos(bend)-.122f*u;
+            // Keep the fold shadows and glints aligned to the actual pleats.
+            const float bend=5.1f*u+3.1f*f+.73f*k+.38f*std::sin(12*f+k);
+            const float crease=12.8f*u-5.2f*f+.82f*std::sin(15*f+.9f*k);
+            const float fold=std::sin(bend),pleat=std::sin(crease);
+            const float ripple=19*u+2.8f*std::sin(12*f+k);
+            const float h=.128f*fold+.033f*pleat-.061f*u*u+.009f*std::sin(ripple);
+            const float slope=.6528f*std::cos(bend)+.4224f*std::cos(crease)-.122f*u+.171f*std::cos(ripple);
+            const float seam=smooth((std::abs(u)-.79f)*5);
+            const float recess=smooth(.46f-.51f*fold-.24f*pleat+.55f*seam-.11f*std::sin(ripple));
+            const float fade=.951f+.091f*std::sin(18*u+39*f)*std::cos(21*f-3*u);
+            const Hue crimson=k?0xb02224:0xc52c29;
+            const P ground=mix(linear(crimson),linear(0x5a1014),recess);
+            const P gilt=mix(linear(0xe4b367),linear(0x895127),.485f*recess);
+            const float stitch=sat(1-std::abs(std::abs(u)-.82f)*44);
+            const P pigment=mix(ground,gilt,gold?1.f:.39f*stitch)*fade;
             const int row=std::min(links-1,int(f*links));
             const float blend=f*links-row;
             uint32_t b=uint32_t(k*nodes+row);
@@ -61,22 +101,25 @@ void Scarf::build(){
             mesh.vertex_uvset_0.emplace_back(u*.5f+.5f,f);
             mesh.vertex_boneindices.emplace_back(b,b+1,0,0);
             mesh.vertex_boneweights.emplace_back(1-blend,blend,0.f,0.f);
-            mesh.vertex_colors.push_back(dye(tint));
+            mesh.vertex_colors.push_back(dye(pigment));
         };
         // Narrow woven selvage and a pair of nested V-shaped bands near the tip.
-        constexpr float across[]={-1,-.923f,-.882f,-.8f,-.69f,-.55f,-.34f,-.18f,
-                                   0,.18f,.34f,.55f,.69f,.8f,.882f,.923f,1};
+        constexpr float across[]={-1,-.955f,-.932f,-.887f,-.87f,-.847f,-.82f,-.794f,-.73f,-.64f,-.55f,
+                                  -.46f,-.37f,-.28f,-.19f,-.10f,0,.10f,.19f,.28f,.37f,.46f,
+                                   .55f,.64f,.73f,.794f,.82f,.847f,.87f,.887f,.932f,.955f,1};
         constexpr int strands=int(std::size(across));
+        constexpr int rows=links*4;
+        constexpr int outer=rows*3/4,inner=outer+6;
         uint32_t base=uint32_t(mesh.vertex_positions.size());
-        for(int i=0;i<=links*2;i++)for(int j=0;j<strands;j++){
-            float u=across[j],f=float(i)/(links*2);
+        for(int i=0;i<=rows;i++)for(int j=0;j<strands;j++){
+            float u=across[j],f=float(i)/rows;
             f+=.055f*smooth((f-.532f)*4.77f)*smooth((1-f)*7.3f)*(1-std::abs(u));
-            bool border=(j==1||j==2||j==strands-2||j==strands-3);
-            bool badge=i==33||i==34||i==36||i==37;
-            Hue c=std::abs(u)>.91f?0x62031a:(k?0xb20825:0xe11826);
-            vertex(f,u,(badge||border)?0xffc167:tint(c,.866f+.157f*std::cos(5*u+f*4)));
+            const bool border=j==2||j==3||j==strands-3||j==strands-4;
+            const bool badge=i==outer||i==outer+1||i==inner||i==inner+1;
+            vertex(f,u,border||(badge&&j>2&&j<strands-3));
             if(!i||!j)continue;
-            bool stitching=j==2||j==strands-2||((i==34||i==37)&&j>2&&j<strands-2);
+            const bool stitching=j==3||j==strands-3||
+                ((i==outer+1||i==inner+1)&&j>3&&j<strands-3);
             auto& indices=stitching?threading:fabric;
             uint32_t v=base+uint32_t(i*strands+j);
             indices.insert(indices.end(),{v-strands-1,v-strands,v,v-strands-1,v,v-1});
@@ -85,7 +128,7 @@ void Scarf::build(){
     for(auto* batch:{&fabric,&threading}){
         auto& sub=mesh.subsets.emplace_back();
         sub.indexOffset=uint32_t(mesh.indices.size());
-        sub.materialID=batch==&fabric?satin:thread;
+        sub.materialID=batch==&fabric?wool:thread;
         sub.indexCount=uint32_t(batch->size());
         mesh.indices.insert(mesh.indices.end(),batch->begin(),batch->end());
     }
@@ -112,7 +155,7 @@ void Scarf::draw(Frame collar,V wind,float dash,float clock,bool display){
     previous=collar.o;last=clock;
     auto& o=*stage().objects.GetComponent(item);
     o.SetForeground(false);
-    o.rimHighlightColor={.94f,.027f,.009f,.314f};
+    o.rimHighlightColor={.64f,.043f,.025f,.137f};
     o.rimHighlightFalloff=3.1f;
     place(item,move(collar.o));
     V back=-collar.z.flat().unit();

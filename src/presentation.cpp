@@ -484,6 +484,25 @@ void Presentation::testInput(){
     }
     if(tour&&ui.screen==Screen::Build&&ui.age>.68f)device.confirm=true;
     if(!menus&&!inputs&&!roster&&ui.screen==Screen::Fight&&battle.phase!=Phase::Practice)navigate();
+    // Freeze a live encounter on the first swing and orbit through Photo Mode.
+    if(wi::arguments::HasArgument("--strike")){
+        if(!inspected&&battle.hero.act==Act::Swing&&battle.hero.progress()>.24f){
+            inspected=frame;
+            device.press[VK_F2]=true;
+        }else if(inspected&&ui.screen==Screen::Photo){
+            const int age=frame-inspected;
+            if(age==1){
+                device.press['H']=true;
+                if(battle.arm!=Arm::Meridian)device.wheel=1;
+            }
+            device.right={age<28?.94f:-1.f,age<8?-.6f:0.f};
+            if(age==6||age==26||age==65||age==82||age==102||age==115)
+                snap="strike-"+std::to_string(int(battle.arm))+"-"+std::to_string(age);
+            if(age==116)done=true;
+        }
+        if(done||frame==frames)check(done&&photo.active,"live swing orbit");
+        return;
+    }
     if(!menus)return;
     if(frame>=132&&frame<137)device.vertical=1;
     if(frame==137||frame==143||frame==149)device.horizontal=1;

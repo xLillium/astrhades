@@ -322,6 +322,10 @@ Chain build(ArmKey key,int side,float heading,P shoulder,float humerus,float rad
         // palm space. Forearm motion carries the edge through the whole cut.
         c.socket=c.socket*pitch(pi)*roll(-s*150.f*rad)*yaw(-8.f*rad);
         c.socket.o=side?P{.0315f,.0947f,-.0081f}:P{-.0317f,.0763f,-.0066f};
+    }else{
+        // Seat the broad face of the guard along the knuckles. Rolling about
+        // the grip leaves the tip, reach and two-handed shaft solve unchanged.
+        c.socket=c.socket*roll((weapon==Arm::Meridian?-74.f:-57.f)*rad);
     }
     return c;
 }

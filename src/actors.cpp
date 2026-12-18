@@ -43,24 +43,14 @@ bool Actors::build(){
     scarf.build();
     trail.build();
     secondTrail.build();
-    // Two recessed lenses on the animated helmet. Positions are measured in
-    // the glTF bind pose and transformed to the head socket used by HeroRig.
-    Shape gaze;
-    for(float side:{-1.f,1.f}){
-        auto point=[&](float x,float y,float z){
-            return P{.0035156f-side*x,y-1.44208f,z-.0147562f}*1.285f;
-        };
-        auto a=point(.018f,1.535f,.151f),b=point(.038f,1.543f,.150f);
-        auto c=point(.058f,1.553f,.126f);
-        P w=Y*.0063f;
-        Paint light{0x69ffdf,Lunar};
-        gaze.face(a,b+w,b-w,light,Z);
-        gaze.face(c,b-w,b+w,light,Z);
-    }
-    visor=gaze.bake("Eyes of the oath");
-    dawnfire=makeDawnfire();talons=makeTalons();meridian=makeMeridian();
+    dawnfire=cast::loadWeaponMesh("dawnfire.glb");
+    talons=cast::loadWeaponMesh("rose_talon.glb");
+    meridian=cast::loadWeaponMesh("meridian.glb");
+    if(!dawnfire)dawnfire=makeDawnfire();
+    if(!talons)talons=makeTalons();
+    if(!meridian)meridian=makeMeridian();
     heroLight=lamp({},0xffe6d2,3.2f,4.2f,.68f);
-    swordLight=lamp({},0x2dffdc,2.1f,3.78f,.51f);
+    swordLight=lamp({},0x2dffdc,2.1f,3.78f,.12f);
     for(auto& id:glow)id=lamp({},0xff5024,0,3.9f,.5f);
     return true;
 }
@@ -108,11 +98,11 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
     for(auto foot:pose.soles)contact(foot.flat(),.243f,.317f,.84f*(1-smooth(foot.y/.32f)));
     if(loss>.7f)contact(hero.footprint(r.base,0).knee.flat(),.29f,.31f,smooth((loss-.7f)/.3f));
     if(loss<.79f){
-        r.put(visor,pose.head);
+        // The emissive lenses are skinned to Head. Only the bloom flares use the socket.
         auto face=r.base*pose.head;
         float visibility=smooth((dot(face.z,fx::toward)-.36f)*1.8f);
         for(float s:{-1.f,1.f}){
-            P eye=face({.0045f+s*.0485f,.129f,.176f});
+            P eye=face({.0045f+s*.055f,.135f,.108f});
             float brightness=(.27f+.05f*std::sin(t*3.47f)+.41f*release+.32f*dash)*visibility;
             fx::flare(eye,.061f,{.02f,3.98f,3.52f,brightness*(1-loss)});
         }
@@ -186,7 +176,7 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
     if(display){
         light(heroLight,lift(h.pos,2.88f)-Z*1.72f,4.76f);
         stage().lights.GetComponent(swordLight)->color=xyz(linear(aspect(armament).color));
-        light(swordLight,mix(bladeBase,bladeTip,.53f)+Y*.21f,.186f+wind*1.15f);
+        light(swordLight,mix(bladeBase,bladeTip,.53f)+Y*.48f,.046f+wind*.18f);
         return;
     }
     if(!photo&&guide){
@@ -201,7 +191,7 @@ void Actors::drawHero(const Hero& h,Arm armament,float t,bool mild,float loss,bo
     P key=photo?lift(h.pos,2.53f)+fx::toward*2.08f-fx::screenRight*1.51f:lift(h.pos,2.91f)-Z*.89f;
     light(heroLight,key,photo?8.21f:4.83f);
     stage().lights.GetComponent(swordLight)->color=xyz(linear(aspect(armament).color));
-    light(swordLight,mix(bladeBase,bladeTip,.67f)+Y*.393f,(photo?.255f:1.55f)+(wind*2.72f+dash*2.41f)*(photo?.27f:1));
+    light(swordLight,mix(bladeBase,bladeTip,.67f)+Y*.56f,(photo?.068f:.38f)+(wind*.58f+dash*.47f)*(photo?.25f:1));
 }
 
 void Actors::drawEnemy(const Foe& e,bool mild,float death,bool photo){

@@ -264,7 +264,7 @@ void ArmoryView::show(wi::scene::CameraComponent& camera,Actors& actors,const Ga
     camera.Up={0,1,0};
     camera.fov=2*std::atan(half/distance);
     camera.zNearP=.1f;camera.zFarP=distance+18;
-    camera.aperture_size=mix(.73f,1.14f,ease);camera.focal_length=distance-.184f;
+    camera.aperture_size=mix(.19f,.44f,ease);camera.focal_length=distance-.31f;
     camera.UpdateCamera();
     cameraAxes(camera);
 

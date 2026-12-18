@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(AshenVow VERSION 0.4.0 LANGUAGES CXX)
+project(AshenVow VERSION 0.5.0 LANGUAGES CXX)
 option(ASHEN_TESTS_ONLY "Build the combat suite without the renderer or SDK" OFF)
 
 # CMake 3.20 can misread the two nonbreaking spaces in French cl.exe output.

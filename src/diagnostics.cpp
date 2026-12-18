@@ -129,6 +129,11 @@ void Presentation::inspectRig(){
     if(frame==435)device.back=true;
     if(frame==440)device.confirm=true;
     if(frame==455)device.press['1']=true;
+    if(frame==19||frame==23||frame==311||frame==315)device.press['H']=true;
+    if(frame==21||frame==313){
+        check(ui.armorySolo&&armory.arm==(frame==21?0:2),"full Armory weapon view");
+        snap=frame==21?"dawnfire-full":"meridian-full";
+    }
     if(frame==25)snap="hero";
     if(frame==51)snap="helm";
     if(frame==49)device.mouse={.19f,.43f};

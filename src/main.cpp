@@ -137,7 +137,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
     if(game.test)std::ofstream("run.txt")<<"Starting DirectX 12 and Wicked Engine\n";
     const int studyFrames=arg("--combos")?1200:(arg("--reactions")||arg("--dashes"))?480:1920;
     const int bookFrames=arg("--film")||arg("--rehearse")?1338:game.book?133:1433;
-    game.frames=option(line,L"--frames=",arg("--studio-check")?540:arg("--studio-tour")?171:game.book>=0?bookFrames:arg("--movement-reel")?1218:arg("--footwork")?studyFrames:arg("--poses")?720:arg("--hero")?830:arg("--tour")?33000:arg("--menus")?360:arg("--idle")?1200:
+    game.frames=option(line,L"--frames=",arg("--studio-check")?540:arg("--studio-tour")?171:game.book>=0?bookFrames:arg("--movement-reel")?1218:arg("--footwork")?studyFrames:arg("--poses")?720:arg("--hero")?830:arg("--strike")?600:arg("--tour")?33000:arg("--menus")?360:arg("--idle")?1200:
                       arg("--soak")?120000:(arg("--practice")||arg("--breakage"))?480:arg("--inputs")?671:(arg("--film")||arg("--rehearse"))?34000:arg("--visitors")?360:arg("--gallery")?1558:140);
     std::wstring options(line);
     auto seedArg=options.find(L"--seed=");
@@ -267,7 +267,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR line, int) {
         if(game.film)out<<"Video starts at "<<Presentation::firstVideoFrame<<"\n";
         if(game.tour&&game.battle.heat==3&&(game.inspected&504)==504)
             out<<"Ember III verified all three rematch warnings and attacks\n";
-        if(game.studio||game.inputs||game.soak||game.tour||game.inspectHero||game.footwork||game.floorTest||game.menus||game.gallery)out<<"Passed "<<game.passed<<" live checks\n";
+        if(game.studio||game.inputs||game.soak||game.tour||game.inspectHero||game.footwork||game.floorTest||game.menus||game.gallery||arg("--strike"))out<<"Passed "<<game.passed<<" live checks\n";
         size_t activeSkins=0,totalSkins=0,vertices=0,skipped=0;
         for(const auto& role:game.actors.company.roles)for(const auto& skin:role.pool){
             const auto& mesh=*stage().meshes.GetComponent(skin.mesh);

@@ -36,7 +36,7 @@ struct Actors {
     Scarf scarf;
     BladeTrail trail,secondTrail;
     Puppet avatar;
-    Id dawnfire{},talons{},meridian{},visor{},heroLight{},swordLight{},glow[maxEnemies]{};
+    Id dawnfire{},talons{},meridian{},heroLight{},swordLight{},glow[maxEnemies]{};
     P bladeTip{},bladeBase{},otherTip{},boots[2]{},helmet{};
     float supportGap=0;
     bool build();

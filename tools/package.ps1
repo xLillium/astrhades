@@ -49,7 +49,8 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 
 $files = [ordered]@{}
 foreach ($relative in @('Play.bat','Studio.bat','How to play.txt','bin/AshenVow.exe','bin/AshenVow.exe.manifest',
-                         'bin/dxcompiler.dll','bin/splash_screen.png','assets/characters/hero/AshenVow.wiscene')) {
+                         'bin/dxcompiler.dll','bin/splash_screen.png','assets/characters/hero/AshenVow.wiscene',
+                         'assets/weapons/dawnfire.glb','assets/weapons/rose_talon.glb','assets/weapons/meridian.glb')) {
     $files[$relative] = (Get-Item -LiteralPath (Join-Path $root $relative)).FullName
 }
 # Pin all eleven cast assets and leave work files and source turnarounds out.

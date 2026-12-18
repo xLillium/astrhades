@@ -40,7 +40,8 @@ foreach ($role in $cast) {
         throw "$role differs from the verified character asset."
     }
 }
-foreach($file in 'Play.bat','Studio.bat','How to play.txt'){
+foreach($file in 'Play.bat','Studio.bat','How to play.txt',
+                  'assets/weapons/dawnfire.glb','assets/weapons/rose_talon.glb','assets/weapons/meridian.glb'){
     if ((Get-FileHash -LiteralPath (Join-Path $root $file)).Hash -ne (Get-FileHash -LiteralPath (Join-Path $game $file)).Hash) {
         throw "$file differs from the packaged copy."
     }
@@ -282,7 +283,11 @@ foreach ($name in @('nema','ione')) {
     foreach ($suffix in @('raise','gift','art','return')) { Test-AshenFrame "visitor-$name-$suffix" }
 }
 Invoke-AshenCheck 'hero' '--hero' 'Passed [1-9][0-9]+ live checks'
-foreach ($name in @('hero','helm','talons','talons-right','talons-left','talons-quarter','talons-other',
+$heroLog = Get-Content -Raw -LiteralPath $log
+foreach ($weapon in 'dawnfire.glb','rose_talon.glb','meridian.glb') {
+    if (!$heroLog.Contains("Loaded ../assets/weapons/$weapon (")) { throw "Failed to load $weapon in the Armory." }
+}
+foreach ($name in @('hero','helm','dawnfire-full','meridian-full','talons','talons-right','talons-left','talons-quarter','talons-other',
                     'talons-full','talons-frozen','talons-unfold','meridian','photo','isolated','strike','returned')) {
     if (!(Test-Path -LiteralPath (Join-Path $shots ($name+'.png')))) { throw "Missing $name" }
 }

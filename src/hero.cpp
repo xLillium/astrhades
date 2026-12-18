@@ -189,11 +189,10 @@ bool HeroRig::load(){
         sc.humanoids[i].SetRagdollDisabled(true);
     }
     auto& m=sc.materials[0];
-    m.metalness=.35f;m.roughness=1.14f;m.normalMapStrength=.73f;
-    // A little painted bounce preserves the red scarf and ivory plates in deep
-    // shadow without flattening the specular response of the gold.
-    m.textures[MaterialComponent::EMISSIVEMAP]=m.textures[MaterialComponent::BASECOLORMAP];
-    m.SetEmissiveColor({1,.94f,.83f,.32f});
+    // The helmet lights and subtle cloth bounce share a dedicated emissive map.
+    // The importer also binds the ORM red channel as secondary occlusion.
+    m.metalness=.82f;m.roughness=1.09f;m.normalMapStrength=.78f;
+    m.SetOcclusionEnabled_Primary(false);
     m.SetCastShadow(true);m.SetDirty();
     model=sc.objects.GetEntity(0);root=rig;
     sc.objects[0].SetCastShadow(true);

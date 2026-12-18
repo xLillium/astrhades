@@ -149,14 +149,9 @@ bool textures(const Model& src,MaterialGPU& result,const std::string& path){
     });
     wi::jobsystem::Wait(ctx);
     if(!std::all_of(loaded,loaded+count,[](bool ok){return ok;}))return false;
-    result.roughness=1.125f*float(p.roughnessFactor);
-    result.metalness=.68f*float(p.metallicFactor);
     result.reflectance=.037f;
     result.SetNormalMapStrength(float(input.normalTexture.scale));
     result.SetCastShadow(true);
-    if(input.emissiveTexture.index>=0){
-        result.SetEmissiveColor({1,1,1,3.8f});
-    }
     return true;
 }
 
@@ -284,10 +279,8 @@ struct SourceRig {
     }
 };
 
-bool loadGLB(const std::string& path,int role,Rig& rig,wi::scene::MeshComponent& geo,
-             MaterialGPU& mat,std::string& error){
+bool readModel(const std::string& path,Model& src,std::string& error){
     auto fail=[&](const std::string& reason){error=path+" ("+reason+")";return false;};
-    wi::Timer clock;
     std::ifstream file(path,std::ios::binary|std::ios::ate);
     if(!file||file.tellg()<32||file.tellg()>96*1024*1024)return fail("file");
     std::vector<unsigned char> data(size_t(file.tellg()));
@@ -300,9 +293,17 @@ bool loadGLB(const std::string& path,int role,Rig& rig,wi::scene::MeshComponent&
         img->image.assign(bytes,bytes+size);
         return true;
     },nullptr);
-    tinygltf::Model src;
     std::string err,warn;
     if(!reader.LoadBinaryFromMemory(&src,&err,&warn,data.data(),unsigned(data.size())))return fail(err);
+    return true;
+}
+
+bool loadGLB(const std::string& path,int role,Rig& rig,wi::scene::MeshComponent& geo,
+             MaterialGPU& mat,std::string& error){
+    auto fail=[&](const std::string& reason){error=path+" ("+reason+")";return false;};
+    wi::Timer clock;
+    Model src;
+    if(!readModel(path,src,error))return false;
     const int read=int(clock.elapsed());
     SourceRig base;
     if(!base.read(src,rig))return fail("skeleton");
@@ -368,6 +369,10 @@ bool loadGLB(const std::string& path,int role,Rig& rig,wi::scene::MeshComponent&
     if(!geometry(src,geo,rig.bones.size()))return fail("mesh");
     const int setup=int(clock.elapsed())-read;
     if(!textures(src,mat,path))return fail("textures");
+    const auto& input=src.materials.front();
+    mat.roughness=1.125f*float(input.pbrMetallicRoughness.roughnessFactor);
+    mat.metalness=.68f*float(input.pbrMetallicRoughness.metallicFactor);
+    if(input.emissiveTexture.index>=0)mat.SetEmissiveColor({1,1,1,3.8f});
     if(wi::arguments::HasArgument("--qa"))
         wi::backlog::post("Read "+std::string(names[role])+" in "+std::to_string(read)+" ms, rig + mesh "+
             std::to_string(setup)+" ms, textures "+std::to_string(int(clock.elapsed())-read-setup)+" ms");
@@ -399,6 +404,93 @@ bool loadGLB(const std::string& path,int role,Rig& rig,wi::scene::MeshComponent&
     rig.type=role;
     return true;
 }
+}
+
+// A weapon is one untransformed mesh in grip space. Decode into temporary
+// components so a missing or invalid file can use the procedural fallback.
+Id loadWeaponMesh(const char* file){
+    const std::string path=std::string("../assets/weapons/")+file;
+    tinygltf::Model src;
+    std::string error;
+    if(!readModel(path,src,error)){
+        wi::backlog::post("Using procedural weapon for "+error);
+        return wi::ecs::INVALID_ENTITY;
+    }
+    const auto invalid=[&](){
+        wi::backlog::post("Invalid weapon geometry or material in "+path);
+        return wi::ecs::INVALID_ENTITY;
+    };
+    if(src.nodes.size()!=1||src.meshes.size()!=1||src.materials.size()!=1||
+       src.meshes[0].primitives.size()!=1)return invalid();
+    const auto& node=src.nodes[0];
+    const auto& part=src.meshes[0].primitives[0];
+    if(node.mesh!=0||node.skin!=-1||!node.matrix.empty()||!node.translation.empty()||
+       !node.rotation.empty()||!node.scale.empty()||part.material!=0||
+       part.mode!=TINYGLTF_MODE_TRIANGLES)return invalid();
+    auto attr=[&](const char* name){
+        auto it=part.attributes.find(name);return it==part.attributes.end()?-1:it->second;
+    };
+    Stream ids,p,n,t,uv;
+    if(!ids.open(src,part.indices,TINYGLTF_TYPE_SCALAR,false)||ids.n%3||
+       !p.open(src,attr("POSITION"),TINYGLTF_TYPE_VEC3)||
+       !n.open(src,attr("NORMAL"),TINYGLTF_TYPE_VEC3)||
+       !t.open(src,attr("TANGENT"),TINYGLTF_TYPE_VEC4)||
+       !uv.open(src,attr("TEXCOORD_0"),TINYGLTF_TYPE_VEC2)||
+       n.n!=p.n||t.n!=p.n||uv.n!=p.n||p.n>150000||ids.n>300000)return invalid();
+    wi::scene::MeshComponent geo;
+    geo.vertex_positions.reserve(p.n);geo.vertex_normals.reserve(p.n);
+    geo.vertex_tangents.reserve(p.n);geo.vertex_uvset_0.reserve(p.n);
+    for(unsigned i=0;i<p.n;++i){
+        auto pos=p.get<P>(i),norm=n.get<P>(i);
+        auto tangent=t.get<XMFLOAT4>(i);
+        auto st=uv.get<V>(i);
+        if(!(pos.len2()<36&&std::abs(norm.len2()-1)<.01f&&st.len2()<3&&
+             std::abs(P{tangent.x,tangent.y,tangent.z}.len2()-1)<.01f&&
+             std::abs(tangent.w)==1))return invalid();
+        // glTF (width, length, face) -> socket (width, face, length).
+        // Swapping Y/Z reflects winding once. Keep -X on the cutting lip.
+        // Wicked forms B from cross(T,N), so glTF tangent.w stays unchanged.
+        geo.vertex_positions.emplace_back(pos.x,pos.z,pos.y);
+        geo.vertex_normals.emplace_back(norm.x,norm.z,norm.y);
+        geo.vertex_tangents.emplace_back(tangent.x,tangent.z,tangent.y,tangent.w);
+        geo.vertex_uvset_0.emplace_back(st.x,st.z);
+    }
+    geo.indices.reserve(ids.n);
+    for(unsigned i=0;i<ids.n;++i){
+        const unsigned v=ids.number(i);
+        if(v>=p.n)return invalid();
+        geo.indices.push_back(v);
+    }
+
+    MaterialGPU mat;
+    const auto& input=src.materials[0];
+    const auto& pbr=input.pbrMetallicRoughness;
+    if(input.emissiveTexture.index<0||input.occlusionTexture.index!=pbr.metallicRoughnessTexture.index||
+       !textures(src,mat,path))return invalid();
+    const auto& base=pbr.baseColorFactor;
+    const auto& glow=input.emissiveFactor;
+    float strength=1;
+    auto ext=input.extensions.find("KHR_materials_emissive_strength");
+    if(ext!=input.extensions.end()&&ext->second.Has("emissiveStrength"))
+        strength=float(ext->second.Get("emissiveStrength").GetNumberAsDouble());
+    mat.SetBaseColor({float(base[0]),float(base[1]),float(base[2]),float(base[3])});
+    mat.SetMetalness(float(pbr.metallicFactor));
+    mat.SetRoughness(1.34f*float(pbr.roughnessFactor));
+    mat.SetEmissiveColor({float(glow[0]),float(glow[1]),float(glow[2]),strength});
+    mat.SetOcclusionEnabled_Primary(true);
+
+    auto& sc=stage();
+    const Id material=sc.Entity_CreateMaterial(file);
+    *sc.materials.GetComponent(material)=std::move(mat);
+    auto& sub=geo.subsets.emplace_back();
+    sub.indexCount=ids.n;sub.materialID=material;
+    geo.SetDoubleSidedShadow(true);
+    geo.CreateRenderData();
+    const Id mesh=sc.Entity_CreateMesh(file);
+    *sc.meshes.GetComponent(mesh)=std::move(geo);
+    if(wi::arguments::HasArgument("--qa"))
+        wi::backlog::post("Loaded "+path+" ("+std::to_string(ids.n/3)+" triangles)");
+    return mesh;
 }
 
 // Two low-priority workers share a queue. Continue decoding while the
